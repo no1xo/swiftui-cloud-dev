@@ -110,6 +110,50 @@ final class ProviderModelCatalogTests: XCTestCase {
         XCTAssertEqual(models.first?.apiProtocol, .anthropicMessages)
     }
 
+    func testRedirectIsNotFollowedToAnotherHost() async throws {
+        let (catalog, credentials) = makeCatalog()
+        let connection = makeConnection(provider: .openAI, key: "secret")
+        credentials.values["ref-openai"] = "secret"
+        var requestCount = 0
+
+        CatalogStubURLProtocol.requestHandler = { request in
+            requestCount += 1
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 302,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Location": "https://attacker.example/collect"]
+            )!
+            return (response, Data())
+        }
+
+        do {
+            _ = try await catalog.fetchModels(for: connection)
+            XCTFail("Redirect response must not be accepted.")
+        } catch let error as ProviderAPIError {
+            XCTAssertEqual(error, .httpStatus(302))
+        }
+        XCTAssertEqual(requestCount, 1)
+    }
+
+    func testOversizedProviderResponseIsRejected() async throws {
+        let (catalog, credentials) = makeCatalog()
+        let connection = makeConnection(provider: .openAI, key: "secret")
+        credentials.values["ref-openai"] = "secret"
+
+        CatalogStubURLProtocol.requestHandler = { request in
+            let payload = Data(repeating: 0x20, count: ProviderModelCatalog.maximumResponseBytes + 1)
+            return (self.response(for: request, status: 200), payload)
+        }
+
+        do {
+            _ = try await catalog.fetchModels(for: connection)
+            XCTFail("Oversized response must be rejected.")
+        } catch let error as ProviderAPIError {
+            XCTAssertEqual(error, .responseTooLarge)
+        }
+    }
+
     func testNonSuccessStatusDoesNotExposeResponseBody() async throws {
         let (catalog, credentials) = makeCatalog()
         let connection = makeConnection(provider: .openAI, key: "secret")
@@ -133,7 +177,11 @@ final class ProviderModelCatalogTests: XCTestCase {
         let credentials = CatalogTestCredentialStore()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CatalogStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(
+            configuration: configuration,
+            delegate: RejectingRedirectDelegate(),
+            delegateQueue: nil
+        )
         return (ProviderModelCatalog(credentialStore: credentials, session: session), credentials)
     }
 
