@@ -6,6 +6,7 @@ enum ProviderAPIError: Error, Equatable, LocalizedError {
     case invalidResponse
     case httpStatus(Int)
     case decodingFailure
+    case responseTooLarge
 
     var errorDescription: String? {
         switch self {
@@ -19,20 +20,49 @@ enum ProviderAPIError: Error, Equatable, LocalizedError {
             return "Sağlayıcı isteği HTTP \(status) hatasıyla reddetti."
         case .decodingFailure:
             return "Sağlayıcı yanıtı desteklenen model listesi biçiminde değil."
+        case .responseTooLarge:
+            return "Sağlayıcı yanıtı güvenli boyut sınırını aşıyor."
         }
     }
 }
 
+final class RejectingRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        // API credentials must never be forwarded to a redirect target.
+        completionHandler(nil)
+    }
+}
+
 struct ProviderModelCatalog {
+    static let maximumResponseBytes = 5 * 1024 * 1024
+
     private let credentialStore: any CredentialStoring
     private let session: URLSession
 
     init(
         credentialStore: any CredentialStoring = KeychainCredentialStore(),
-        session: URLSession = .shared
+        session: URLSession? = nil
     ) {
         self.credentialStore = credentialStore
-        self.session = session
+        if let session {
+            self.session = session
+        } else {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.urlCache = nil
+            configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+            configuration.httpCookieStorage = nil
+            self.session = URLSession(
+                configuration: configuration,
+                delegate: RejectingRedirectDelegate(),
+                delegateQueue: nil
+            )
+        }
     }
 
     func fetchModels(for connection: ProviderConnection) async throws -> [ModelEndpoint] {
@@ -53,6 +83,9 @@ struct ProviderModelCatalog {
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw ProviderAPIError.invalidResponse
+        }
+        if data.count > Self.maximumResponseBytes {
+            throw ProviderAPIError.responseTooLarge
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
             throw ProviderAPIError.httpStatus(httpResponse.statusCode)
