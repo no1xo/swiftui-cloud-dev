@@ -4,6 +4,7 @@ import Foundation
 enum ProviderConnectionRepositoryError: Error, Equatable, LocalizedError {
     case invalidName
     case missingAPIKey
+    case invalidAPIKey
     case invalidBaseURL(String)
     case persistenceFailure
 
@@ -13,6 +14,8 @@ enum ProviderConnectionRepositoryError: Error, Equatable, LocalizedError {
             return "Bağlantı adı boş olamaz."
         case .missingAPIKey:
             return "API anahtarı boş olamaz."
+        case .invalidAPIKey:
+            return "API anahtarı geçersiz veya güvenli uzunluk sınırını aşıyor."
         case .invalidBaseURL(let reason):
             return reason
         case .persistenceFailure:
@@ -57,6 +60,10 @@ final class ProviderConnectionRepository: ObservableObject {
 
         guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ProviderConnectionRepositoryError.missingAPIKey
+        }
+        guard apiKey.utf8.count <= 4_096,
+              apiKey.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
+            throw ProviderConnectionRepositoryError.invalidAPIKey
         }
 
         let normalizedURL = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines)
