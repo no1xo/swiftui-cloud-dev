@@ -41,11 +41,11 @@ Completed and evidenced:
 - Workflow uses least-privilege `contents: read`, a 30-minute timeout, and logs the selected iPhone simulator.
 
 Open acceptance items:
-- Create a reviewable dependency/build-tools inventory or SBOM artifact; do not imply the project has undergone a complete transitive inventory yet.
-- Record and review XcodeGen's build-tool license/provenance as part of that inventory.
-- Add applicable license/security scanning for vendored, binary, and future package inputs.
-- Decide whether a fixed simulator matrix is warranted; current workflow chooses the first available iPhone simulator.
-- Hosted `macos-26` is mutable. Toolchain versions are gated, but the runner image is not immutable and the build is not bit-for-bit reproducible.
+- Added `docs/BUILD_DEPENDENCY_INVENTORY.md`, a reviewable point-in-time inventory of the application tree, workflow action, XcodeGen release, and its 11 resolved package pins. It is explicitly not a generated SPDX/CycloneDX SBOM.
+- Reviewed XcodeGen 2.49.1 source tag/commit, MIT license, release archive checksum, and license files for all 11 resolved pins; license types and immutable revisions are recorded in the inventory.
+- Tracked repository tree contains no vendored third-party source or checked-in binary frameworks/XCFrameworks. Recheck on every dependency/tree change.
+- Simulator decision recorded: retain first-available-iPhone selection for now; a fixed simulator matrix is deferred until a supported model is selected and its availability is validated. This is a documented limitation, not a fixed matrix.
+- Still open: automated vulnerability/advisory scanning for XcodeGen's resolved build-tool graph and GitHub Actions dependencies; machine-generated SPDX/CycloneDX SBOM; mutable `macos-26` runner image and lack of bit-for-bit reproducibility.
 
 Stage 1 is not declared fully closed until the open inventory and audit items are resolved or explicitly accepted as scoped limitations. Do not begin Stage 2 implementation before the user reviews the Stage 1 evidence and explicitly authorizes the next stage.
 
