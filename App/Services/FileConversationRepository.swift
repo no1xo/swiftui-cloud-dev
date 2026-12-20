@@ -34,7 +34,8 @@ actor FileConversationRepository: ConversationRepository {
 
     func summaries() async throws -> [ConversationSummary] {
         try loadIfNeeded()
-        return (loadedRecords?.values ?? Dictionary<UUID, Conversation>().values)
+        let conversations = loadedRecords.map { Array($0.values) } ?? []
+        return conversations
             .map(ConversationSummary.init)
             .sorted {
                 if $0.updatedAt == $1.updatedAt {
