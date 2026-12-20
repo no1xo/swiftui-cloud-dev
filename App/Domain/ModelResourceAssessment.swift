@@ -7,6 +7,7 @@ struct ModelRuntimeProfile: Codable, Equatable, Sendable {
     let computeBufferBytes: UInt64
     let runtimeOverheadBytes: UInt64
 
+    /// Returns nil when the estimate cannot be represented without integer overflow.
     var estimatedPeakBytes: UInt64? {
         let values = [
             weightsBytes,
@@ -14,10 +15,13 @@ struct ModelRuntimeProfile: Codable, Equatable, Sendable {
             computeBufferBytes,
             runtimeOverheadBytes
         ]
-        return values.reduce(UInt64(0)) { partial, value in
-            let (sum, overflow) = partial.addingReportingOverflow(value)
-            return overflow ? UInt64.max : sum
+        var total: UInt64 = 0
+        for value in values {
+            let (sum, overflow) = total.addingReportingOverflow(value)
+            guard !overflow else { return nil }
+            total = sum
         }
+        return total
     }
 }
 
@@ -40,7 +44,7 @@ struct ModelResourceAssessment: Equatable, Sendable {
     let status: ModelResourceStatus
 
     var canDownload: Bool {
-        availableStorageBytes >= requiredStorageBytes
+        status != .insufficientStorage && availableStorageBytes >= requiredStorageBytes
     }
 
     var canAttemptInference: Bool {
@@ -95,7 +99,7 @@ struct ModelResourceAssessment: Equatable, Sendable {
             downloadBytes.addingReportingOverflow(storageReserveBytes)
         let requiredStorage = overflow ? UInt64.max : storageWithReserve
 
-        guard availableStorageBytes >= requiredStorage else {
+        guard !overflow, availableStorageBytes >= requiredStorage else {
             return ModelResourceAssessment(
                 requiredStorageBytes: requiredStorage,
                 availableStorageBytes: availableStorageBytes,

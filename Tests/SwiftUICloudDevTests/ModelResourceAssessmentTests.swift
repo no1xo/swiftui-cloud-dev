@@ -70,6 +70,7 @@ final class ModelResourceAssessmentTests: XCTestCase {
         XCTAssertEqual(assessment.status, .caution)
         XCTAssertTrue(assessment.canAttemptInference)
     }
+
     func testInferenceAssessmentDoesNotApplyDownloadReserveToInstalledModel() {
         let assessment = ModelResourceAssessment.evaluateInference(
             runtimeProfile: profile,
@@ -107,4 +108,34 @@ final class ModelResourceAssessmentTests: XCTestCase {
         XCTAssertFalse(assessment.canAttemptInference)
     }
 
+    func testRuntimeProfileOverflowCannotBeTreatedAsKnownMemoryEstimate() {
+        let overflowing = ModelRuntimeProfile(
+            weightsBytes: UInt64.max,
+            keyValueCacheBytes: 1,
+            computeBufferBytes: 0,
+            runtimeOverheadBytes: 0
+        )
+
+        XCTAssertNil(overflowing.estimatedPeakBytes)
+
+        let assessment = ModelResourceAssessment.evaluateInference(
+            runtimeProfile: overflowing,
+            availableAppMemoryBytes: UInt64.max
+        )
+        XCTAssertEqual(assessment.status, .cannotVerifyMemory)
+        XCTAssertFalse(assessment.canAttemptInference)
+    }
+
+    func testDownloadSizeOverflowCannotPassEvenWhenAvailableStorageIsMaximum() {
+        let assessment = ModelResourceAssessment.evaluate(
+            downloadBytes: UInt64.max,
+            availableStorageBytes: UInt64.max,
+            runtimeProfile: profile,
+            availableAppMemoryBytes: 10_000
+        )
+
+        XCTAssertEqual(assessment.requiredStorageBytes, UInt64.max)
+        XCTAssertEqual(assessment.status, .insufficientStorage)
+        XCTAssertFalse(assessment.canDownload)
+    }
 }
