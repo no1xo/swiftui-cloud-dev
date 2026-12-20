@@ -58,7 +58,7 @@ No dependency may be added before this record is reviewed. A dependency must nev
 
 ## 4. Version and source pinning
 
-- Commit `Package.resolved` whenever Swift Package Manager resolution is used.
+- Commit Package.resolved whenever Swift Package Manager resolution is used.
 - Prefer exact versions or immutable commit revisions for application dependencies.
 - Do not use floating branches or unbounded version ranges for release dependencies.
 - Pin binary artifacts by immutable version and checksum; verify checksums in CI.
@@ -70,19 +70,28 @@ No dependency may be added before this record is reviewed. A dependency must nev
 
 ## 5. CI/build supply-chain controls
 
-The current workflow uses a floating macOS image label, selects the installed Xcode at `/Applications/Xcode.app`, installs XcodeGen without a version pin, and references checkout with the mutable major tag `actions/checkout@v4`. These are build-environment reproducibility risks even though the app target currently has no declared external SPM runtime packages.
+Current workflow controls verified on 2026-12-20:
+- GitHub Actions checkout is pinned to full commit SHA `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1).
+- XcodeGen is installed from release 2.49.1; the downloaded archive is checked against SHA-256 `85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b`. The installer preserves the executable and SettingPresets resources and verifies the reported version.
+- CI requires Xcode 26.6, build 17F113. The successful run reported Swift 6.3.3.
+- Workflow permissions are limited to `contents: read`; job timeout is 30 minutes.
+- The workflow runs on `macos-26`, which is a mutable hosted-runner label, not an immutable image pin.
+- CI selects the first available iPhone simulator at runtime; the chosen simulator identifier is logged. The simulator image/device selection is therefore not yet a fixed device matrix.
 
-Required hardening:
-- Pin GitHub Actions to reviewed full commit SHAs; retain human-readable version comments.
-- Pin XcodeGen to a reviewed version and verify its provenance/checksum where available.
-- Record and validate the Xcode/Swift version used for release builds.
-- Use a controlled runner image/version policy and schedule deliberate runner-image updates.
-- Keep workflow permissions least-privilege.
-- Run dependency/license/security scans when dependency manifests or lockfiles change.
-- Generate and review an inventory/SBOM for release builds when supported by the toolchain.
+Runner/toolchain policy:
+- Treat `macos-26` as a moving image channel. Record the runner image version, macOS version/build, architecture, Xcode version/build, and Swift version from every release-validation run.
+- Change the required Xcode/Swift versions only in a reviewed workflow change. Validate the new toolchain on a dedicated branch before updating the required versions.
+- Review hosted runner image release notes and rerun the full CI suite after image drift or Xcode updates.
+- Do not describe the hosted build as bit-for-bit reproducible while the runner image is selected by a mutable label.
+- Keep simulator selection and destination details visible in CI logs; move to an explicit simulator matrix if test behavior becomes device-sensitive.
+
+Remaining controls:
+- Generate and review a dependency inventory/SBOM for release builds when supported by the toolchain.
+- Add license/security scanning when manifests, lockfiles, binary frameworks, or vendored code introduce dependencies.
+- Record the XcodeGen build-tool license/provenance in the build-tools inventory.
 - Never allow dependency updates to bypass build, static analysis, tests, and review.
 
-CI hardening is a separate implementation change; do not claim it is already applied merely because this policy documents it.
+The current project specification declares no external Swift package dependencies. A root-level Package.resolved file was not present at the inspected branch revision. This is not a claim that every possible vendored/binary/transitive input has already undergone a complete SBOM or license audit.
 
 ## 6. Security and maintenance response
 
@@ -104,15 +113,24 @@ If an upstream project is abandoned, do not blindly update or fork. Evaluate a m
 - Optional adapters fail closed and expose bounded, user-readable errors.
 - Secrets are never stored in source, configuration files, logs, or UserDefaults.
 
-## 8. Current inventory at policy adoption
+## 8. Current inventory at 2026-12-20
 
-Verified from the current project specification and workflow:
-- `project.yml` declares the app and test targets and does not declare external Swift package dependencies.
-- The app uses Apple SDK frameworks and system APIs.
-- `.github/workflows/ios-ci.yml` installs XcodeGen through Homebrew without an explicit version and uses `actions/checkout@v4`.
-- The workflow targets `macos-26` and selects the runner's installed Xcode, so exact toolchain reproducibility is not currently guaranteed.
+Verified on branch `scaffold/ios-app`:
+- `project.yml` declares the iOS app and unit-test targets and no external Swift package dependencies.
+- Root `Package.resolved` is absent at this revision.
+- The app target uses the Apple SDK/platform APIs; no third-party Swift runtime package is declared in the project specification.
+- XcodeGen 2.49.1 is a build-time project-generation tool, not an app runtime dependency. Its release archive checksum is verified in CI.
+- `actions/checkout` is pinned to the full commit SHA listed above.
+- The workflow uses `macos-26`; the successful run used runner image `macos-26-arm64` version `20261215.0569.1`, macOS 26.7.3 build 25G342, Xcode 26.6 build 17F113, and Swift 6.3.3.
+- CI successfully generated the Xcode project, ran Xcode static analysis, built the test target, and executed 88 unit tests with zero failures.
 
-This inventory is a point-in-time observation. Recheck manifests, lockfiles, binary frameworks, workflow actions, and transitive dependencies before every release.
+Not yet evidenced:
+- A complete SBOM/dependency graph artifact.
+- A complete license and vulnerability scan of all build-time, vendored, binary, and transitive inputs.
+- A fixed simulator model/device matrix.
+- Bit-for-bit reproducibility across hosted runner image revisions.
+
+This inventory is a point-in-time observation. Recheck manifests, lockfiles, binary frameworks, vendored code, workflow actions, and transitive dependencies before every release.
 
 ## 9. Enforcement
 
