@@ -25,11 +25,18 @@ struct InferenceMessage: Equatable, Sendable {
     let role: ConversationMessageRole
     let content: String
     let toolCallID: String?
+    let toolCalls: [ToolCall]
 
-    init(role: ConversationMessageRole, content: String, toolCallID: String? = nil) {
+    init(
+        role: ConversationMessageRole,
+        content: String,
+        toolCallID: String? = nil,
+        toolCalls: [ToolCall] = []
+    ) {
         self.role = role
         self.content = content
         self.toolCallID = toolCallID
+        self.toolCalls = toolCalls
     }
 
     var validationError: String? {
@@ -42,6 +49,14 @@ struct InferenceMessage: Equatable, Sendable {
             }
         } else if toolCallID != nil {
             return "Only tool messages may contain a tool call identifier."
+        }
+        if !toolCalls.isEmpty {
+            guard role == .assistant, toolCallID == nil,
+                  toolCalls.count <= ToolCallGate.maximumCallsPerResponse,
+                  Set(toolCalls.map(\\.callID)).count == toolCalls.count,
+                  toolCalls.allSatisfy({ !$0.callID.isEmpty && $0.callID.utf8.count <= ToolCallGate.maximumCallIDBytes }) else {
+                return "Only assistant messages may contain a bounded, uniquely identified tool-call batch."
+            }
         }
         return nil
     }

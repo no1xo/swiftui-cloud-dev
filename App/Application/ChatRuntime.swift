@@ -9,7 +9,21 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
     private let policy: ChatRuntimePolicy
     private let sleeper: any RuntimeSleeper
     private let retrySleeper: any RuntimeSleeper
+    private let registeredTools: [ToolDefinition]
+    private let toolUseEnabled: Bool
+    private let toolExecutor: (any ToolExecuting)?
+    private let requestApproval: @Sendable (PreparedToolCall) async -> Bool
+    private let toolOrchestrator = ToolOrchestrator()
     private let lock = NSLock()
+
+    static let maximumToolRounds = 4
+    static let maximumToolCallsPerRequest = 16
+
+    private struct InferenceRoundResult {
+        let text: String
+        let toolCalls: [ToolCall]
+        let finishReason: InferenceFinishReason
+    }
     private var activeTasks: [UUID: (requestID: UUID, task: Task<Void, Never>)] = [:]
     private var terminationReasons: [UUID: TerminationReason] = [:]
 
@@ -24,7 +38,11 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         resources: any ResourceMonitoring,
         policy: ChatRuntimePolicy = ChatRuntimePolicy(),
         sleeper: any RuntimeSleeper = ContinuousRuntimeSleeper(),
-        retrySleeper: any RuntimeSleeper = ContinuousRuntimeSleeper()
+        retrySleeper: any RuntimeSleeper = ContinuousRuntimeSleeper(),
+        registeredTools: [ToolDefinition] = [],
+        toolUseEnabled: Bool = false,
+        toolExecutor: (any ToolExecuting)? = nil,
+        requestApproval: @escaping @Sendable (PreparedToolCall) async -> Bool = { _ in false }
     ) {
         self.engine = engine
         self.conversations = conversations
@@ -32,6 +50,10 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         self.policy = policy
         self.sleeper = sleeper
         self.retrySleeper = retrySleeper
+        self.registeredTools = registeredTools
+        self.toolUseEnabled = toolUseEnabled && toolExecutor != nil && !registeredTools.isEmpty
+        self.toolExecutor = toolExecutor
+        self.requestApproval = requestApproval
     }
 
     func send(_ command: SendMessageCommand) -> AsyncThrowingStream<ChatEvent, Error> {
@@ -163,32 +185,108 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
 
             conversation.append(ConversationMessage(role: .user, content: command.prompt))
 
-            let request = InferenceRequest(
+            var inferenceMessages = conversation.messages.map {
+                InferenceMessage(role: $0.role, content: $0.content)
+            }
+
+            // Validate the initial request before committing the user's message.
+            let initialRequest = InferenceRequest(
                 conversationID: command.conversationID,
                 model: command.model,
-                messages: conversation.messages.map {
-                    InferenceMessage(role: $0.role, content: $0.content)
-                },
-                configuration: command.configuration
+                messages: inferenceMessages,
+                configuration: command.configuration,
+                tools: toolUseEnabled ? registeredTools : []
             )
-            guard request.validationError == nil else {
+            guard initialRequest.validationError == nil else {
                 throw ChatApplicationError.invalidCommand(
-                    request.validationError ?? "Invalid inference request."
+                    initialRequest.validationError ?? "Invalid inference request."
                 )
             }
 
-            // Validate the complete inference request before committing the user's
-            // message, so rejected requests cannot leave orphaned history entries.
             do {
                 try await conversations.save(conversation)
             } catch {
                 throw ChatApplicationError.persistenceFailed
             }
 
-            let response = try await collectInferenceResponse(
-                for: request,
-                continuation: continuation
-            )
+            var response = ""
+            var toolRound = 0
+            var totalToolCalls = 0
+
+            while true {
+                try Task.checkCancellation()
+                let request = InferenceRequest(
+                    conversationID: command.conversationID,
+                    model: command.model,
+                    messages: inferenceMessages,
+                    configuration: command.configuration,
+                    tools: toolUseEnabled ? registeredTools : []
+                )
+                guard request.validationError == nil else {
+                    throw ChatApplicationError.inferenceFailed
+                }
+
+                let round = try await collectInferenceResponse(
+                    for: request,
+                    continuation: continuation
+                )
+                guard response.utf8.count + round.text.utf8.count <= ConversationMessage.maximumContentBytes else {
+                    throw ChatApplicationError.inferenceFailed
+                }
+                response.append(round.text)
+
+                guard !round.toolCalls.isEmpty else {
+                    guard round.finishReason != .toolCalls else {
+                        throw ChatApplicationError.toolExecutionFailed
+                    }
+                    break
+                }
+
+                guard round.finishReason == .toolCalls,
+                      toolUseEnabled,
+                      let toolExecutor,
+                      toolRound < Self.maximumToolRounds else {
+                    throw ChatApplicationError.toolExecutionFailed
+                }
+
+                totalToolCalls += round.toolCalls.count
+                guard totalToolCalls <= Self.maximumToolCallsPerRequest else {
+                    throw ChatApplicationError.toolExecutionFailed
+                }
+
+                inferenceMessages.append(
+                    InferenceMessage(
+                        role: .assistant,
+                        content: round.text,
+                        toolCalls: round.toolCalls
+                    )
+                )
+
+                let results = try await toolOrchestrator.execute(
+                    round.toolCalls,
+                    registeredTools: registeredTools,
+                    toolUseEnabled: toolUseEnabled,
+                    executor: toolExecutor,
+                    requestApproval: { [requestApproval] prepared in
+                        if prepared.approvalRequirement == .userConfirmation {
+                            continuation.yield(.toolApprovalRequired(prepared.call))
+                        }
+                        return await requestApproval(prepared)
+                    }
+                )
+
+                for result in results {
+                    inferenceMessages.append(
+                        InferenceMessage(
+                            role: .tool,
+                            content: result.content,
+                            toolCallID: result.callID
+                        )
+                    )
+                }
+                toolRound += 1
+            }
+
             try Task.checkCancellation()
             let assistantMessage = ConversationMessage(role: .assistant, content: response)
             conversation.append(assistantMessage)
@@ -207,18 +305,19 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
     private func collectInferenceResponse(
         for request: InferenceRequest,
         continuation: AsyncThrowingStream<ChatEvent, Error>.Continuation
-    ) async throws -> String {
+    ) async throws -> InferenceRoundResult {
         var retryAttempt = 0
 
         while true {
             var response = ""
+            var toolCalls: [ToolCall] = []
             var emittedEvent = false
-            var receivedCompletion = false
+            var completionReason: InferenceFinishReason?
 
             do {
                 for try await event in engine.stream(for: request) {
                     try Task.checkCancellation()
-                    guard !receivedCompletion else {
+                    guard completionReason == nil else {
                         throw ChatApplicationError.inferenceFailed
                     }
 
@@ -234,20 +333,31 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                         guard usage.isValid else { throw ChatApplicationError.inferenceFailed }
                         emittedEvent = true
                         continuation.yield(.usage(usage))
-                    case .toolCall:
-                        // Tool execution and approval are deliberately implemented in the
-                        // dedicated tools/runtime stage; never execute an unapproved call.
-                        throw ChatApplicationError.toolExecutionFailed
-                    case .completed:
-                        receivedCompletion = true
+                    case .toolCall(let call):
+                        guard toolCalls.count < ToolCallGate.maximumCallsPerResponse else {
+                            throw ChatApplicationError.toolExecutionFailed
+                        }
+                        toolCalls.append(call)
+                        emittedEvent = true
+                    case .completed(let reason):
+                        completionReason = reason
                     }
                 }
 
-                guard receivedCompletion else { throw ChatApplicationError.inferenceFailed }
-                return response
+                guard let completionReason else {
+                    throw ChatApplicationError.inferenceFailed
+                }
+                guard toolCalls.isEmpty == (completionReason != .toolCalls) else {
+                    throw ChatApplicationError.toolExecutionFailed
+                }
+                return InferenceRoundResult(
+                    text: response,
+                    toolCalls: toolCalls,
+                    finishReason: completionReason
+                )
             } catch {
                 guard !emittedEvent,
-                      !receivedCompletion,
+                      completionReason == nil,
                       retryAttempt < policy.maximumRetryAttempts,
                       let delay = retryDelay(for: error) else {
                     throw error
