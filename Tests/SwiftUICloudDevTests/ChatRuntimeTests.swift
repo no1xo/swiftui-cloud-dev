@@ -138,10 +138,13 @@ final class ChatRuntimeTests: XCTestCase {
     func testCancellingRuntimeRequestTerminatesInferenceStream() async throws {
         let conversationID = UUID()
         let engine = BlockingInferenceEngine()
+        let sleeper = ManualRuntimeSleeper()
         let runtime = ChatRuntime(
             engine: engine,
             conversations: InMemoryConversationRepository(),
-            resources: FixedResourceMonitor(condition: .nominal)
+            resources: FixedResourceMonitor(condition: .nominal),
+            policy: ChatRuntimePolicy(requestTimeout: .seconds(30)),
+            sleeper: sleeper
         )
         let consumer = Task {
             do {
@@ -155,6 +158,34 @@ final class ChatRuntimeTests: XCTestCase {
         await runtime.cancel(conversationID: conversationID)
         await fulfillment(of: [engine.terminated], timeout: 2)
         await consumer.value
+    }
+
+    func testRuntimeDeadlineCancelsInferenceAndReturnsDeadlineError() async throws {
+        let conversationID = UUID()
+        let engine = BlockingInferenceEngine()
+        let sleeper = ManualRuntimeSleeper()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: InMemoryConversationRepository(),
+            resources: FixedResourceMonitor(condition: .nominal),
+            policy: ChatRuntimePolicy(requestTimeout: .seconds(30)),
+            sleeper: sleeper
+        )
+        let consumer = Task<ChatApplicationError?, Never> {
+            do {
+                for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+                return nil
+            } catch let error as ChatApplicationError {
+                return error
+            } catch {
+                return nil
+            }
+        }
+
+        await fulfillment(of: [engine.started, sleeper.started], timeout: 2)
+        await sleeper.advance()
+        await fulfillment(of: [engine.terminated], timeout: 2)
+        XCTAssertEqual(await consumer.value, .deadlineExceeded)
     }
 
     func testRuntimeReleasesConversationSlotAfterCancellation() async throws {
@@ -263,6 +294,33 @@ private final class SequentialBlockingInferenceEngine: InferenceEngine, @uncheck
                 self.secondStarted.fulfill()
             }
         }
+    }
+}
+
+private actor ManualRuntimeSleeper: RuntimeSleeper {
+    let started = XCTestExpectation(description: "Runtime deadline sleeper started")
+    private var continuations: [UUID: CheckedContinuation<Void, Error>] = [:]
+
+    func sleep(for duration: Duration) async throws {
+        let id = UUID()
+        started.fulfill()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                continuations[id] = continuation
+            }
+        } onCancel: {
+            Task { await self.cancel(id) }
+        }
+    }
+
+    func advance() {
+        let pending = Array(continuations.values)
+        continuations.removeAll()
+        pending.forEach { $0.resume() }
+    }
+
+    private func cancel(_ id: UUID) {
+        continuations.removeValue(forKey: id)?.resume(throwing: CancellationError())
     }
 }
 
