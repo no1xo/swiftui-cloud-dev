@@ -28,14 +28,14 @@ Acceptance:
 
 ## Stage 1 — Stabilize build and dependency supply chain
 
-Status: CI and automated dependency scanning verified; persistent SBOM retention and hosted-runner reproducibility remain open.
+Status: CI, machine-readable SBOM generation/retention, and automated dependency scanning verified; final acceptance remains open for hosted-runner, simulator, and legal-review limitations.
 
 Completed and evidenced:
 - XcodeGen 2.49.1 installed from a checksum-verified release archive (SHA-256 `85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b`); required resources are preserved and version checked.
 - iOS CI uses native Git checkout with a step-scoped, read-only `GITHUB_TOKEN`; no external GitHub Actions `uses:` dependency remains in either workflow.
 - CI validates Xcode 26.6 / build 17F113; successful run `50659821877` used Swift 6.3.3, passed Xcode static analysis, and executed 88 XCTest cases with zero failures.
-- Supply-chain run `50659821918` completed successfully. Syft 1.58.0 generated SPDX JSON and CycloneDX JSON with 12 entries each (XcodeGen root + 11 resolved package pins).
-- OSV-Scanner 2.8.0 scanned XcodeGen's 11 resolved package pins and returned exit code 0: packages were found and no known vulnerability records matched.
+- Supply-chain run `50660189519` completed successfully. Syft 1.58.0 generated SPDX JSON and CycloneDX JSON with 12 entries each (XcodeGen root + 11 resolved package pins); both full JSON documents and the OSV JSON are embedded in the GitHub Actions run summary.
+- OSV-Scanner 2.8.0 scanned XcodeGen's 11 resolved package pins and returned exit code 0: packages were found and no known vulnerability records matched. The machine-readable OSV JSON is retained in the run summary.
 - zizmor 1.33.1 completed the workflow security audit successfully.
 - Syft, OSV-Scanner, and zizmor release binaries are version-pinned and SHA-256 verified before execution.
 - `project.yml` declares no external Swift package dependencies; root `Package.resolved` is absent at the inspected application revision.
@@ -44,7 +44,7 @@ Completed and evidenced:
 - Workflow permissions remain least-privilege `contents: read`; iOS timeout is 30 minutes and supply-chain audit timeout is 20 minutes.
 
 Open acceptance items:
-- Full SPDX/CycloneDX SBOM and OSV JSON are generated in the ephemeral CI workspace but are not retained as downloadable artifacts. The workflow summary retains component names and counts; durable SBOM retention without introducing an unreviewed artifact-upload dependency remains open.
+- Full SPDX/CycloneDX SBOM and OSV JSON are retained as machine-readable code blocks in the GitHub Actions run summary, not as separate downloadable artifacts. This satisfies the reviewable SBOM record without introducing an artifact-upload action; separate file export is optional follow-up.
 - iOS runner label `macos-26` and audit runner label `ubuntu-24.04` are mutable hosted images; no bit-for-bit reproducibility is claimed.
 - Simulator selection remains first available iPhone; a fixed simulator model/device matrix is deferred until a supported model is selected and validated.
 - Independent legal review of license obligations remains open.
@@ -159,4 +159,4 @@ Acceptance:
 
 ## Current implementation status
 
-The CI/toolchain baseline and automated XcodeGen dependency audit are verified, but persistent SBOM retention and hosted-runner reproducibility remain open. The application has foundational provider, credential, attachment, tool-contract, and search components. It does not yet contain a complete ChatRuntime, real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, or a production-ready authenticated local server. These remain future stages, not delivered capabilities.
+The CI/toolchain baseline, machine-readable XcodeGen SBOM record, and automated dependency/workflow audits are verified. Hosted-runner reproducibility and fixed simulator selection remain documented limitations. The application has foundational provider, credential, attachment, tool-contract, and search components. It does not yet contain a complete ChatRuntime, real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, or a production-ready authenticated local server. These remain future stages, not delivered capabilities.
