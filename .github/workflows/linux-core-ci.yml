@@ -51,20 +51,17 @@ jobs:
           git remote remove origin
           unset GH_TOKEN AUTH_HEADER
 
-      - name: Verify Docker and pinned Swift image
+      - name: Verify host Swift toolchain
         shell: bash
         run: |
           set -euo pipefail
-          command -v docker
-          docker info --format 'Docker server: {{.ServerVersion}}'
-          docker run --rm --pull=always swift:6.3.3-noble swift --version
+          command -v swift
+          swift --version
+          swift --version | grep -F "Swift version 6.3.3"
 
-      - name: Build and test portable core in pinned Swift container
+      - name: Build and test portable core on Linux
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm --pull=always \
-            --volume "$GITHUB_WORKSPACE:/workspace" \
-            --workdir /workspace \
-            swift:6.3.3-noble \
-            bash -lc 'set -euo pipefail; swift package dump-package >/dev/null; swift test --package-path .'
+          swift package dump-package >/dev/null
+          swift test --package-path .
