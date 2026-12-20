@@ -136,9 +136,8 @@ jobs:
         run: |
           set -euo pipefail
           set +e
-          osv-scanner scan source \
-            --lockfile "$XCODEGEN_LOCK_DIR/Package.resolved" \
-            --format json \
+          osv-scanner scan source -r "$XCODEGEN_LOCK_DIR" \\
+            --format json \\
             --output-file "$SUPPLY_CHAIN_REPORT_DIR/osv-results.json"
           SCAN_STATUS=$?
           set -e
