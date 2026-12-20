@@ -105,6 +105,58 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(stored?.messages.map(\.role), [.user])
     }
 
+    func testRuntimeRejectsConcurrentRequestForSameConversation() async throws {
+        let conversationID = UUID()
+        let engine = BlockingInferenceEngine()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: InMemoryConversationRepository(),
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+        let firstConsumer = Task {
+            do {
+                for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+            } catch {
+                // Cancellation is expected after the duplicate-request assertion.
+            }
+        }
+
+        await fulfillment(of: [engine.started], timeout: 2)
+
+        do {
+            for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+            XCTFail("A second request for the same conversation must be rejected.")
+        } catch let error as ChatApplicationError {
+            XCTAssertEqual(error, .requestAlreadyRunning)
+        }
+
+        await runtime.cancel(conversationID: conversationID)
+        await fulfillment(of: [engine.terminated], timeout: 2)
+        await firstConsumer.value
+    }
+
+    func testCancellingRuntimeRequestTerminatesInferenceStream() async throws {
+        let conversationID = UUID()
+        let engine = BlockingInferenceEngine()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: InMemoryConversationRepository(),
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+        let consumer = Task {
+            do {
+                for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+            } catch {
+                // Cancellation is the expected terminal result.
+            }
+        }
+
+        await fulfillment(of: [engine.started], timeout: 2)
+        await runtime.cancel(conversationID: conversationID)
+        await fulfillment(of: [engine.terminated], timeout: 2)
+        await consumer.value
+    }
+
     private func validCommand(conversationID: UUID) -> SendMessageCommand {
         SendMessageCommand(
             conversationID: conversationID,
@@ -129,6 +181,21 @@ private struct DeterministicInferenceEngine: InferenceEngine {
                 continuation.yield(event)
             }
             continuation.finish()
+        }
+    }
+}
+
+private final class BlockingInferenceEngine: InferenceEngine, @unchecked Sendable {
+    let started = XCTestExpectation(description: "Inference stream started")
+    let terminated = XCTestExpectation(description: "Inference stream terminated")
+    var identifier: String { "blocking-test" }
+
+    func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.onTermination = { @Sendable _ in
+                self.terminated.fulfill()
+            }
+            self.started.fulfill()
         }
     }
 }
