@@ -154,7 +154,7 @@ struct SearXNGSearchAdapter: Sendable {
         }
 
         return decoded.results.prefix(configuration.maximumResults).compactMap { item in
-            guard let title = Self.boundedText(item.title, maximumBytes: Self.maximumTitleBytes),
+            guard let title = Self.boundedText(item.title ?? "", maximumBytes: Self.maximumTitleBytes),
                   let rawURL = item.url,
                   let url = URL(string: rawURL),
                   let scheme = url.scheme?.lowercased(),
