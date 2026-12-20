@@ -1,0 +1,178 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import XCTest
+@testable import SwiftUICloudDevCore
+
+private struct EngineCredentialStore: CredentialStoring {
+    let secret: String
+    func save(_ credential: String, reference: String) throws -> String { reference }
+    func read(reference: String) throws -> String { secret }
+    func delete(reference: String) throws {}
+}
+
+private struct StubOpenAIStreamingTransport: OpenAIStreamingTransport {
+    let eventsToSend: [OpenAIStreamingTransportEvent]
+    private let captured: RequestCapture
+
+    init(_ events: [OpenAIStreamingTransportEvent], capture: RequestCapture = RequestCapture()) {
+        eventsToSend = events
+        captured = capture
+    }
+
+    func events(for request: URLRequest) -> AsyncThrowingStream<OpenAIStreamingTransportEvent, Error> {
+        captured.store(request)
+        return AsyncThrowingStream { continuation in
+            for event in eventsToSend { continuation.yield(event) }
+            continuation.finish()
+        }
+    }
+
+    func request() -> URLRequest? { captured.value }
+}
+
+private final class RequestCapture: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: URLRequest?
+    func store(_ request: URLRequest) {
+        lock.lock()
+        stored = request
+        lock.unlock()
+    }
+    var value: URLRequest? {
+        lock.lock()
+        defer { lock.unlock() }
+        return stored
+    }
+}
+
+final class OpenAIChatCompletionsEngineTests: XCTestCase {
+    private func connection() -> ProviderConnection {
+        ProviderConnection(
+            name: "OpenAI test",
+            provider: .openAI,
+            credentialReference: "keychain-ref"
+        )
+    }
+
+    private func request(_ connection: ProviderConnection, tools: [ToolDefinition] = []) -> InferenceRequest {
+        InferenceRequest(
+            conversationID: UUID(),
+            model: .remote(connectionID: connection.id, provider: .openAI, modelID: "gpt-test"),
+            messages: [
+                InferenceMessage(role: .system, content: "Be precise."),
+                InferenceMessage(role: .user, content: "Hello")
+            ],
+            configuration: .defaults,
+            tools: tools
+        )
+    }
+
+    func testStreamsTextUsageAndReassembledToolCall() async throws {
+        let lines = [
+            #"data: {"choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"}}]}"#,
+            "",
+            #"data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{\"query\":"}}]}}]}"#,
+            "",
+            #"data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"swift\"}"}}]}}]}"#,
+            "",
+            #"data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}"#,
+            "",
+            #"data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":7,"prompt_tokens_details":{"cached_tokens":2}}}"#,
+            "",
+            "data: [DONE]",
+            ""
+        ]
+        let events = [OpenAIStreamingTransportEvent.response(statusCode: 200, headers: ["content-type": "text/event-stream"])]
+            + lines.map(OpenAIStreamingTransportEvent.line)
+        let transport = StubOpenAIStreamingTransport(events)
+        let engine = OpenAIChatCompletionsEngine(
+            connection: connection(),
+            credentialStore: EngineCredentialStore(secret: "secret-do-not-log"),
+            transport: transport
+        )
+
+        var received: [InferenceEvent] = []
+        for try await event in engine.stream(for: request(connection())) {
+            received.append(event)
+        }
+
+        XCTAssertTrue(received.contains(.textDelta("Hello")))
+        XCTAssertTrue(received.contains(.usage(InferenceUsage(inputTokens: 12, outputTokens: 7, cacheReadTokens: 2))))
+        XCTAssertTrue(received.contains(.toolCall(ToolCall(
+            callID: "call_1",
+            name: "lookup",
+            arguments: .object(["query": .string("swift")])
+        ))))
+        XCTAssertEqual(received.last, .completed(.toolCalls))
+
+        let sent = try XCTUnwrap(transport.request())
+        XCTAssertEqual(sent.httpMethod, "POST")
+        XCTAssertEqual(sent.url?.absoluteString, "https://api.openai.com/v1/chat/completions")
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "Authorization"), "Bearer secret-do-not-log")
+        let body = try XCTUnwrap(sent.httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["stream"] as? Bool, true)
+        XCTAssertFalse(String(decoding: body, as: UTF8.self).contains("secret-do-not-log"))
+    }
+
+    func testMapsAuthenticationFailureToProviderNeutralError() async {
+        let transport = StubOpenAIStreamingTransport([
+            .response(statusCode: 401, headers: [:])
+        ])
+        let engine = OpenAIChatCompletionsEngine(
+            connection: connection(),
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: transport
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(connection())) {}
+            XCTFail("Expected authentication failure")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .authenticationRequired)
+        }
+    }
+
+    func testRejectsRequestForDifferentConnection() async {
+        let selectedConnection = connection()
+        let other = ProviderConnection(name: "Other", provider: .openAI, credentialReference: "other")
+        let transport = StubOpenAIStreamingTransport([])
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: transport
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(other)) {}
+            XCTFail("Expected unsupported request")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .unsupportedRequest)
+        }
+        XCTAssertNil(transport.request())
+    }
+
+    func testRejectsMalformedToolCallStream() async {
+        let events: [OpenAIStreamingTransportEvent] = [
+            .response(statusCode: 200, headers: [:]),
+            .line(#"data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_bad","function":{"name":"lookup","arguments":"{"}}]}}]}"#),
+            .line(""),
+            .line(#"data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}"#),
+            .line("")
+        ]
+        let engine = OpenAIChatCompletionsEngine(
+            connection: connection(),
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: StubOpenAIStreamingTransport(events)
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(connection())) {}
+            XCTFail("Expected malformed tool arguments")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
+        }
+    }
+}
