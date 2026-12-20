@@ -46,13 +46,24 @@ final class DomainModelTests: XCTestCase {
         XCTAssertFalse(configuration.isValid)
     }
 
-    func testDefaultServerConfigurationIsValid() {
+    func testDefaultServerConfigurationIsValidAndKeepsNetworkAccessDisabled() {
         XCTAssertTrue(ServerConfiguration.defaults.isValid)
+        XCTAssertFalse(ServerConfiguration.defaults.allowsLocalNetworkAccess)
+    }
+
+    func testServerConfigurationCanExplicitlyOptIntoLocalNetworkAccess() {
+        let configuration = ServerConfiguration(
+            port: 8080,
+            allowsLocalNetworkAccess: true
+        )
+
+        XCTAssertTrue(configuration.isValid)
+        XCTAssertTrue(configuration.allowsLocalNetworkAccess)
     }
 
     func testServerConfigurationRejectsZeroPort() {
         XCTAssertFalse(
-            ServerConfiguration(port: 0, allowsLocalNetworkAccess: true).isValid
+            ServerConfiguration(port: 0, allowsLocalNetworkAccess: false).isValid
         )
     }
 }
