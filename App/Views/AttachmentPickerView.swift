@@ -69,27 +69,48 @@ struct AttachmentPickerView: View {
             }
 
             var imported: [ChatAttachment] = []
+            var totalBytes = attachments.reduce(into: 0) { total, item in
+                let (sum, overflow) = total.addingReportingOverflow(item.byteCount)
+                total = overflow ? Int.max : sum
+            }
+
             for url in urls {
                 let hasAccess = url.startAccessingSecurityScopedResource()
                 defer {
                     if hasAccess { url.stopAccessingSecurityScopedResource() }
                 }
 
-                let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-                let size = (attributes[.size] as? NSNumber)?.intValue ?? 0
-                guard size > 0, size <= AttachmentLimits.maximumBytesPerFile else {
-                    throw AttachmentValidationError.fileTooLarge
-                }
-
                 let resourceType = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
                     ?? UTType(filenameExtension: url.pathExtension)
-                guard let resourceType,
-                      let attachment = makeAttachment(url: url, type: resourceType) else {
+                guard let resourceType else {
+                    throw AttachmentValidationError.invalidMimeType
+                }
+
+                let remainingMessageBytes = AttachmentLimits.maximumTotalBytesPerMessage - totalBytes
+                guard remainingMessageBytes > 0 else {
+                    throw AttachmentValidationError.totalSizeExceeded
+                }
+                let readLimit = min(AttachmentLimits.maximumBytesPerFile, remainingMessageBytes)
+                let data = try readBoundedData(from: url, maximumBytes: readLimit)
+                guard !data.isEmpty else {
+                    throw AttachmentValidationError.emptyFile
+                }
+                if data.count > remainingMessageBytes {
+                    throw AttachmentValidationError.totalSizeExceeded
+                }
+
+                guard let attachment = makeAttachment(url: url, type: resourceType, data: data) else {
                     throw AttachmentValidationError.invalidMimeType
                 }
                 if let validationError = attachment.validationError {
                     throw validationError
                 }
+
+                let (newTotal, overflow) = totalBytes.addingReportingOverflow(data.count)
+                guard !overflow, newTotal <= AttachmentLimits.maximumTotalBytesPerMessage else {
+                    throw AttachmentValidationError.totalSizeExceeded
+                }
+                totalBytes = newTotal
                 imported.append(attachment)
             }
             attachments.append(contentsOf: imported)
@@ -99,7 +120,26 @@ struct AttachmentPickerView: View {
         }
     }
 
-    private func makeAttachment(url: URL, type: UTType) -> ChatAttachment? {
+    private func readBoundedData(from url: URL, maximumBytes: Int) throws -> Data {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+
+        var data = Data()
+        while true {
+            let remaining = maximumBytes - data.count
+            let chunk = try handle.read(upToCount: min(64 * 1024, remaining + 1)) ?? Data()
+            if chunk.isEmpty { break }
+            data.append(chunk)
+            if data.count > maximumBytes {
+                throw maximumBytes == AttachmentLimits.maximumBytesPerFile
+                    ? AttachmentValidationError.fileTooLarge
+                    : AttachmentValidationError.totalSizeExceeded
+            }
+        }
+        return data
+    }
+
+    private func makeAttachment(url: URL, type: UTType, data: Data) -> ChatAttachment? {
         let mimeType = type.preferredMIMEType ?? "application/octet-stream"
         let normalized = mimeType.lowercased()
         let kind: AttachmentKind
@@ -110,10 +150,6 @@ struct AttachmentPickerView: View {
             kind = .video
         } else {
             kind = .document
-        }
-
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
-            return nil
         }
 
         return ChatAttachment(
