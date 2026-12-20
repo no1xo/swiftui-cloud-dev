@@ -45,17 +45,28 @@ jobs:
           XCODEGEN_VERSION="2.49.1"
           XCODEGEN_SHA256="85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
           ARCHIVE="$RUNNER_TEMP/xcodegen.zip"
+          UNPACK_DIR="$RUNNER_TEMP/xcodegen-unpacked"
           INSTALL_DIR="$RUNNER_TEMP/xcodegen-bin"
+
           curl --fail --location --silent --show-error \
             "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip" \
             --output "$ARCHIVE"
           echo "${XCODEGEN_SHA256}  ${ARCHIVE}" | shasum --algorithm 256 --check
-          mkdir -p "$INSTALL_DIR"
-          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/xcodegen-unpacked"
-          test -f "$RUNNER_TEMP/xcodegen-unpacked/xcodegen"
-          install -m 0755 "$RUNNER_TEMP/xcodegen-unpacked/xcodegen" "$INSTALL_DIR/xcodegen"
+
+          mkdir -p "$UNPACK_DIR" "$INSTALL_DIR"
+          unzip -q "$ARCHIVE" -d "$UNPACK_DIR"
+
+          XCODEGEN_BINARY="$(find "$UNPACK_DIR" -type f -name xcodegen -print -quit)"
+          if [[ -z "$XCODEGEN_BINARY" ]]; then
+            echo "Pinned XcodeGen archive did not contain an xcodegen executable."
+            echo "Archive contents:"
+            unzip -Z1 "$ARCHIVE"
+            exit 1
+          fi
+
+          install -m 0755 "$XCODEGEN_BINARY" "$INSTALL_DIR/xcodegen"
+          "$INSTALL_DIR/xcodegen" --version | grep -Fx "$XCODEGEN_VERSION"
           echo "$INSTALL_DIR" >> "$GITHUB_PATH"
-          "$INSTALL_DIR/xcodegen" --version
 
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
