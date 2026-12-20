@@ -1,0 +1,118 @@
+import Foundation
+
+enum ResourceThermalCondition: String, Sendable {
+    case nominal
+    case fair
+    case serious
+    case critical
+    case unknown
+}
+
+struct ResourceSnapshot: Equatable, Sendable {
+    let availableMemoryBytes: UInt64?
+    let availableStorageBytes: UInt64?
+    let thermalCondition: ResourceThermalCondition
+    let isLowPowerModeEnabled: Bool
+    let capturedAt: Date
+
+    init(
+        availableMemoryBytes: UInt64?,
+        availableStorageBytes: UInt64?,
+        thermalCondition: ResourceThermalCondition = .unknown,
+        isLowPowerModeEnabled: Bool = false,
+        capturedAt: Date = Date()
+    ) {
+        self.availableMemoryBytes = availableMemoryBytes
+        self.availableStorageBytes = availableStorageBytes
+        self.thermalCondition = thermalCondition
+        self.isLowPowerModeEnabled = isLowPowerModeEnabled
+        self.capturedAt = capturedAt
+    }
+}
+
+protocol ConversationRepository: Sendable {
+    func conversation(id: UUID) async throws -> Conversation?
+    func summaries() async throws -> [ConversationSummary]
+    func save(_ conversation: Conversation) async throws
+    func deleteConversation(id: UUID) async throws
+}
+
+protocol ResourceMonitoring: Sendable {
+    func snapshot() async -> ResourceSnapshot
+}
+
+struct SendMessageCommand: Equatable, Sendable {
+    static let maximumPromptBytes = 1_048_576
+
+    let conversationID: UUID
+    let prompt: String
+    let model: InferenceModelReference
+    let configuration: InferenceConfiguration
+
+    init(
+        conversationID: UUID,
+        prompt: String,
+        model: InferenceModelReference,
+        configuration: InferenceConfiguration
+    ) {
+        self.conversationID = conversationID
+        self.prompt = prompt
+        self.model = model
+        self.configuration = configuration
+    }
+
+    var validationError: String? {
+        guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              prompt.utf8.count <= Self.maximumPromptBytes else {
+            return "Prompt is empty or exceeds the maximum supported size."
+        }
+        if let error = model.validationError { return error }
+        guard configuration.isValid else {
+            return configuration.validationError ?? "Inference configuration is invalid."
+        }
+        return nil
+    }
+}
+
+enum ChatEvent: Equatable, Sendable {
+    case textDelta(String)
+    case toolApprovalRequired(ToolCall)
+    case usage(InferenceUsage)
+    case completed(ConversationMessage)
+}
+
+/// Presentation-facing application boundary. A ChatRuntime implementation is
+/// introduced in the next stage; views depend on this protocol, not adapters.
+protocol SendMessageUseCase: Sendable {
+    func send(_ command: SendMessageCommand) -> AsyncThrowingStream<ChatEvent, Error>
+    func cancel(conversationID: UUID) async
+}
+
+enum ChatApplicationError: Error, Equatable {
+    case invalidCommand(String)
+    case conversationNotFound
+    case modelUnavailable
+    case resourcesUnavailable
+    case inferenceFailed
+    case persistenceFailed
+    case toolExecutionFailed
+    case deadlineExceeded
+}
+
+/// Immutable dependency bundle for initializer-based composition.
+/// Concrete adapters are supplied by the app composition root.
+struct AppDependencies: Sendable {
+    let sendMessage: any SendMessageUseCase
+    let conversations: any ConversationRepository
+    let resources: any ResourceMonitoring
+
+    init(
+        sendMessage: any SendMessageUseCase,
+        conversations: any ConversationRepository,
+        resources: any ResourceMonitoring
+    ) {
+        self.sendMessage = sendMessage
+        self.conversations = conversations
+        self.resources = resources
+    }
+}
