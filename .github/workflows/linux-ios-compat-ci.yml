@@ -64,6 +64,19 @@ jobs:
           echo "LD_LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
           echo "LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
           echo "LIBXML_LINKER_DIR=$LIBXML_DIR" >> "$GITHUB_ENV"
+          # isim targets Apple's Mach-O ABI, so it needs LLD's ld64 flavor,
+          # not only the ELF ld.lld binary exposed by the runner's Swift toolchain.
+          LLD_ROOT="$RUNNER_TEMP/isim-lld-21"
+          mkdir -p "$LLD_ROOT"
+          (cd "$RUNNER_TEMP" && timeout 90s apt-get download lld-21)
+          LLD_DEB="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'lld-21_*.deb' -print -quit)"
+          test -n "$LLD_DEB"
+          dpkg-deb -x "$LLD_DEB" "$LLD_ROOT"
+          LD64_LLD="$(find "$LLD_ROOT" -type f -name ld64.lld -print -quit)"
+          test -x "$LD64_LLD"
+          echo "$(dirname "$LD64_LLD")" >> "$GITHUB_PATH"
+          "$LD64_LLD" --version
+          echo "Isolated LLVM Mach-O linker: $LD64_LLD"
           echo "Isolated libxml2 runtime and linker path: $LIBXML_DIRS"
 
       - name: Preflight self-hosted Kali runner without system changes
