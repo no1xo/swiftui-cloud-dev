@@ -184,6 +184,38 @@ final class ToolRuntimeLoopTests: XCTestCase {
         XCTAssertTrue(requests[1].messages.last?.content.contains("not executed") == true)
     }
 
+    func testRuntimeRejectsRepeatedToolCallAcrossInferenceRounds() async throws {
+        let repeated = call()
+        let engine = ScriptedToolInferenceEngine(scripts: [
+            [.toolCall(repeated), .completed(.toolCalls)],
+            [.toolCall(ToolCall(
+                callID: "call-2",
+                name: repeated.name,
+                arguments: repeated.arguments
+            )), .completed(.toolCalls)]
+        ])
+        let executor = RuntimeToolExecutor()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: ToolLoopConversationRepository(),
+            resources: ToolLoopResourceMonitor(condition: .nominal),
+            registeredTools: [definition()],
+            toolUseEnabled: true,
+            toolExecutor: executor
+        )
+
+        do {
+            for try await _ in runtime.send(command()) {}
+            XCTFail("A repeated tool operation must be rejected across inference rounds.")
+        } catch let error as ChatApplicationError {
+            XCTAssertEqual(error, .toolExecutionFailed)
+        }
+
+        let executedCalls = await executor.recordedCalls()
+        XCTAssertEqual(executedCalls, [repeated])
+        XCTAssertEqual(engine.requests().count, 2)
+    }
+
     func testRuntimeDoesNotOfferToolsWhenToolExecutionIsNotConfigured() async throws {
         let engine = ScriptedToolInferenceEngine(scripts: [
             [.textDelta("No tools."), .completed(.stop)]
