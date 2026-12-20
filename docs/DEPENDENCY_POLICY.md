@@ -11,11 +11,13 @@ A dependency is not accepted merely because it is popular or convenient.
 ## 2. Dependency classes
 
 ### Class A — preferred platform capabilities
+
 Use Swift Standard Library and Apple SDK frameworks already available for the deployment target, including Foundation/URLSession, SwiftUI, Security/Keychain, CryptoKit, OSLog, FileManager, XCTest, and system persistence APIs where appropriate.
 
 These are platform dependencies, not third-party SPM packages. Verify API availability against the iOS deployment target.
 
 ### Class B — explicitly justified optional engine dependencies
+
 GGUF and MLX inference may require native engine code and transitive components. Keep each backend isolated behind the app-owned InferenceEngine protocol. A backend must be optional at build/configuration level where feasible and must not infect shared domain/application APIs.
 
 Before adoption, record:
@@ -31,6 +33,7 @@ Before adoption, record:
 Do not assume llama.cpp and MLX have equivalent licensing, formats, or runtime behavior; review each separately at the selected revision.
 
 ### Class C — normally prohibited
+
 No third-party dependency without an approved written exception for:
 - Networking/HTTP clients (use URLSession).
 - JSON encoding/decoding (use Codable).
@@ -70,30 +73,35 @@ No dependency may be added before this record is reviewed. A dependency must nev
 
 ## 5. CI/build supply-chain controls
 
-Current workflow controls verified on 2026-12-20:
-- GitHub Actions checkout is pinned to full commit SHA `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1).
-- XcodeGen is installed from release 2.49.1; the downloaded archive is checked against SHA-256 `85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b`. The installer preserves the executable and SettingPresets resources and verifies the reported version.
-- CI requires Xcode 26.6, build 17F113. The successful run reported Swift 6.3.3.
-- Workflow permissions are limited to `contents: read`; job timeout is 30 minutes.
-- The workflow runs on `macos-26`, which is a mutable hosted-runner label, not an immutable image pin.
-- CI selects the first available iPhone simulator at runtime; the chosen simulator identifier is logged. The simulator image/device selection is therefore not yet a fixed device matrix.
+Verified on 2026-12-20, branch `scaffold/ios-app`, commit `6189ceab547501ff886902f6c453bac47b7f86ec`:
+
+- Current workflows invoke no third-party GitHub Actions through `uses:`. Repository checkout is performed with the runner's native Git binary and a read-only `GITHUB_TOKEN` scoped to that step; credentials are not persisted.
+- XcodeGen 2.49.1 is installed from its release archive and checked against SHA-256 `85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b`. The installer preserves the executable and SettingPresets resources and verifies the reported version.
+- Syft 1.58.0, OSV-Scanner 2.8.0, and zizmor 1.33.1 are downloaded as pinned release assets and verified against fixed SHA-256 digests before execution.
+- Syft generates SPDX JSON and CycloneDX JSON from the XcodeGen 2.49.1 Package.resolved lockfile. Each output contains 12 entries: the XcodeGen root and 11 resolved package pins.
+- OSV-Scanner scans the 11 resolved XcodeGen packages and returned exit code 0 (packages found; no known vulnerability records matched).
+- zizmor completed the GitHub Actions workflow security audit successfully.
+- iOS CI requires Xcode 26.6, build 17F113; the successful run reported Swift 6.3.3, passed static analysis, and executed 88 XCTest cases with zero failures.
+- Workflow permissions are limited to `contents: read`; iOS job timeout is 30 minutes and supply-chain audit timeout is 20 minutes.
 
 Runner/toolchain policy:
-- Treat `macos-26` as a moving image channel. Record the runner image version, macOS version/build, architecture, Xcode version/build, and Swift version from every release-validation run.
-- Change the required Xcode/Swift versions only in a reviewed workflow change. Validate the new toolchain on a dedicated branch before updating the required versions.
+- iOS runner label is `macos-26`, a mutable hosted image. The successful run used `macos-26-arm64` image version `20261215.0569.1`.
+- Supply-chain runner label is `ubuntu-24.04`, also mutable. The successful run used Ubuntu 24.04.5 LTS image version `20261129.29.1`.
+- Record runner image version, OS version/build, architecture, Xcode version/build, and Swift version from release-validation runs.
+- Change required Xcode/Swift versions only in a reviewed workflow change. Validate the new toolchain on a dedicated branch before updating the required versions.
 - Review hosted runner image release notes and rerun the full CI suite after image drift or Xcode updates.
-- Do not describe the hosted build as bit-for-bit reproducible while the runner image is selected by a mutable label.
-- Keep simulator selection and destination details visible in CI logs; move to an explicit simulator matrix if test behavior becomes device-sensitive.
+- Do not describe the hosted build as bit-for-bit reproducible while runner images are selected by mutable labels.
+- CI currently selects the first available iPhone simulator at runtime. The chosen simulator identifier is logged; this is not a fixed simulator model matrix.
 
 Remaining controls:
-- A reviewable point-in-time inventory is maintained in `docs/BUILD_DEPENDENCY_INVENTORY.md`. It records application inputs, CI tools, XcodeGen's resolved package pins, license types, revisions, and known gaps; it is not a generated SPDX/CycloneDX SBOM.
-- XcodeGen 2.49.1 source/tag, MIT license, release asset SHA-256, and all 11 resolved package license files were inspected and recorded in the inventory.
-- Automated vulnerability/advisory scanning of the XcodeGen package graph and GitHub Actions dependencies remains open; manual license identification is not a substitute for security scanning.
+- The point-in-time inventory is maintained in `docs/BUILD_DEPENDENCY_INVENTORY.md`.
+- XcodeGen 2.49.1 source/tag, MIT license, release asset checksum, and license files for all 11 resolved pins were inspected and recorded.
+- Full SBOM and OSV JSON files are generated in the runner workspace but are not retained after the job. The workflow summary retains the SBOM component list and counts. Persistent SBOM retention without adding an unreviewed artifact-upload dependency remains open.
 - The current repository tree contains no vendored third-party source or checked-in binary frameworks/XCFrameworks. Recheck this on every release and when the tree changes.
-- The simulator policy decision is documented: keep the current first-available-iPhone selection until a supported fixed device matrix is established and verified against the required Xcode runner. This is not a fixed simulator matrix.
-- Never allow dependency updates to bypass build, static analysis, tests, and review.
+- The simulator policy decision is documented: keep the current first-available-iPhone selection until a supported fixed device matrix is established and verified against the required Xcode runner.
+- Never allow dependency updates to bypass build, static analysis, tests, SBOM generation, vulnerability scanning, and review.
 
-The current project specification declares no external Swift package dependencies. A root-level Package.resolved file was not present at the inspected branch revision. This is not a claim that every possible vendored/binary/transitive input has already undergone a complete SBOM or license audit.
+The current project specification declares no external Swift package dependencies. A root-level Package.resolved file was not present at the inspected branch revision. This is not a claim that Apple SDK internals, hosted runner images, or every toolchain transitive dependency have been exhaustively inventoried.
 
 ## 6. Security and maintenance response
 
@@ -120,19 +128,22 @@ If an upstream project is abandoned, do not blindly update or fork. Evaluate a m
 Verified on branch `scaffold/ios-app`:
 - `project.yml` declares the iOS app and unit-test targets and no external Swift package dependencies.
 - Root `Package.resolved` is absent at this revision.
-- The app target uses the Apple SDK/platform APIs; no third-party Swift runtime package is declared in the project specification.
+- The app target uses Apple SDK/platform APIs; no third-party Swift runtime package is declared in the project specification.
 - XcodeGen 2.49.1 is a build-time project-generation tool, not an app runtime dependency. Its release archive checksum is verified in CI.
-- `actions/checkout` is pinned to the full commit SHA listed above.
-- The workflow uses `macos-26`; the successful run used runner image `macos-26-arm64` version `20261215.0569.1`, macOS 26.7.3 build 25G342, Xcode 26.6 build 17F113, and Swift 6.3.3.
-- CI successfully generated the Xcode project, ran Xcode static analysis, built the test target, and executed 88 unit tests with zero failures.
+- No third-party GitHub Action is invoked by the current workflows; native Git replaces checkout and no artifact-upload action is used.
+- CI generated SPDX and CycloneDX SBOMs with 12 entries each and OSV-Scanner reported no known vulnerabilities in the XcodeGen package graph.
+- zizmor workflow audit passed.
+- Successful iOS CI run `50659821877` used runner image `macos-26-arm64` version `20261215.0569.1`, Xcode 26.6 build 17F113, and Swift 6.3.3; static analysis passed and 88 tests passed with zero failures.
+- Successful supply-chain audit run `50659821918` used Ubuntu 24.04.5 LTS image `20261129.29.1`.
 
 Not yet evidenced:
-- A machine-generated SPDX/CycloneDX SBOM; the current reviewable inventory is not a formal SBOM.
-- Automated vulnerability/advisory scanning of build-time dependencies and GitHub Actions dependencies. License files for all 11 XcodeGen resolved pins have been inspected, but automated security scanning has not been run.
-- A fixed simulator model/device matrix; current selection remains first available iPhone by documented decision.
+- Persistent retention of the full SPDX/CycloneDX SBOM and OSV JSON reports; current CI only retains the package summary in the run summary.
+- A fixed simulator model/device matrix.
 - Bit-for-bit reproducibility across hosted runner image revisions.
+- Exhaustive vulnerability scanning of Apple SDKs, hosted-runner image contents, and the scanner binaries' own transitive build dependencies.
+- Independent legal review of license obligations.
 
-This inventory is a point-in-time observation. Recheck manifests, lockfiles, binary frameworks, vendored code, workflow actions, and transitive dependencies before every release.
+This inventory is a point-in-time observation. Recheck manifests, lockfiles, binary frameworks, vendored code, workflow files, and transitive dependencies before every release.
 
 ## 9. Enforcement
 
