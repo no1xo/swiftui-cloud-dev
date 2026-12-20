@@ -5,7 +5,7 @@ struct ContentView: View {
     private let model = AppModel()
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var keepScreenAwake = false
+    @AppStorage("keepScreenAwake") private var keepScreenAwake = false
 
     var body: some View {
         VStack(spacing: 20) {
@@ -24,21 +24,22 @@ struct ContentView: View {
 
                 Button {
                     keepScreenAwake.toggle()
-                    UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
+                    applyScreenAwakePreference()
                 } label: {
                     Label(
                         keepScreenAwake ? "Ekranı açık tut: Açık" : "Ekranı açık tut: Kapalı",
-                        systemImage: keepScreenAwake ? "lock.open.fill" : "lock.fill"
+                        systemImage: keepScreenAwake ? "sun.max.fill" : "sun.max"
                     )
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityHint("Uygulama ön plandayken otomatik ekran kilidini açıp kapatır.")
 
                 Text(
                     keepScreenAwake
-                    ? "Otomatik ekran kilidi, bu uygulama açıkken devre dışı."
-                    : "Ekran, iPhone'un normal otomatik kilit ayarına göre kapanabilir."
+                    ? "Açık: Uygulama ekrandayken otomatik kilit devre dışı. iPhone'u elle kilitlemek veya uygulamadan çıkmak bu ayarı aşabilir."
+                    : "Kapalı: Ekran, iPhone'un otomatik kilit ayarına göre kapanabilir."
                 )
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -47,15 +48,22 @@ struct ContentView: View {
         }
         .padding()
         .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
+            applyScreenAwakePreference()
         }
-        .onChange(of: scenePhase) { _, phase in
-            UIApplication.shared.isIdleTimerDisabled =
-                phase == .active && keepScreenAwake
+        .onChange(of: keepScreenAwake) { _, _ in
+            applyScreenAwakePreference()
+        }
+        .onChange(of: scenePhase) { _, _ in
+            applyScreenAwakePreference()
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
         }
+    }
+
+    private func applyScreenAwakePreference() {
+        UIApplication.shared.isIdleTimerDisabled =
+            scenePhase == .active && keepScreenAwake
     }
 }
 
