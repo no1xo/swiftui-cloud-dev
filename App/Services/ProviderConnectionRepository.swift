@@ -1,11 +1,24 @@
 import Combine
 import Foundation
 
-enum ProviderConnectionRepositoryError: Error, Equatable {
+enum ProviderConnectionRepositoryError: Error, Equatable, LocalizedError {
     case invalidName
     case missingAPIKey
     case invalidBaseURL(String)
     case persistenceFailure
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidName:
+            return "Bağlantı adı boş olamaz."
+        case .missingAPIKey:
+            return "API anahtarı boş olamaz."
+        case .invalidBaseURL(let reason):
+            return reason
+        case .persistenceFailure:
+            return "Bağlantı bilgileri güvenli biçimde kaydedilemedi."
+        }
+    }
 }
 
 @MainActor
@@ -42,8 +55,7 @@ final class ProviderConnectionRepository: ObservableObject {
             throw ProviderConnectionRepositoryError.invalidName
         }
 
-        let normalizedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedKey.isEmpty else {
+        guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ProviderConnectionRepositoryError.missingAPIKey
         }
 
@@ -59,7 +71,7 @@ final class ProviderConnectionRepository: ObservableObject {
             throw ProviderConnectionRepositoryError.invalidBaseURL(validationError)
         }
 
-        _ = try credentialStore.save(normalizedKey, reference: reference)
+        _ = try credentialStore.save(apiKey, reference: reference)
         do {
             try persist(connections + [connection])
             connections.append(connection)
