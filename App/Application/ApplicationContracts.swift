@@ -81,8 +81,8 @@ enum ChatEvent: Equatable, Sendable {
     case completed(ConversationMessage)
 }
 
-/// Presentation-facing application boundary. A ChatRuntime implementation is
-/// introduced in the next stage; views depend on this protocol, not adapters.
+/// Presentation-facing application boundary. Views depend on this protocol,
+/// not on provider or inference adapter implementations.
 protocol SendMessageUseCase: Sendable {
     func send(_ command: SendMessageCommand) -> AsyncThrowingStream<ChatEvent, Error>
     func cancel(conversationID: UUID) async
@@ -97,6 +97,7 @@ enum ChatApplicationError: Error, Equatable {
     case persistenceFailed
     case toolExecutionFailed
     case deadlineExceeded
+    case requestAlreadyRunning
 }
 
 /// Immutable dependency bundle for initializer-based composition.
