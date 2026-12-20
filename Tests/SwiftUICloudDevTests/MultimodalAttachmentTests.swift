@@ -69,6 +69,25 @@ final class MultimodalAttachmentTests: XCTestCase {
         XCTAssertEqual(large.validationError, .fileTooLarge)
     }
 
+    func testAggregateMessageSizeLimitIsEnforced() {
+        let payload = Data(repeating: 0, count: AttachmentLimits.maximumBytesPerFile)
+        let attachments = [
+            ChatAttachment(fileName: "one.pdf", mimeType: "application/pdf", kind: .document, data: payload),
+            ChatAttachment(fileName: "two.pdf", mimeType: "application/pdf", kind: .document, data: payload)
+        ]
+        let capabilities = ModelModalityCapabilities(
+            images: .supported,
+            videos: .supported,
+            documents: .supported
+        )
+
+        XCTAssertThrowsError(
+            try AttachmentCompatibility.validate(attachments, for: capabilities)
+        ) { error in
+            XCTAssertEqual(error as? AttachmentValidationError, .totalSizeExceeded)
+        }
+    }
+
     func testMaximumAttachmentCountIsEnforced() {
         let attachments = (0...AttachmentLimits.maximumAttachmentsPerMessage).map { _ in
             attachment(kind: .image, mimeType: "image/jpeg")
