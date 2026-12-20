@@ -72,8 +72,14 @@ jobs:
           LLD_DEB="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'lld-21_*.deb' -print -quit)"
           test -n "$LLD_DEB"
           dpkg-deb -x "$LLD_DEB" "$LLD_ROOT"
-          LD64_LLD="$(find "$LLD_ROOT" -type f -name ld64.lld -print -quit)"
-          test -x "$LD64_LLD"
+          # ld64.lld may be shipped as a symlink to the versioned LLD binary.
+          # Do not restrict discovery to regular files; test -x follows symlinks.
+          LD64_LLD="$(find "$LLD_ROOT" -name ld64.lld -print -quit)"
+          if [[ -z "$LD64_LLD" || ! -x "$LD64_LLD" ]]; then
+            echo "Executable ld64.lld not found in extracted lld-21 package."
+            find "$LLD_ROOT" -maxdepth 5 \( -name "ld64.lld*" -o -name "ld.lld*" \) -ls || true
+            exit 1
+          fi
           echo "$(dirname "$LD64_LLD")" >> "$GITHUB_PATH"
           "$LD64_LLD" --version
           echo "Isolated LLVM Mach-O linker: $LD64_LLD"
