@@ -33,8 +33,24 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository with Git
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [[ "$ACTUAL_SHA" != "$GITHUB_SHA" ]]; then
+            echo "Fetched revision $ACTUAL_SHA does not match expected $GITHUB_SHA."
+            exit 1
+          fi
+          git remote remove origin
+          unset GH_TOKEN AUTH_HEADER
 
       - name: Record audit environment
         shell: bash
@@ -89,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           LOCK_DIR="$RUNNER_TEMP/supply-chain-lockfiles"
-          mkdir -p "$LOCK_DIR/xcodegen" "$LOCK_DIR/actions-checkout" "$LOCK_DIR/actions-upload-artifact"
+          mkdir -p "$LOCK_DIR/xcodegen"
           curl --fail --location --silent --show-error \
             "https://raw.githubusercontent.com/yonaskolb/XcodeGen/9a5e725b6f576216344d5d8f90e3ecab26672501/Package.resolved" \
             --output "$LOCK_DIR/xcodegen/Package.resolved"
@@ -98,17 +114,6 @@ jobs:
           echo "XcodeGen resolved package pins: $PIN_COUNT"
           test "$PIN_COUNT" -eq 11
 
-          curl --fail --location --silent --show-error \
-            "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/package-lock.json" \
-            --output "$LOCK_DIR/actions-checkout/package-lock.json"
-          curl --fail --location --silent --show-error \
-            "https://raw.githubusercontent.com/actions/upload-artifact/cf430e030ddbb5b0abf93d22962f4752f3646cd9/package-lock.json" \
-            --output "$LOCK_DIR/actions-upload-artifact/package-lock.json"
-          test -s "$LOCK_DIR/actions-checkout/package-lock.json"
-          test -s "$LOCK_DIR/actions-upload-artifact/package-lock.json"
-          test "$(jq -r '.version' "$LOCK_DIR/actions-checkout/package-lock.json")" = "7.0.1"
-          test "$(jq -r '.version' "$LOCK_DIR/actions-upload-artifact/package-lock.json")" = "7.0.2"
-          echo "Pinned GitHub Actions package lockfiles verified."
           echo "XCODEGEN_LOCK_DIR=$LOCK_DIR" >> "$GITHUB_ENV"
 
       - name: Generate SPDX and CycloneDX SBOMs
@@ -127,11 +132,26 @@ jobs:
           CDX_COUNT="$(jq '.components | length' "$REPORT_DIR/xcodegen.cdx.json")"
           echo "SPDX package count: $SPDX_COUNT"
           echo "CycloneDX component count: $CDX_COUNT"
-          test "$SPDX_COUNT" -ge 11
-          test "$CDX_COUNT" -ge 11
+          test "$SPDX_COUNT" -eq 11
+          test "$CDX_COUNT" -eq 11
+          {
+            echo "## Generated SBOM"
+            echo "- XcodeGen pinned source: `9a5e725b6f576216344d5d8f90e3ecab26672501`"
+            echo "- SPDX packages: $SPDX_COUNT"
+            echo "- CycloneDX components: $CDX_COUNT"
+            echo
+            echo "### Components"
+            jq -r '.packages[] | "- " + .name + " @ " + (.versionInfo // "unknown")' "$REPORT_DIR/xcodegen.spdx.json"
+          } >> "$GITHUB_STEP_SUMMARY"
           echo "SUPPLY_CHAIN_REPORT_DIR=$REPORT_DIR" >> "$GITHUB_ENV"
 
-      - name: Scan build and GitHub Actions dependencies with OSV
+      - name: Audit GitHub Actions workflows with zizmor
+        shell: bash
+        run: |
+          set -euo pipefail
+          zizmor .github/workflows
+
+      - name: Scan XcodeGen build dependencies with OSV
         shell: bash
         run: |
           set -euo pipefail
@@ -140,27 +160,22 @@ jobs:
           SCAN_STATUS=$?
           set -e
 
-          if [[ "$SCAN_STATUS" -eq 0 ]]; then
-            echo "OSV scan completed: no known vulnerabilities matched in the scanned lockfiles."
-          elif [[ "$SCAN_STATUS" -eq 1 ]]; then
-            echo "OSV scan found vulnerability findings in build or action dependencies. Review the JSON report."
-            exit 1
-          else
+          if [[ "$SCAN_STATUS" -gt 1 ]]; then
             echo "OSV scanner failed or did not identify packages (exit $SCAN_STATUS)."
             exit "$SCAN_STATUS"
           fi
 
-      - name: Audit GitHub Actions workflows with zizmor
-        shell: bash
-        run: |
-          set -euo pipefail
-          zizmor .github/workflows
+          FINDING_COUNT="$(jq '[.results[]?.packages[]?.vulnerabilities[]?] | length' "$SUPPLY_CHAIN_REPORT_DIR/osv-results.json")"
+          {
+            echo
+            echo "## OSV vulnerability scan"
+            echo "- XcodeGen lockfile packages: 11"
+            echo "- Advisory records matched: $FINDING_COUNT"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload SBOM and audit reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: supply-chain-audit-${{ github.run_id }}
-          path: ${{ runner.temp }}/supply-chain-reports/
-          if-no-files-found: warn
-          retention-days: 30
+          if [[ "$SCAN_STATUS" -eq 0 ]]; then
+            echo "OSV scan completed: no known vulnerabilities matched."
+          else
+            echo "OSV scan found vulnerability findings. Review the retained job log and summary."
+            exit 1
+          fi
