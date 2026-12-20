@@ -1,3 +1,7 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import XCTest
 @testable import SwiftUICloudDevCore
 
@@ -65,6 +69,26 @@ private struct CompositionResourceMonitor: ResourceMonitoring {
             availableStorageBytes: 1_000_000_000,
             thermalCondition: .nominal
         )
+    }
+}
+
+
+private struct FactoryCredentialStore: CredentialStoring {
+    func save(_ credential: String, reference: String) throws -> String { reference }
+    func read(reference: String) throws -> String { "test-secret" }
+    func delete(reference: String) throws {}
+}
+
+private struct FactoryOpenAITransport: OpenAIStreamingTransport {
+    func events(for request: URLRequest) -> AsyncThrowingStream<OpenAIStreamingTransportEvent, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.yield(.response(statusCode: 200, headers: [:]))
+            continuation.yield(.line(#"data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"#))
+            continuation.yield(.line(""))
+            continuation.yield(.line("data: [DONE]"))
+            continuation.yield(.line(""))
+            continuation.finish()
+        }
     }
 }
 
@@ -146,4 +170,69 @@ final class CompositionRootApprovalTests: XCTestCase {
         XCTAssertEqual(received.map(\.call), [call])
         XCTAssertTrue(executed.isEmpty)
     }
+    func testProductionFactoryBuildsSelectedOpenAIEngineIntoChatRuntime() async throws {
+        let connection = ProviderConnection(
+            name: "Production test",
+            provider: .openAI,
+            credentialReference: "factory-key"
+        )
+        let model = ModelEndpoint(
+            connectionID: connection.id,
+            modelID: "gpt-test",
+            displayName: "GPT Test",
+            apiProtocol: .openAIChatCompletions,
+            supportsStreaming: true
+        )
+        let dependencies = try AppCompositionRoot.makeOpenAIChatDependencies(
+            connection: connection,
+            model: model,
+            credentialStore: FactoryCredentialStore(),
+            conversations: CompositionConversationStore(),
+            resources: CompositionResourceMonitor(),
+            transport: FactoryOpenAITransport()
+        )
+        let conversationID = UUID()
+        let command = SendMessageCommand(
+            conversationID: conversationID,
+            prompt: "Hello",
+            model: .remote(connectionID: connection.id, provider: .openAI, modelID: model.modelID),
+            configuration: .defaults
+        )
+
+        var completedMessage: ConversationMessage?
+        for try await event in dependencies.sendMessage.send(command) {
+            if case .completed(let message) = event {
+                completedMessage = message
+            }
+        }
+
+        XCTAssertEqual(completedMessage?.role, .assistant)
+        XCTAssertEqual(completedMessage?.content, "")
+    }
+
+    func testProductionFactoryRejectsModelFromAnotherConnection() {
+        let connection = ProviderConnection(
+            name: "Production test",
+            provider: .openAI,
+            credentialReference: "factory-key"
+        )
+        let model = ModelEndpoint(
+            connectionID: UUID(),
+            modelID: "gpt-test",
+            displayName: "GPT Test",
+            apiProtocol: .openAIChatCompletions
+        )
+
+        XCTAssertThrowsError(try AppCompositionRoot.makeOpenAIChatDependencies(
+            connection: connection,
+            model: model,
+            credentialStore: FactoryCredentialStore(),
+            conversations: CompositionConversationStore(),
+            resources: CompositionResourceMonitor(),
+            transport: FactoryOpenAITransport()
+        )) { error in
+            XCTAssertEqual(error as? AppCompositionRootError, .modelConnectionMismatch)
+        }
+    }
+
 }
