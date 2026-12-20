@@ -205,16 +205,24 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             }
             continuation.yield(.completed(assistantMessage))
             continuation.finish()
-        } catch is CancellationError {
-            if terminationReason(for: requestID) == .deadline {
-                continuation.finish(throwing: ChatApplicationError.deadlineExceeded)
-            } else {
-                continuation.finish(throwing: CancellationError())
-            }
-        } catch let error as ChatApplicationError {
-            continuation.finish(throwing: error)
         } catch {
-            continuation.finish(throwing: ChatApplicationError.inferenceFailed)
+            continuation.finish(throwing: normalizedError(error, requestID: requestID))
         }
+    }
+
+    private func normalizedError(_ error: Error, requestID: UUID) -> Error {
+        // Deadline is the terminal cause even if an adapter surfaces a
+        // transport-specific cancellation error while unwinding.
+        if terminationReason(for: requestID) == .deadline {
+            return ChatApplicationError.deadlineExceeded
+        }
+        if error is CancellationError {
+            return CancellationError()
+        }
+        if let applicationError = error as? ChatApplicationError {
+            return applicationError
+        }
+        // Provider SDK and URLSession errors must not cross the application boundary.
+        return ChatApplicationError.inferenceFailed
     }
 }
