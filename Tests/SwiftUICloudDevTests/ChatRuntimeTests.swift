@@ -40,6 +40,34 @@ final class ChatRuntimeTests: XCTestCase {
         ])
     }
 
+    func testInvalidRequestDoesNotPersistNewUserMessage() async throws {
+        let conversationID = UUID()
+        let repository = InMemoryConversationRepository()
+        let existingMessages = (0..<InferenceRequest.maximumMessages).map { index in
+            ConversationMessage(role: .user, content: "Existing message \\(index)")
+        }
+        try await repository.save(Conversation(id: conversationID, messages: existingMessages))
+
+        let runtime = ChatRuntime(
+            engine: DeterministicInferenceEngine(events: [.completed(.stop)]),
+            conversations: repository,
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+
+        do {
+            for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+            XCTFail("A request exceeding the message limit must be rejected.")
+        } catch let error as ChatApplicationError {
+            guard case .invalidCommand = error else {
+                return XCTFail("Expected invalidCommand, received \\(error).")
+            }
+        }
+
+        let stored = try await repository.conversation(id: conversationID)
+        XCTAssertEqual(stored?.messages.count, InferenceRequest.maximumMessages)
+        XCTAssertEqual(stored?.messages.last?.content, "Existing message \\(InferenceRequest.maximumMessages - 1)")
+    }
+
     func testRuntimeDoesNotPersistAssistantWhenEngineOmitsCompletion() async throws {
         let conversationID = UUID()
         let repository = InMemoryConversationRepository()

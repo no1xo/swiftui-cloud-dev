@@ -162,11 +162,6 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             }
 
             conversation.append(ConversationMessage(role: .user, content: command.prompt))
-            do {
-                try await conversations.save(conversation)
-            } catch {
-                throw ChatApplicationError.persistenceFailed
-            }
 
             let request = InferenceRequest(
                 conversationID: command.conversationID,
@@ -180,6 +175,14 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 throw ChatApplicationError.invalidCommand(
                     request.validationError ?? "Invalid inference request."
                 )
+            }
+
+            // Validate the complete inference request before committing the user's
+            // message, so rejected requests cannot leave orphaned history entries.
+            do {
+                try await conversations.save(conversation)
+            } catch {
+                throw ChatApplicationError.persistenceFailed
             }
 
             let response = try await collectInferenceResponse(
