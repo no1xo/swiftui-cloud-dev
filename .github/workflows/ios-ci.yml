@@ -71,13 +71,20 @@ jobs:
             exit 1
           fi
 
+          echo "Verified XcodeGen archive layout:"
+          find "$UNPACK_DIR/xcodegen" -maxdepth 5 -print
+
           chmod 0755 "$XCODEGEN_BINARY"
           mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/share/xcodegen"
-          ditto "$XCODEGEN_BINARY" "$INSTALL_DIR/bin/xcodegen"
-          ditto "$XCODEGEN_RESOURCES" "$INSTALL_DIR/share/xcodegen/SettingPresets"
+          cp "$XCODEGEN_BINARY" "$INSTALL_DIR/bin/xcodegen"
+          cp -R "$XCODEGEN_RESOURCES" "$INSTALL_DIR/share/xcodegen/SettingPresets"
           chmod 0755 "$INSTALL_DIR/bin/xcodegen"
-          test -x "$INSTALL_DIR/bin/xcodegen"
 
+          echo "Installed XcodeGen executable:"
+          ls -l "$INSTALL_DIR/bin/xcodegen"
+          file "$INSTALL_DIR/bin/xcodegen"
+          test -x "$INSTALL_DIR/bin/xcodegen"
+          test -d "$INSTALL_DIR/share/xcodegen/SettingPresets"
           "$INSTALL_DIR/bin/xcodegen" --version | grep -Fx "$XCODEGEN_VERSION"
           echo "$INSTALL_DIR/bin" >> "$GITHUB_PATH"
 
