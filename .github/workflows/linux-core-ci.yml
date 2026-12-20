@@ -19,6 +19,7 @@ on:
       - "Tests/SwiftUICloudDevTests/ToolOrchestratorTests.swift"
       - "Tests/SwiftUICloudDevTests/OpenAIChatToolAdapterTests.swift"
       - "Tests/SwiftUICloudDevTests/ToolRuntimeLoopTests.swift"
+      - "Tests/SwiftUICloudDevTests/CompositionRootApprovalTests.swift"
       - "Tests/SwiftUICloudDevTests/OpenAIChatCompletionsEngineTests.swift"
       - "Package.swift"
       - ".github/workflows/**"
