@@ -49,7 +49,7 @@ final class MultimodalAttachmentTests: XCTestCase {
 
     func testAttachmentFilenameRejectsHeaderInjectionAndOversizedNames() {
         let injected = ChatAttachment(
-            fileName: "photo.jpg\\r\\nX-Injected: yes",
+            fileName: "photo.jpg\r\nX-Injected: yes",
             mimeType: "image/jpeg",
             kind: .image,
             data: Data([0x01])
@@ -66,7 +66,7 @@ final class MultimodalAttachmentTests: XCTestCase {
     }
 
     func testMIMETypeStressSetRejectsUntrustedTypes() {
-        let hostileTypes = (0..<1_000).map { "image/x-\\($0);\\r\\nheader=value" }
+        let hostileTypes = (0..<1_000).map { "image/x-\($0);\r\nheader=value" }
         for mimeType in hostileTypes {
             let attachment = ChatAttachment(
                 fileName: "payload.bin",
