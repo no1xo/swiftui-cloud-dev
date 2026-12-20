@@ -354,6 +354,75 @@ final class ChatRuntimeTests: XCTestCase {
         await secondConsumer.value
     }
 
+    func testRuntimeRejectsLocalModelWhenMemoryProfileIsMissingBeforePersistence() async throws {
+        let conversationID = UUID()
+        let repository = InMemoryConversationRepository()
+        let runtime = ChatRuntime(
+            engine: DeterministicInferenceEngine(events: [.completed(.stop)]),
+            conversations: repository,
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+        let command = SendMessageCommand(
+            conversationID: conversationID,
+            prompt: "Run local inference",
+            model: .local(ModelDescriptor(
+                displayName: "Unprofiled model",
+                format: .gguf,
+                localPath: "/models/unprofiled.gguf"
+            )),
+            configuration: .defaults
+        )
+
+        do {
+            for try await _ in runtime.send(command) {}
+            XCTFail("Local inference without a verifiable memory profile must be blocked.")
+        } catch let error as ChatApplicationError {
+            XCTAssertEqual(error, .resourcesUnavailable)
+        }
+
+        let stored = try await repository.conversation(id: conversationID)
+        XCTAssertNil(stored)
+    }
+
+    func testRuntimeAllowsLocalModelWhenResourceAssessmentIsSafe() async throws {
+        let conversationID = UUID()
+        let repository = InMemoryConversationRepository()
+        let runtime = ChatRuntime(
+            engine: DeterministicInferenceEngine(events: [
+                .textDelta("local answer"),
+                .completed(.stop)
+            ]),
+            conversations: repository,
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+        let profile = ModelRuntimeProfile(
+            weightsBytes: 1_000,
+            keyValueCacheBytes: 200,
+            computeBufferBytes: 100,
+            runtimeOverheadBytes: 100
+        )
+        let command = SendMessageCommand(
+            conversationID: conversationID,
+            prompt: "Run local inference",
+            model: .local(ModelDescriptor(
+                displayName: "Profiled model",
+                format: .gguf,
+                localPath: "/models/profiled.gguf",
+                runtimeProfile: profile
+            )),
+            configuration: .defaults
+        )
+
+        var events: [ChatEvent] = []
+        for try await event in runtime.send(command) {
+            events.append(event)
+        }
+
+        XCTAssertEqual(events.count, 2)
+        let stored = try await repository.conversation(id: conversationID)
+        XCTAssertEqual(stored?.messages.map(\.role), [.user, .assistant])
+    }
+
     private func validCommand(conversationID: UUID) -> SendMessageCommand {
         SendMessageCommand(
             conversationID: conversationID,

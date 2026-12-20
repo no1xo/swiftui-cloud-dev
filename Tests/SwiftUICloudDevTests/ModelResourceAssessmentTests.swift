@@ -70,4 +70,41 @@ final class ModelResourceAssessmentTests: XCTestCase {
         XCTAssertEqual(assessment.status, .caution)
         XCTAssertTrue(assessment.canAttemptInference)
     }
+    func testInferenceAssessmentDoesNotApplyDownloadReserveToInstalledModel() {
+        let assessment = ModelResourceAssessment.evaluateInference(
+            runtimeProfile: profile,
+            availableAppMemoryBytes: 10_000
+        )
+
+        XCTAssertEqual(assessment.status, .ready)
+        XCTAssertEqual(assessment.requiredStorageBytes, 0)
+        XCTAssertTrue(assessment.canAttemptInference)
+    }
+
+    func testInferenceAssessmentFailsClosedWhenMemoryCannotBeVerified() {
+        let assessment = ModelResourceAssessment.evaluateInference(
+            runtimeProfile: nil,
+            availableAppMemoryBytes: 10_000
+        )
+
+        XCTAssertEqual(assessment.status, .cannotVerifyMemory)
+        XCTAssertFalse(assessment.canAttemptInference)
+    }
+
+    func testInferenceAssessmentRejectsPeakMemoryAboveAvailableMemory() {
+        let oversized = ModelRuntimeProfile(
+            weightsBytes: 9_000,
+            keyValueCacheBytes: 2_000,
+            computeBufferBytes: 0,
+            runtimeOverheadBytes: 0
+        )
+        let assessment = ModelResourceAssessment.evaluateInference(
+            runtimeProfile: oversized,
+            availableAppMemoryBytes: 10_000
+        )
+
+        XCTAssertEqual(assessment.status, .insufficientMemory)
+        XCTAssertFalse(assessment.canAttemptInference)
+    }
+
 }

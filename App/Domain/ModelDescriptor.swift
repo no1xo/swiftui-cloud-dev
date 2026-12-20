@@ -21,19 +21,23 @@ struct ModelDescriptor: Identifiable, Codable, Equatable, Sendable {
     /// App-managed local file or model-directory path.
     var localPath: String
     var sizeInBytes: Int64?
+    /// Runtime memory estimate supplied by the loader/catalog, not inferred from download size.
+    var runtimeProfile: ModelRuntimeProfile?
 
     init(
         id: UUID = UUID(),
         displayName: String,
         format: ModelFormat,
         localPath: String,
-        sizeInBytes: Int64? = nil
+        sizeInBytes: Int64? = nil,
+        runtimeProfile: ModelRuntimeProfile? = nil
     ) {
         self.id = id
         self.displayName = displayName
         self.format = format
         self.localPath = localPath
         self.sizeInBytes = sizeInBytes
+        self.runtimeProfile = runtimeProfile
     }
 
     var validationError: String? {

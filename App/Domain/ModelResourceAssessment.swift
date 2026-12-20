@@ -1,6 +1,6 @@
 import Foundation
 
-struct ModelRuntimeProfile: Equatable, Sendable {
+struct ModelRuntimeProfile: Codable, Equatable, Sendable {
     /// Resident model weights, not the compressed/download file size.
     let weightsBytes: UInt64
     let keyValueCacheBytes: UInt64
@@ -45,6 +45,44 @@ struct ModelResourceAssessment: Equatable, Sendable {
 
     var canAttemptInference: Bool {
         status == .ready || status == .caution
+    }
+
+    /// Evaluates an already-installed local model; download/storage reserve is not relevant.
+    static func evaluateInference(
+        runtimeProfile: ModelRuntimeProfile?,
+        availableAppMemoryBytes: UInt64?
+    ) -> ModelResourceAssessment {
+        guard let runtimeProfile,
+              let availableAppMemoryBytes,
+              let estimatedPeak = runtimeProfile.estimatedPeakBytes else {
+            return ModelResourceAssessment(
+                requiredStorageBytes: 0,
+                availableStorageBytes: 0,
+                estimatedPeakMemoryBytes: runtimeProfile?.estimatedPeakBytes,
+                safeMemoryBudgetBytes: availableAppMemoryBytes.map {
+                    UInt64(Double($0) * memoryBudgetFraction)
+                },
+                status: .cannotVerifyMemory
+            )
+        }
+
+        let safeBudget = UInt64(Double(availableAppMemoryBytes) * memoryBudgetFraction)
+        let status: ModelResourceStatus
+        if estimatedPeak > availableAppMemoryBytes {
+            status = .insufficientMemory
+        } else if estimatedPeak > safeBudget {
+            status = .caution
+        } else {
+            status = .ready
+        }
+
+        return ModelResourceAssessment(
+            requiredStorageBytes: 0,
+            availableStorageBytes: 0,
+            estimatedPeakMemoryBytes: estimatedPeak,
+            safeMemoryBudgetBytes: safeBudget,
+            status: status
+        )
     }
 
     static func evaluate(

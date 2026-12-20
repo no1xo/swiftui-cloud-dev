@@ -143,6 +143,16 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 throw ChatApplicationError.resourcesUnavailable
             }
 
+            if case .local(let model) = command.model {
+                let assessment = ModelResourceAssessment.evaluateInference(
+                    runtimeProfile: model.runtimeProfile,
+                    availableAppMemoryBytes: resourceSnapshot.availableMemoryBytes
+                )
+                guard assessment.canAttemptInference else {
+                    throw ChatApplicationError.resourcesUnavailable
+                }
+            }
+
             var conversation: Conversation
             do {
                 conversation = try await conversations.conversation(id: command.conversationID)
