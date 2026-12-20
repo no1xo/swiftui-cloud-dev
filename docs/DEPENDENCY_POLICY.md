@@ -86,9 +86,11 @@ Runner/toolchain policy:
 - Keep simulator selection and destination details visible in CI logs; move to an explicit simulator matrix if test behavior becomes device-sensitive.
 
 Remaining controls:
-- Generate and review a dependency inventory/SBOM for release builds when supported by the toolchain.
-- Add license/security scanning when manifests, lockfiles, binary frameworks, or vendored code introduce dependencies.
-- Record the XcodeGen build-tool license/provenance in the build-tools inventory.
+- A reviewable point-in-time inventory is maintained in `docs/BUILD_DEPENDENCY_INVENTORY.md`. It records application inputs, CI tools, XcodeGen's resolved package pins, license types, revisions, and known gaps; it is not a generated SPDX/CycloneDX SBOM.
+- XcodeGen 2.49.1 source/tag, MIT license, release asset SHA-256, and all 11 resolved package license files were inspected and recorded in the inventory.
+- Automated vulnerability/advisory scanning of the XcodeGen package graph and GitHub Actions dependencies remains open; manual license identification is not a substitute for security scanning.
+- The current repository tree contains no vendored third-party source or checked-in binary frameworks/XCFrameworks. Recheck this on every release and when the tree changes.
+- The simulator policy decision is documented: keep the current first-available-iPhone selection until a supported fixed device matrix is established and verified against the required Xcode runner. This is not a fixed simulator matrix.
 - Never allow dependency updates to bypass build, static analysis, tests, and review.
 
 The current project specification declares no external Swift package dependencies. A root-level Package.resolved file was not present at the inspected branch revision. This is not a claim that every possible vendored/binary/transitive input has already undergone a complete SBOM or license audit.
@@ -125,9 +127,9 @@ Verified on branch `scaffold/ios-app`:
 - CI successfully generated the Xcode project, ran Xcode static analysis, built the test target, and executed 88 unit tests with zero failures.
 
 Not yet evidenced:
-- A complete SBOM/dependency graph artifact.
-- A complete license and vulnerability scan of all build-time, vendored, binary, and transitive inputs.
-- A fixed simulator model/device matrix.
+- A machine-generated SPDX/CycloneDX SBOM; the current reviewable inventory is not a formal SBOM.
+- Automated vulnerability/advisory scanning of build-time dependencies and GitHub Actions dependencies. License files for all 11 XcodeGen resolved pins have been inspected, but automated security scanning has not been run.
+- A fixed simulator model/device matrix; current selection remains first available iPhone by documented decision.
 - Bit-for-bit reproducibility across hosted runner image revisions.
 
 This inventory is a point-in-time observation. Recheck manifests, lockfiles, binary frameworks, vendored code, workflow actions, and transitive dependencies before every release.
