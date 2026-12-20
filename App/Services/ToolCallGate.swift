@@ -92,7 +92,7 @@ struct ToolCallGate {
         return prepared
     }
 
-    private static func fingerprint(_ call: ToolCall) throws -> String {
+    static func fingerprint(_ call: ToolCall) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let arguments = try encoder.encode(call.arguments)
