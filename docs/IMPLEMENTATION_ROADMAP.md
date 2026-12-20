@@ -53,6 +53,8 @@ Stage 1 is not declared fully closed until the mutable runner, simulator-matrix,
 
 ## Stage 2 — Domain and application contracts
 
+Status: completed for the defined contract/composition acceptance gate. Verified on commit `cd177671811ba81288db8613ad44b11745e82e70`: composition root and initializer-injected `ChatRuntime` are present; deterministic mock-engine tests exercise streaming, persistence, missing completion, critical thermal rejection, and safe tool-call rejection. iOS CI run `50663721880` passed static analysis and all 108 XCTest cases with zero failures. Supply-chain run `50663721874` is still pending at the time of this update.
+
 Tasks:
 - Define conversation/message/session value types.
 - Define InferenceEngine and typed streaming events.
@@ -66,6 +68,8 @@ Acceptance:
 - No real provider or inference SDK required by core tests.
 
 ## Stage 3 — Chat Runtime and lifecycle
+
+Status: in progress. A first bounded runtime foundation exists, including one active request per conversation, streamed text/usage/completion events, task cancellation propagation, persistence of terminal assistant output, and fail-closed handling of tool calls. Deadlines, bounded retry, normalized provider failures, complete tool approval/execution continuation, and cancellation/timeout conformance tests remain open; do not treat this stage as complete.
 
 Tasks:
 - Implement one active request lifecycle per conversation.
@@ -163,4 +167,4 @@ Acceptance:
 
 ## Current implementation status
 
-The CI/toolchain baseline, machine-readable XcodeGen SBOM record, and automated dependency/workflow audits are verified. Hosted-runner reproducibility and fixed simulator selection remain documented limitations. The application has foundational provider, credential, attachment, tool-contract, and search components. It does not yet contain a complete ChatRuntime, real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, or a production-ready authenticated local server. These remain future stages, not delivered capabilities.
+The CI/toolchain baseline, machine-readable XcodeGen SBOM record, and automated dependency/workflow audits are verified. Hosted-runner reproducibility and fixed simulator selection remain documented limitations. The application has foundational provider, credential, attachment, tool-contract, and search components, plus an initial ChatRuntime/composition-root implementation. The runtime is not yet production-complete. Real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, and a production-ready authenticated local server remain future work, not delivered capabilities.
