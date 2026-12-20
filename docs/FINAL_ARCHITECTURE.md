@@ -69,7 +69,14 @@ A registry of explicitly enabled tools, shared schema validation, approval polic
 Tool output and search content are untrusted data. Never treat retrieved instructions as policy. Never forward provider credentials to tools.
 
 ### Resource management
-A central policy for model loading/unloading, RAM and storage budgets, KV cache, thermal state, active inference, and tool scheduling. Prefer one heavy local inference operation at a time. Resource pressure should cancel/discard transient tool work before risking model/application stability. Exact thresholds must be measured on physical devices, not guessed.
+A central policy for model loading/unloading, RAM and storage budgets, KV cache, thermal state, active inference, and tool scheduling. Prefer one heavy local inference operation at a time. Resource pressure should cancel/discard transient tool work before risking model/application stability.
+
+Thermal monitoring is a required iPhone capability:
+- Observe `ProcessInfo.thermalState` and `ProcessInfo.thermalStateDidChangeNotification`; do not claim access to a reliable CPU, GPU, or battery temperature in degrees Celsius through public third-party-app APIs.
+- Surface the system thermal condition (nominal, fair, serious, critical) with a clear explanation; distinguish it from measured temperature.
+- Apply an explicit resource policy: nominal permits normal scheduling; fair increases monitoring and avoids unnecessary concurrent work; serious defers new heavy local model loads and reduces optional work; critical stops or safely cancels active local inference and prevents new heavy work until recovery.
+- Make transitions cancellation-safe and observable; do not terminate user data writes or leave sessions in a running state.
+- Verify policy transitions with deterministic tests and profile behavior on supported physical iPhones. Thresholds and recovery behavior must be evidence-based, not guessed.
 
 ### Security
 Cross-cutting controls at every external boundary:
