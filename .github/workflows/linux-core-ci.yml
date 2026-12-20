@@ -51,44 +51,34 @@ jobs:
           git remote remove origin
           unset GH_TOKEN AUTH_HEADER
 
-      - name: Install and verify official Swift 6.4.3 toolchain
+      - name: Verify preinstalled Swift 6.4.3 toolchain
         shell: bash
         run: |
           set -euo pipefail
-          export SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
-          export SWIFTLY_BIN_DIR="$HOME/.local/bin"
-          mkdir -p "$RUNNER_TEMP/swiftly-bootstrap" "$SWIFTLY_BIN_DIR"
 
-          if [[ ! -x "$SWIFTLY_BIN_DIR/swiftly" ]]; then
-            ARCHIVE="$RUNNER_TEMP/swiftly.tar.gz"
-            SIGNATURE="$ARCHIVE.sig"
-            curl --fail --location --silent --show-error \
-              "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" \
-              --output "$ARCHIVE"
-            curl --fail --location --silent --show-error \
-              https://www.swift.org/keys/all-keys.asc | gpg --import
-            curl --fail --location --silent --show-error \
-              "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz.sig" \
-              --output "$SIGNATURE"
-            gpg --verify "$SIGNATURE" "$ARCHIVE"
-            tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/swiftly-bootstrap"
-            cd "$RUNNER_TEMP/swiftly-bootstrap"
-            ./swiftly init --platform=debian13 --assume-yes --skip-install --quiet-shell-followup
+          SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
+          if [[ -f "$SWIFTLY_HOME_DIR/env.sh" ]]; then
+            # Load the runner user's existing Swiftly installation.
+            source "$SWIFTLY_HOME_DIR/env.sh"
+          else
+            # Keep the known Swiftly bin directory ahead of system commands.
+            export PATH="$SWIFTLY_HOME_DIR/bin:$HOME/.local/bin:$PATH"
           fi
 
-          source "$SWIFTLY_HOME_DIR/env.sh"
-          sudo -n apt-get update
-          sudo -n apt-get install --yes --no-install-recommends libstdc++-12-dev
-          swiftly install --use 6.4.3 --assume-yes
-          source "$SWIFTLY_HOME_DIR/env.sh"
-          command -v swift
+          if ! command -v swift >/dev/null 2>&1; then
+            echo "Swift is not installed for the runner service user."
+            exit 1
+          fi
+
+          echo "Swift executable: $(command -v swift)"
           swift --version
           swift --version | grep -F "Swift version 6.4.3"
-          echo "$SWIFTLY_BIN_DIR" >> "$GITHUB_PATH"
+          echo "$(dirname "$(command -v swift)")" >> "$GITHUB_PATH"
 
       - name: Build and test portable core on Linux
         shell: bash
         run: |
           set -euo pipefail
           swift package dump-package >/dev/null
+          swift build --package-path .
           swift test --package-path .
