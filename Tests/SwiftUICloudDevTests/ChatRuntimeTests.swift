@@ -157,6 +157,40 @@ final class ChatRuntimeTests: XCTestCase {
         await consumer.value
     }
 
+    func testRuntimeReleasesConversationSlotAfterCancellation() async throws {
+        let conversationID = UUID()
+        let engine = SequentialBlockingInferenceEngine()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: InMemoryConversationRepository(),
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+
+        let firstConsumer = Task {
+            do {
+                for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+            } catch {
+                // Cancellation is expected.
+            }
+        }
+        await fulfillment(of: [engine.firstStarted], timeout: 2)
+        await runtime.cancel(conversationID: conversationID)
+        await fulfillment(of: [engine.firstTerminated], timeout: 2)
+        await firstConsumer.value
+
+        let secondConsumer = Task {
+            do {
+                for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+            } catch {
+                // Cancellation is expected.
+            }
+        }
+        await fulfillment(of: [engine.secondStarted], timeout: 2)
+        await runtime.cancel(conversationID: conversationID)
+        await fulfillment(of: [engine.secondTerminated], timeout: 2)
+        await secondConsumer.value
+    }
+
     private func validCommand(conversationID: UUID) -> SendMessageCommand {
         SendMessageCommand(
             conversationID: conversationID,
@@ -196,6 +230,38 @@ private final class BlockingInferenceEngine: InferenceEngine, @unchecked Sendabl
                 self.terminated.fulfill()
             }
             self.started.fulfill()
+        }
+    }
+}
+
+private final class SequentialBlockingInferenceEngine: InferenceEngine, @unchecked Sendable {
+    let firstStarted = XCTestExpectation(description: "First inference started")
+    let secondStarted = XCTestExpectation(description: "Second inference started")
+    let firstTerminated = XCTestExpectation(description: "First inference terminated")
+    let secondTerminated = XCTestExpectation(description: "Second inference terminated")
+    private let lock = NSLock()
+    private var streamCount = 0
+
+    var identifier: String { "sequential-blocking-test" }
+
+    func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        let index = lock.withLock {
+            streamCount += 1
+            return streamCount
+        }
+        return AsyncThrowingStream { continuation in
+            continuation.onTermination = { @Sendable _ in
+                if index == 1 {
+                    self.firstTerminated.fulfill()
+                } else if index == 2 {
+                    self.secondTerminated.fulfill()
+                }
+            }
+            if index == 1 {
+                self.firstStarted.fulfill()
+            } else if index == 2 {
+                self.secondStarted.fulfill()
+            }
         }
     }
 }
