@@ -143,6 +143,18 @@ jobs:
             echo "### Components"
             jq -r '.packages[] | "- " + .name + " @ " + (.versionInfo // "unknown")' "$REPORT_DIR/xcodegen.spdx.json"
           } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo
+            echo "### SPDX JSON"
+            echo ' ```json'
+            cat "$REPORT_DIR/xcodegen.spdx.json"
+            echo ' ```'
+            echo
+            echo "### CycloneDX JSON"
+            echo ' ```json'
+            cat "$REPORT_DIR/xcodegen.cdx.json"
+            echo ' ```'
+          } >> "$GITHUB_STEP_SUMMARY"
           echo "SUPPLY_CHAIN_REPORT_DIR=$REPORT_DIR" >> "$GITHUB_ENV"
 
       - name: Audit GitHub Actions workflows with zizmor
@@ -171,7 +183,19 @@ jobs:
             echo "## OSV vulnerability scan"
             echo "- XcodeGen lockfile packages: 11"
             echo "- Advisory records matched: $FINDING_COUNT"
+            echo
+            echo "### OSV JSON"
+            echo ' ```json'
+            cat "$SUPPLY_CHAIN_REPORT_DIR/osv-results.json"
+            echo ' ```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+          SUMMARY_BYTES="$(wc -c < "$GITHUB_STEP_SUMMARY")"
+          echo "Retained machine-readable audit summary size: $SUMMARY_BYTES bytes"
+          if [[ "$SUMMARY_BYTES" -gt 900000 ]]; then
+            echo "Audit summary exceeds the 900 KB safety limit."
+            exit 1
+          fi
 
           if [[ "$SCAN_STATUS" -eq 0 ]]; then
             echo "OSV scan completed: no known vulnerabilities matched."
