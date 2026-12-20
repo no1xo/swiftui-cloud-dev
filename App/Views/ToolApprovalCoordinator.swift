@@ -4,7 +4,7 @@ import Foundation
 /// Bridges asynchronous tool approval to SwiftUI. Missing, stale, or cancelled
 /// approvals are denied; only one request may be pending at a time.
 @MainActor
-final class ToolApprovalCoordinator: ObservableObject {
+final class ToolApprovalCoordinator: ObservableObject, ToolApprovalRequesting {
     @Published private(set) var pending: PreparedToolCall?
 
     private var continuation: CheckedContinuation<Bool, Never>?
