@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+@MainActor
 struct ContentView: View {
     private let model = AppModel()
 
