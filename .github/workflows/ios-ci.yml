@@ -18,21 +18,44 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build and test (macOS 26)
+    name: Build and test (macOS 26 / Xcode 26.6)
     runs-on: macos-26
     timeout-minutes: 30
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Select Xcode
+      - name: Select and verify Xcode toolchain
+        shell: bash
         run: |
+          set -euo pipefail
           sudo xcode-select -s /Applications/Xcode.app
           xcodebuild -version
+          xcodebuild -version | grep -Fx "Xcode 26.6"
+          xcodebuild -version | grep -Fx "Build version 17F113"
+          swift --version
+          sw_vers
+          uname -m
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install pinned XcodeGen
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODEGEN_VERSION="2.49.1"
+          XCODEGEN_SHA256="85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+          ARCHIVE="$RUNNER_TEMP/xcodegen.zip"
+          INSTALL_DIR="$RUNNER_TEMP/xcodegen-bin"
+          curl --fail --location --silent --show-error \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip" \
+            --output "$ARCHIVE"
+          echo "${XCODEGEN_SHA256}  ${ARCHIVE}" | shasum --algorithm 256 --check
+          mkdir -p "$INSTALL_DIR"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/xcodegen-unpacked"
+          test -f "$RUNNER_TEMP/xcodegen-unpacked/xcodegen"
+          install -m 0755 "$RUNNER_TEMP/xcodegen-unpacked/xcodegen" "$INSTALL_DIR/xcodegen"
+          echo "$INSTALL_DIR" >> "$GITHUB_PATH"
+          "$INSTALL_DIR/xcodegen" --version
 
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
