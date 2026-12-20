@@ -16,6 +16,7 @@ on:
       - "Tests/SwiftUICloudDevTests/ToolCallGateTests.swift"
       - "Tests/SwiftUICloudDevTests/ToolOrchestratorTests.swift"
       - "Tests/SwiftUICloudDevTests/OpenAIChatToolAdapterTests.swift"
+      - "Tests/SwiftUICloudDevTests/ToolRuntimeLoopTests.swift"
       - "Package.swift"
       - ".github/workflows/**"
   workflow_dispatch:
