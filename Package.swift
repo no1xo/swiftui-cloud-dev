@@ -66,7 +66,8 @@ let package = Package(
                 "ToolCallGateTests.swift",
                 "ToolOrchestratorTests.swift",
                 "OpenAIChatToolAdapterTests.swift",
-                "ToolRuntimeLoopTests.swift"
+                "ToolRuntimeLoopTests.swift",
+                "CompositionRootApprovalTests.swift"
             ]
         )
     ],
