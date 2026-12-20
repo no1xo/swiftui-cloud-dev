@@ -12,67 +12,105 @@ protocol OpenAIStreamingTransport: Sendable {
     func events(for request: URLRequest) -> AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>
 }
 
-/// URLSession SSE transport. It yields complete lines and cancels the underlying
-/// request when the consumer terminates the stream.
+/// URLSession SSE transport. URLSessionDataDelegate is used instead of
+/// AsyncBytes so the same implementation builds on Apple platforms and Linux.
 struct URLSessionOpenAIStreamingTransport: OpenAIStreamingTransport {
-    static let maximumResponseBytes = 2 * 1_024 * 1_024
-    static let maximumLineBytes = 256 * 1_024
-
     func events(for request: URLRequest) -> AsyncThrowingStream<OpenAIStreamingTransportEvent, Error> {
         AsyncThrowingStream { continuation in
-            let task = Task {
-                let configuration = URLSessionConfiguration.ephemeral
-                configuration.urlCache = nil
-                configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-                configuration.httpCookieStorage = nil
-                configuration.httpShouldSetCookies = false
-                let session = URLSession(
-                    configuration: configuration,
-                    delegate: OpenAIRejectRedirects(),
-                    delegateQueue: nil
-                )
-                defer { session.invalidateAndCancel() }
-
-                do {
-                    let (bytes, response) = try await session.bytes(for: request)
-                    guard let http = response as? HTTPURLResponse else {
-                        throw InferenceEngineError.invalidResponse
-                    }
-                    let headers = Dictionary(
-                        http.allHeaderFields.compactMap { key, value -> (String, String)? in
-                            guard let key = key as? String else { return nil }
-                            return (key.lowercased(), String(describing: value))
-                        },
-                        uniquingKeysWith: { first, _ in first }
-                    )
-                    continuation.yield(.response(statusCode: http.statusCode, headers: headers))
-
-                    var totalBytes = 0
-                    for try await line in bytes.lines {
-                        try Task.checkCancellation()
-                        let lineBytes = line.utf8.count + 1
-                        guard lineBytes <= Self.maximumLineBytes,
-                              totalBytes <= Self.maximumResponseBytes - lineBytes else {
-                            throw InferenceEngineError.invalidResponse
-                        }
-                        totalBytes += lineBytes
-                        continuation.yield(.line(line))
-                    }
-                    continuation.finish()
-                } catch is CancellationError {
-                    continuation.finish(throwing: CancellationError())
-                } catch let error as InferenceEngineError {
-                    continuation.finish(throwing: error)
-                } catch {
-                    continuation.finish(throwing: InferenceEngineError.networkUnavailable)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.urlCache = nil
+            configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+            configuration.httpCookieStorage = nil
+            configuration.httpShouldSetCookies = false
+            let delegate = OpenAIStreamingSessionDelegate(continuation: continuation)
+            let queue = OperationQueue()
+            queue.maxConcurrentOperationCount = 1
+            let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: queue)
+            let task = session.dataTask(with: request)
+            delegate.attach(session: session, task: task)
+            continuation.onTermination = { [weak delegate] _ in delegate?.cancel() }
+            task.resume()
         }
     }
 }
 
-private final class OpenAIRejectRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+private final class OpenAIStreamingSessionDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let continuation: AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.Continuation
+    private weak var session: URLSession?
+    private weak var task: URLSessionTask?
+    private var buffer = Data()
+    private var receivedBytes = 0
+    private var finished = false
+
+    init(continuation: AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.Continuation) {
+        self.continuation = continuation
+    }
+
+    func attach(session: URLSession, task: URLSessionTask) {
+        self.session = session
+        self.task = task
+    }
+
+    func cancel() {
+        task?.cancel()
+        session?.invalidateAndCancel()
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        guard let http = response as? HTTPURLResponse else {
+            completionHandler(.cancel)
+            finish(throwing: InferenceEngineError.invalidResponse)
+            return
+        }
+        let headers = Dictionary(
+            http.allHeaderFields.compactMap { key, value -> (String, String)? in
+                guard let key = key as? String else { return nil }
+                return (key.lowercased(), String(describing: value))
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+        continuation.yield(.response(statusCode: http.statusCode, headers: headers))
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard !finished else { return }
+        guard receivedBytes <= Self.maximumResponseBytes - data.count else {
+            finish(throwing: InferenceEngineError.invalidResponse)
+            task?.cancel()
+            return
+        }
+        receivedBytes += data.count
+        buffer.append(data)
+        guard buffer.count <= Self.maximumLineBytes || buffer.contains(0x0A) else {
+            finish(throwing: InferenceEngineError.invalidResponse)
+            task?.cancel()
+            return
+        }
+
+        while let newline = buffer.firstIndex(of: 0x0A) {
+            var lineData = Data(buffer[..<newline])
+            buffer.removeSubrange(...newline)
+            if lineData.last == 0x0D { lineData.removeLast() }
+            guard lineData.count <= Self.maximumLineBytes,
+                  let line = String(data: lineData, encoding: .utf8) else {
+                finish(throwing: InferenceEngineError.invalidResponse)
+                task?.cancel()
+                return
+            }
+            continuation.yield(.line(line))
+        }
+        if buffer.count > Self.maximumLineBytes {
+            finish(throwing: InferenceEngineError.invalidResponse)
+            task?.cancel()
+        }
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -81,6 +119,42 @@ private final class OpenAIRejectRedirects: NSObject, URLSessionTaskDelegate, @un
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
         completionHandler(nil)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard !finished else { return }
+        if let error {
+            finish(throwing: (error as? URLError)?.code == .cancelled
+                ? CancellationError()
+                : InferenceEngineError.networkUnavailable)
+            return
+        }
+        if !buffer.isEmpty {
+            var lineData = buffer
+            buffer.removeAll()
+            if lineData.last == 0x0D { lineData.removeLast() }
+            guard lineData.count <= Self.maximumLineBytes,
+                  let line = String(data: lineData, encoding: .utf8) else {
+                finish(throwing: InferenceEngineError.invalidResponse)
+                return
+            }
+            continuation.yield(.line(line))
+        }
+        finish()
+    }
+
+    private static let maximumResponseBytes = 2 * 1_024 * 1_024
+    private static let maximumLineBytes = 256 * 1_024
+
+    private func finish(throwing error: Error? = nil) {
+        guard !finished else { return }
+        finished = true
+        if let error {
+            continuation.finish(throwing: error)
+        } else {
+            continuation.finish()
+        }
+        session?.finishTasksAndInvalidate()
     }
 }
 
@@ -127,6 +201,7 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
               provider == .openAI || provider == .openAICompatible,
               connection.provider == provider,
               connection.validationError == nil,
+              connection.isEnabled,
               connection.authentication == .bearerToken else {
             throw InferenceEngineError.unsupportedRequest
         }
@@ -235,7 +310,7 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
     }
 
     private func makeRequestBody(_ request: InferenceRequest, modelID: String) throws -> Data {
-        let messages: [[String: Any]] = try request.messages.map { message in
+        let messages: [[String: Any]] = request.messages.map { message in
             var value: [String: Any] = [
                 "role": message.role.rawValue,
                 "content": message.content
@@ -263,7 +338,7 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
             "messages": messages,
             "stream": true,
             "stream_options": ["include_usage": true],
-            "max_tokens": request.configuration.maximumOutputTokens,
+            "max_completion_tokens": request.configuration.maximumOutputTokens,
             "temperature": request.configuration.temperature
         ]
         if !request.tools.isEmpty {
