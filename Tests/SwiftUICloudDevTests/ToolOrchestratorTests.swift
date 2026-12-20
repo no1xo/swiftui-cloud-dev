@@ -60,7 +60,8 @@ final class ToolOrchestratorTests: XCTestCase {
             requestApproval: { _ in XCTFail("Read-only tool must not request approval"); return false }
         )
 
-        XCTAssertEqual(await executor.recordedCalls(), calls)
+        let recordedCalls = await executor.recordedCalls()
+        XCTAssertEqual(recordedCalls, calls)
         XCTAssertEqual(results.map(\.callID), ["one", "two", "three"])
         XCTAssertEqual(results.map(\.content), ["result-one", "result-two", "result-three"])
     }
@@ -75,7 +76,8 @@ final class ToolOrchestratorTests: XCTestCase {
             requestApproval: { _ in false }
         )
 
-        XCTAssertTrue(await executor.recordedCalls().isEmpty)
+        let recordedCalls = await executor.recordedCalls()
+        XCTAssertTrue(recordedCalls.isEmpty)
         XCTAssertEqual(results.count, 1)
         XCTAssertTrue(results[0].isError)
         XCTAssertTrue(results[0].content.contains("not executed"))
@@ -93,7 +95,8 @@ final class ToolOrchestratorTests: XCTestCase {
             }
         )
 
-        XCTAssertEqual(await executor.recordedCalls().map(\.callID), ["approved"])
+        let recordedCalls = await executor.recordedCalls()
+        XCTAssertEqual(recordedCalls.map(\.callID), ["approved"])
         XCTAssertFalse(results[0].isError)
     }
 
