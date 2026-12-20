@@ -20,8 +20,8 @@ concurrency:
 
 jobs:
   isim-compatibility:
-    name: Build and test with isim 0.36.0 (Ubuntu 24.04)
-    runs-on: ubuntu-24.04
+    name: Build and test with isim 0.36.0 (self-hosted Kali)
+    runs-on: [self-hosted, linux, x64, kali]
     timeout-minutes: 45
 
     steps:
@@ -31,26 +31,39 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Install Linux compiler and runtime dependencies
+      - name: Preflight self-hosted Kali runner without system changes
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ca-certificates curl git gnupg python3 python3-venv pkg-config \
-            libcairo2 libpango-1.0-0 librsvg2-2 libgdk-pixbuf-2.0-0 libfontconfig1 \
-            libwayland-client0 libxkbcommon0 libegl1 libgles2 libx11-6 libxext6 \
-            libxrandr2 libxcursor1 libxi6 libxss1 libxtst6 libxfixes3 \
-            libpulse0 libasound2t64 libdbus-1-3 libudev1 fontconfig fonts-noto-core \
-            fonts-dejavu-core adwaita-icon-theme libssl3 libcurl4 libpcre2-8-0 \
-            libsqlite3-0 libicu74
-          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
-            | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
-          echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" \
-            | sudo tee /etc/apt/sources.list.d/llvm.list >/dev/null
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-22 lld-22 llvm-22
-          echo "/usr/lib/llvm-22/bin" >> "$GITHUB_PATH"
+          echo "## Runner environment" >> "$GITHUB_STEP_SUMMARY"
+          cat /etc/os-release
+          uname -a
+          getconf GNU_LIBC_VERSION
+          python3 --version
+          curl --version | head -1
+          git --version
+          pkg-config --version
+          clang --version
+          LLD_VERSION="$(ld.lld --version)"
+          echo "$LLD_VERSION"
+          CLANG_MAJOR="$(clang --version | sed -nE '1s/.*clang version ([0-9]+).*/\\1/p')"
+          if [[ -z "$CLANG_MAJOR" || "$CLANG_MAJOR" -lt 21 ]]; then
+            echo "isim requires clang/lld 21 or newer; runner has: $CLANG_MAJOR"
+            exit 1
+          fi
+          GLIBC_VERSION="$(getconf GNU_LIBC_VERSION | awk '{print $2}')"
+          if [[ "$(printf '%s\\n' 2.35 "$GLIBC_VERSION" | sort -V | head -n1)" != "2.35" ]]; then
+            echo "isim requires glibc 2.35 or newer; runner has $GLIBC_VERSION"
+            exit 1
+          fi
+          for tool in curl git python3 pkg-config; do command -v "$tool"; done
+          for library in libfontconfig.so.1 libfreetype.so.6 libSDL3.so; do
+            if ! ldconfig -p 2>/dev/null | grep -q "$library"; then
+              echo "Required runtime library not found in linker cache: $library"
+              exit 1
+            fi
+          done
+          echo "Preflight passed; no host packages or global toolchains were modified."
 
       - name: Install pinned isim release and verify checksum
         shell: bash
@@ -71,25 +84,30 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           isim version
 
-      - name: Install and verify isim Swift toolchain
+      - name: Install pinned Swift 6.2.4 into an isolated runner-temp directory
         shell: bash
         timeout-minutes: 12
         run: |
           set -euo pipefail
-          isim toolchain install
-          isim toolchain status
-          export PATH="$HOME/.local/share/swiftly/bin:$PATH"
-          swift --version
-          swift --version | grep -F "Swift version 6.2.4"
+          TOOLCHAIN_DIR="$RUNNER_TEMP/isim-swift-6.2.4"
+          curl --fail --location --silent --show-error \
+            "https://raw.githubusercontent.com/kolabs-dev/isim/v0.36.0/isim/ci/swift-toolchain.sh" \
+            --output "$RUNNER_TEMP/isim-swift-toolchain.sh"
+          bash "$RUNNER_TEMP/isim-swift-toolchain.sh" "$TOOLCHAIN_DIR"
+          test -x "$TOOLCHAIN_DIR/usr/bin/swift"
+          echo "ISIM_SWIFT_TOOLCHAIN=$TOOLCHAIN_DIR" >> "$GITHUB_ENV"
+          echo "$TOOLCHAIN_DIR/usr/bin" >> "$GITHUB_PATH"
+          "$TOOLCHAIN_DIR/usr/bin/swift" --version
+          "$TOOLCHAIN_DIR/usr/bin/swift" --version | grep -F "Swift version 6.2.4"
 
-      - name: Build pinned XcodeGen from source on Linux
+      - name: Build pinned XcodeGen from source on self-hosted Kali
         shell: bash
         timeout-minutes: 12
         run: |
           set -euo pipefail
           git clone --depth 1 --branch 2.49.1 \
             https://github.com/yonaskolb/XcodeGen.git "$RUNNER_TEMP/XcodeGen"
-          export PATH="$HOME/.local/share/swiftly/bin:/usr/lib/llvm-22/bin:$PATH"
+          export PATH="$ISIM_SWIFT_TOOLCHAIN/usr/bin:$PATH"
           swift build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen
           XCODEGEN="$RUNNER_TEMP/XcodeGen/.build/release/xcodegen"
           test -x "$XCODEGEN"
