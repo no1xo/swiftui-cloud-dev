@@ -32,7 +32,9 @@ let package = Package(
                 "Services/FileConversationRepository.swift",
                 "Services/ToolCallGate.swift",
                 "Services/ToolOrchestrator.swift",
-                "Services/OpenAIChatToolAdapter.swift"
+                "Services/OpenAIChatToolAdapter.swift",
+                "Services/CredentialContracts.swift",
+                "Services/OpenAIChatCompletionsEngine.swift"
             ]
         ),
         .testTarget(
@@ -67,7 +69,8 @@ let package = Package(
                 "ToolOrchestratorTests.swift",
                 "OpenAIChatToolAdapterTests.swift",
                 "ToolRuntimeLoopTests.swift",
-                "CompositionRootApprovalTests.swift"
+                "CompositionRootApprovalTests.swift",
+                "OpenAIChatCompletionsEngineTests.swift"
             ]
         )
     ],
