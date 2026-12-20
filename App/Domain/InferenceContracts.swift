@@ -91,10 +91,10 @@ struct InferenceRequest: Equatable, Sendable {
         guard tools.count <= Self.maximumTools else {
             return "Inference request contains too many tool definitions."
         }
-        guard tools.allSatisfy(\\.isValid) else {
+        guard tools.allSatisfy(\.isValid) else {
             return "Inference request contains an invalid tool definition."
         }
-        guard Set(tools.map(\\.name)).count == tools.count else {
+        guard Set(tools.map(\.name)).count == tools.count else {
             return "Inference tool names must be unique."
         }
         return nil
