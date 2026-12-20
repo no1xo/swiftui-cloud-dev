@@ -104,7 +104,7 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
             credentialStore: credentials
         )
 
-        for hostileKey in ["valid-prefix\\r\\nX-Injected: yes", String(repeating: "A", count: 4_097)] {
+        for hostileKey in ["valid-prefix\r\nX-Injected: yes", String(repeating: "A", count: 4_097)] {
             XCTAssertThrowsError(
                 try repository.addConnection(
                     name: "Hostile credential",
