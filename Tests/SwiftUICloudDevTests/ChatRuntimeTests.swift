@@ -117,7 +117,7 @@ final class ChatRuntimeTests: XCTestCase {
             arguments: .object([:])
         )
         let dependencies = AppCompositionRoot.makeDependencies(
-            engine: DeterministicInferenceEngine(events: [.toolCall(call)]),
+            engine: DeterministicInferenceEngine(events: [.toolCall(call), .completed(.toolCalls)]),
             conversations: repository,
             resources: FixedResourceMonitor(condition: .nominal)
         )
