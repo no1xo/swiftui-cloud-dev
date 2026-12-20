@@ -47,14 +47,19 @@ jobs:
             -o "APT::Get::List-Cleanup=0"
           )
           timeout 120s apt-get "${APT_OPTIONS[@]}" update
-          (cd "$RUNNER_TEMP" && timeout 90s apt-get "${APT_OPTIONS[@]}" download libxml2 libxml2-dev)
+          (cd "$RUNNER_TEMP" && timeout 90s apt-get "${APT_OPTIONS[@]}" download libxml2)
           DEB="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'libxml2_*.deb' -print -quit)"
           test -n "$DEB"
           DEPS_ROOT="$RUNNER_TEMP/isim-runtime-deps"
           mkdir -p "$DEPS_ROOT/root"
           dpkg-deb -x "$DEB" "$DEPS_ROOT/root"
-          LIBXML_DIRS="$(find "$DEPS_ROOT/root/usr/lib" -type f -name 'libxml2.so.2*' -printf '%h\n' | sort -u | paste -sd: -)"
-          test -n "$LIBXML_DIRS"
+          LIBXML_RUNTIME="$(find "$DEPS_ROOT/root/usr/lib" -type f -name 'libxml2.so.2*' -print -quit)"
+          test -n "$LIBXML_RUNTIME"
+          LIBXML_DIR="$(dirname "$LIBXML_RUNTIME")"
+          # Runtime package has libxml2.so.2 but no unversioned linker name.
+          # Create that symlink only inside this isolated temporary tree.
+          ln -sfn "$(basename "$LIBXML_RUNTIME")" "$LIBXML_DIR/libxml2.so"
+          LIBXML_DIRS="$LIBXML_DIR"
           if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then LIBXML_DIRS="$LIBXML_DIRS:$LD_LIBRARY_PATH"; fi
           echo "LD_LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
           echo "LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
