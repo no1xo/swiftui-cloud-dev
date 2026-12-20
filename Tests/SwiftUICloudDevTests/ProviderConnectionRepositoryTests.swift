@@ -70,7 +70,7 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
 
         XCTAssertTrue(repository.connections.isEmpty)
         XCTAssertNil(credentials.values[reference])
-        let storedData = try XCTUnwrap(defaults.data(forKey: "providerConnections.v1"))
+        let storedData = try XCTUnwrap(defaults.object(forKey: "providerConnections.v1") as? Data)
         XCTAssertEqual(try JSONDecoder().decode([ProviderConnection].self, from: storedData), [])
     }
 
@@ -93,7 +93,7 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
 
         XCTAssertTrue(repository.connections.isEmpty)
         XCTAssertTrue(credentials.values.isEmpty)
-        XCTAssertNil(defaults.data(forKey: "providerConnections.v1"))
+        XCTAssertNil(defaults.object(forKey: "providerConnections.v1") as? Data)
     }
 
     func testAPIKeyRejectsHeaderInjectionAndExcessiveLengthBeforeKeychainWrite() {
