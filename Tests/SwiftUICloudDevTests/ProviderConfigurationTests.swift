@@ -69,6 +69,46 @@ final class ProviderConfigurationTests: XCTestCase {
         XCTAssertNil(localLoopback.validationError)
     }
 
+    func testProviderURLRejectsControlCharactersAndInvalidPorts() {
+        let controlCharacterURL = ProviderConnection(
+            name: "Malformed",
+            provider: .openAICompatible,
+            baseURL: "https://gateway.example/v1\\nInjected: yes",
+            credentialReference: "key-ref"
+        )
+        let invalidPortURL = ProviderConnection(
+            name: "Invalid port",
+            provider: .openAICompatible,
+            baseURL: "https://gateway.example:70000/v1",
+            credentialReference: "key-ref"
+        )
+
+        XCTAssertNotNil(controlCharacterURL.validationError)
+        XCTAssertNotNil(invalidPortURL.validationError)
+    }
+
+    func testProviderURLValidationSurvivesMalformedInputStressSet() {
+        let hostileInputs = (0..<1_000).map { index in
+            "https://host-\\(index).example/v1?key=secret#fragment"
+        } + [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "http://127.0.0.1.evil.example/v1",
+            "https://user:pass@example.com/v1",
+            "https://example.com\\r\\nAuthorization: Bearer injected"
+        ]
+
+        for candidate in hostileInputs {
+            let connection = ProviderConnection(
+                name: "Stress",
+                provider: .openAICompatible,
+                baseURL: candidate,
+                credentialReference: "opaque-reference"
+            )
+            XCTAssertNotNil(connection.validationError, "Accepted hostile URL: \\(candidate)")
+        }
+    }
+
     func testCredentialIsRepresentedOnlyByKeychainReference() throws {
         let connection = ProviderConnection(
             name: "Gemini",
