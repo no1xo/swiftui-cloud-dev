@@ -72,7 +72,7 @@ License identification was performed by reading each package's license file at i
 iOS CI:
 
 - Runner label: `macos-26` (mutable hosted image; not an immutable runner image).
-- Successful run: `50659821877`.
+- Successful run: `50660189545`.
 - Actual runner image: `macos-26-arm64`, version `20261215.0569.1`.
 - Required Xcode: 26.6, build 17F113; Swift 6.3.3.
 - Static analysis passed; XCTest executed 88 tests with zero failures.
@@ -87,7 +87,7 @@ Supply-chain CI:
 
 ## SBOM and security scan results
 
-Verified on branch `scaffold/ios-app`, commit `6189ceab547501ff886902f6c453bac47b7f86ec`:
+Verified on branch `scaffold/ios-app`, workflow commit `31138868881eb74b2e43aa60902ae81c0af1844b`:
 
 - Syft generated SPDX JSON and CycloneDX JSON from XcodeGen 2.49.1's immutable source commit lockfile.
 - Each SBOM contains 12 entries: the XcodeGen root plus its 11 resolved package pins.
