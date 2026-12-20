@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: SwiftPM build and tests (blacker / Swift 6.3.3 container)
+    name: SwiftPM build and tests (blacker / Swift 6.4.3)
     runs-on: [self-hosted, linux, x64, blacker]
     timeout-minutes: 30
 
@@ -51,13 +51,38 @@ jobs:
           git remote remove origin
           unset GH_TOKEN AUTH_HEADER
 
-      - name: Verify host Swift toolchain
+      - name: Install and verify official Swift 6.4.3 toolchain
         shell: bash
         run: |
           set -euo pipefail
+          export SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
+          export SWIFTLY_BIN_DIR="$HOME/.local/bin"
+          mkdir -p "$RUNNER_TEMP/swiftly-bootstrap" "$SWIFTLY_BIN_DIR"
+
+          if [[ ! -x "$SWIFTLY_BIN_DIR/swiftly" ]]; then
+            ARCHIVE="$RUNNER_TEMP/swiftly.tar.gz"
+            SIGNATURE="$ARCHIVE.sig"
+            curl --fail --location --silent --show-error \
+              "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" \
+              --output "$ARCHIVE"
+            curl --fail --location --silent --show-error \
+              https://www.swift.org/keys/all-keys.asc | gpg --import
+            curl --fail --location --silent --show-error \
+              "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz.sig" \
+              --output "$SIGNATURE"
+            gpg --verify "$SIGNATURE" "$ARCHIVE"
+            tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/swiftly-bootstrap"
+            cd "$RUNNER_TEMP/swiftly-bootstrap"
+            ./swiftly init --platform=debian13 --assume-yes --skip-install --quiet-shell-followup
+          fi
+
+          source "$SWIFTLY_HOME_DIR/env.sh"
+          swiftly install --use 6.4.3 --assume-yes
+          source "$SWIFTLY_HOME_DIR/env.sh"
           command -v swift
           swift --version
-          swift --version | grep -F "Swift version 6.3.3"
+          swift --version | grep -F "Swift version 6.4.3"
+          echo "$SWIFTLY_BIN_DIR" >> "$GITHUB_PATH"
 
       - name: Build and test portable core on Linux
         shell: bash
