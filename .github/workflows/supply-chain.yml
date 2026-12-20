@@ -97,6 +97,18 @@ jobs:
           PIN_COUNT="$(jq '.pins | length' "$LOCK_DIR/Package.resolved")"
           echo "XcodeGen resolved package pins: $PIN_COUNT"
           test "$PIN_COUNT" -eq 11
+
+          curl --fail --location --silent --show-error \
+            "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/package-lock.json" \
+            --output "$LOCK_DIR/actions-checkout.package-lock.json"
+          curl --fail --location --silent --show-error \
+            "https://raw.githubusercontent.com/actions/upload-artifact/b7c566a772e6b6bfb58ed0dc250532a479d7789f/package-lock.json" \
+            --output "$LOCK_DIR/actions-upload-artifact.package-lock.json"
+          test -s "$LOCK_DIR/actions-checkout.package-lock.json"
+          test -s "$LOCK_DIR/actions-upload-artifact.package-lock.json"
+          test "$(jq -r '.version' "$LOCK_DIR/actions-checkout.package-lock.json")" = "7.0.1"
+          test "$(jq -r '.version' "$LOCK_DIR/actions-upload-artifact.package-lock.json")" = "6.0.0"
+          echo "Pinned GitHub Actions package lockfiles verified."
           echo "XCODEGEN_LOCK_DIR=$LOCK_DIR" >> "$GITHUB_ENV"
 
       - name: Generate SPDX and CycloneDX SBOMs
@@ -115,11 +127,11 @@ jobs:
           CDX_COUNT="$(jq '.components | length' "$REPORT_DIR/xcodegen.cdx.json")"
           echo "SPDX package count: $SPDX_COUNT"
           echo "CycloneDX component count: $CDX_COUNT"
-          test "$SPDX_COUNT" -eq 11
-          test "$CDX_COUNT" -eq 11
+          test "$SPDX_COUNT" -ge 11
+          test "$CDX_COUNT" -ge 11
           echo "SUPPLY_CHAIN_REPORT_DIR=$REPORT_DIR" >> "$GITHUB_ENV"
 
-      - name: Scan XcodeGen dependencies with OSV
+      - name: Scan build and GitHub Actions dependencies with OSV
         shell: bash
         run: |
           set -euo pipefail
@@ -132,9 +144,9 @@ jobs:
           set -e
 
           if [[ "$SCAN_STATUS" -eq 0 ]]; then
-            echo "OSV scan completed: no known vulnerabilities matched."
+            echo "OSV scan completed: no known vulnerabilities matched in the scanned lockfiles."
           elif [[ "$SCAN_STATUS" -eq 1 ]]; then
-            echo "OSV scan found vulnerability findings. Review the JSON report."
+            echo "OSV scan found vulnerability findings in build or action dependencies. Review the JSON report."
             exit 1
           else
             echo "OSV scanner failed or did not identify packages (exit $SCAN_STATUS)."
