@@ -88,6 +88,25 @@ protocol SendMessageUseCase: Sendable {
     func cancel(conversationID: UUID) async
 }
 
+struct ChatRuntimePolicy: Equatable, Sendable {
+    let requestTimeout: Duration
+
+    init(requestTimeout: Duration = .seconds(120)) {
+        precondition(requestTimeout > .zero, "Request timeout must be positive.")
+        self.requestTimeout = requestTimeout
+    }
+}
+
+protocol RuntimeSleeper: Sendable {
+    func sleep(for duration: Duration) async throws
+}
+
+struct ContinuousRuntimeSleeper: RuntimeSleeper {
+    func sleep(for duration: Duration) async throws {
+        try await Task.sleep(for: duration)
+    }
+}
+
 enum ChatApplicationError: Error, Equatable {
     case invalidCommand(String)
     case conversationNotFound
