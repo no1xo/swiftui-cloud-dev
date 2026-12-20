@@ -86,7 +86,7 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 activeTasks[command.conversationID] = (requestID, task)
             }
 
-            continuation.onTermination = { [weak self] @Sendable _ in
+            continuation.onTermination = { @Sendable [weak self] _ in
                 self?.terminate(
                     conversationID: command.conversationID,
                     requestID: requestID,
