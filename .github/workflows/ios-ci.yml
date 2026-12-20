@@ -56,11 +56,11 @@ jobs:
           mkdir -p "$UNPACK_DIR" "$INSTALL_DIR"
           ditto -x -k "$ARCHIVE" "$UNPACK_DIR"
 
-          XCODEGEN_BINARY="$(find "$UNPACK_DIR" -name xcodegen -print -quit)"
+          XCODEGEN_BINARY="$(find "$UNPACK_DIR" -type f -name xcodegen -perm -111 -print -quit)"
           if [[ -z "$XCODEGEN_BINARY" || ! -x "$XCODEGEN_BINARY" ]]; then
             echo "Executable XcodeGen binary was not found in the verified archive."
             echo "Extracted archive contents:"
-            find "$UNPACK_DIR" -maxdepth 4 -print
+            find "$UNPACK_DIR" -maxdepth 6 -print
             exit 1
           fi
 
