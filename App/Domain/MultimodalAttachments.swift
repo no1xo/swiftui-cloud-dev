@@ -59,6 +59,10 @@ struct ChatAttachment: Identifiable, Equatable, Sendable {
         guard !fileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .emptyFileName
         }
+        guard fileName.utf8.count <= AttachmentLimits.maximumFileNameBytes,
+              fileName.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
+            return .invalidFileName
+        }
         guard !data.isEmpty else {
             return .emptyFile
         }
@@ -100,12 +104,14 @@ struct ChatAttachment: Identifiable, Equatable, Sendable {
 enum AttachmentLimits {
     /// Conservative app-level limit; provider/model limits may be lower.
     static let maximumBytesPerFile = 25 * 1024 * 1024
+    static let maximumFileNameBytes = 255
     static let maximumTotalBytesPerMessage = 25 * 1024 * 1024
     static let maximumAttachmentsPerMessage = 10
 }
 
 enum AttachmentValidationError: Error, Equatable, LocalizedError {
     case emptyFileName
+    case invalidFileName
     case emptyFile
     case invalidMimeType
     case mimeTypeMismatch
@@ -118,6 +124,7 @@ enum AttachmentValidationError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .emptyFileName: return "Dosya adı boş olamaz."
+        case .invalidFileName: return "Dosya adı kontrol karakteri içeremez ve 255 baytı aşamaz."
         case .emptyFile: return "Boş dosya gönderilemez."
         case .invalidMimeType: return "Dosyanın MIME türü geçersiz."
         case .mimeTypeMismatch: return "Dosya uzantısı ve MIME türü eşleşmiyor."
