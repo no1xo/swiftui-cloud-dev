@@ -103,6 +103,60 @@ final class ApplicationContractTests: XCTestCase {
         XCTAssertTrue(InferenceUsage(inputTokens: 10, outputTokens: 5).isValid)
     }
 
+    func testLocalModelDescriptorRejectsNegativeSize() {
+        let model = ModelDescriptor(
+            displayName: "Test model",
+            format: .gguf,
+            localPath: "/models/test.gguf",
+            sizeInBytes: -1
+        )
+
+        XCTAssertEqual(model.validationError, "Model size cannot be negative.")
+        XCTAssertNotNil(InferenceModelReference.local(model).validationError)
+    }
+
+    func testLocalModelDescriptorRejectsEmptyPath() {
+        let model = ModelDescriptor(
+            displayName: "Test model",
+            format: .mlx,
+            localPath: "  "
+        )
+
+        XCTAssertEqual(model.validationError, "Local model path is empty or too long.")
+    }
+
+    func testLocalModelDescriptorAcceptsValidMetadata() {
+        let model = ModelDescriptor(
+            displayName: "Test model",
+            format: .gguf,
+            localPath: "/models/test.gguf",
+            sizeInBytes: 1_024
+        )
+
+        XCTAssertNil(model.validationError)
+        XCTAssertNil(InferenceModelReference.local(model).validationError)
+    }
+
+    func testConversationCodableRoundTripPreservesMessages() throws {
+        let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
+        let message = ConversationMessage(
+            role: .assistant,
+            content: "Persisted response",
+            createdAt: timestamp
+        )
+        let conversation = Conversation(
+            title: "Serialization",
+            createdAt: timestamp,
+            messages: [message]
+        )
+
+        let data = try JSONEncoder().encode(conversation)
+        let decoded = try JSONDecoder().decode(Conversation.self, from: data)
+
+        XCTAssertEqual(decoded, conversation)
+        XCTAssertNil(decoded.validationError)
+    }
+
     func testMockInferenceEngineDrivesTypedStreamingContract() async throws {
         let expected: [InferenceEvent] = [
             .textDelta("Hello"),
