@@ -100,6 +100,7 @@ struct ChatAttachment: Identifiable, Equatable, Sendable {
 enum AttachmentLimits {
     /// Conservative app-level limit; provider/model limits may be lower.
     static let maximumBytesPerFile = 25 * 1024 * 1024
+    static let maximumTotalBytesPerMessage = 25 * 1024 * 1024
     static let maximumAttachmentsPerMessage = 10
 }
 
@@ -110,6 +111,7 @@ enum AttachmentValidationError: Error, Equatable, LocalizedError {
     case mimeTypeMismatch
     case fileTooLarge
     case tooManyAttachments
+    case totalSizeExceeded
     case unsupportedByModel(AttachmentKind)
     case capabilityUnknown(AttachmentKind)
 
@@ -121,6 +123,7 @@ enum AttachmentValidationError: Error, Equatable, LocalizedError {
         case .mimeTypeMismatch: return "Dosya uzantısı ve MIME türü eşleşmiyor."
         case .fileTooLarge: return "Dosya uygulamanın 25 MB sınırını aşıyor."
         case .tooManyAttachments: return "Bir mesajda en fazla 10 ek gönderilebilir."
+        case .totalSizeExceeded: return "Bir mesajdaki eklerin toplam boyutu 25 MB sınırını aşıyor."
         case .unsupportedByModel(let kind):
             return "Seçilen model bu ek türünü desteklemiyor: \(kind.rawValue)."
         case .capabilityUnknown(let kind):
@@ -136,6 +139,14 @@ enum AttachmentCompatibility {
     ) throws {
         guard attachments.count <= AttachmentLimits.maximumAttachmentsPerMessage else {
             throw AttachmentValidationError.tooManyAttachments
+        }
+
+        let totalBytes = attachments.reduce(into: 0) { total, attachment in
+            let (sum, overflow) = total.addingReportingOverflow(attachment.byteCount)
+            total = overflow ? Int.max : sum
+        }
+        guard totalBytes <= AttachmentLimits.maximumTotalBytesPerMessage else {
+            throw AttachmentValidationError.totalSizeExceeded
         }
 
         for attachment in attachments {
