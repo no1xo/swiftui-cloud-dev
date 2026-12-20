@@ -51,17 +51,15 @@ jobs:
           git remote remove origin
           unset GH_TOKEN AUTH_HEADER
 
-      - name: Verify preinstalled Swift 6.4.3 toolchain
+      - name: Verify Swift 6.4.3 and provision libxml2 without root
         shell: bash
         run: |
           set -euo pipefail
 
           SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
           if [[ -f "$SWIFTLY_HOME_DIR/env.sh" ]]; then
-            # Load the runner user's existing Swiftly installation.
             source "$SWIFTLY_HOME_DIR/env.sh"
           else
-            # Keep the known Swiftly bin directory ahead of system commands.
             export PATH="$SWIFTLY_HOME_DIR/bin:$HOME/.local/bin:$PATH"
           fi
 
@@ -71,14 +69,41 @@ jobs:
           fi
 
           echo "Swift executable: $(command -v swift)"
-          swift --version
-          swift --version | grep -F "Swift version 6.4.3"
+          swift --version | tee "$RUNNER_TEMP/swift-version.txt"
+          grep -F "Swift version 6.4.3" "$RUNNER_TEMP/swift-version.txt"
           echo "$(dirname "$(command -v swift)")" >> "$GITHUB_PATH"
+
+          # SwiftPM on this Linux toolchain dynamically links libxml2.
+          # Extract the distro runtime package into RUNNER_TEMP; no sudo/root.
+          DEPS_ROOT="$RUNNER_TEMP/swift-runtime-deps"
+          mkdir -p "$DEPS_ROOT/downloads" "$DEPS_ROOT/root"
+          (
+            cd "$DEPS_ROOT/downloads"
+            apt-get download libxml2
+          )
+          DEB="$(find "$DEPS_ROOT/downloads" -maxdepth 1 -type f -name 'libxml2_*.deb' -print -quit)"
+          if [[ -z "$DEB" ]]; then
+            echo "Could not download the libxml2 runtime package."
+            exit 1
+          fi
+          dpkg-deb -x "$DEB" "$DEPS_ROOT/root"
+
+          LIBXML_DIRS="$(find "$DEPS_ROOT/root/usr/lib" -type f -name 'libxml2.so.2*' -printf '%h\n' | sort -u | paste -sd: -)"
+          if [[ -z "$LIBXML_DIRS" ]]; then
+            echo "The downloaded libxml2 package does not contain libxml2.so.2."
+            exit 1
+          fi
+          if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then
+            LIBXML_DIRS="$LIBXML_DIRS:$LD_LIBRARY_PATH"
+          fi
+          echo "LD_LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
+          export LD_LIBRARY_PATH="$LIBXML_DIRS"
+
+          swift package dump-package >/dev/null
 
       - name: Build and test portable core on Linux
         shell: bash
         run: |
           set -euo pipefail
-          swift package dump-package >/dev/null
           swift build --package-path .
           swift test --package-path .
