@@ -1,0 +1,315 @@
+import SwiftUI
+
+@MainActor
+struct ChatView: View {
+    @ObservedObject var providerRepository: ProviderConnectionRepository
+    let approvalCoordinator: ToolApprovalCoordinator
+
+    @AppStorage("activeConversationID.v1") private var activeConversationID = UUID().uuidString
+    @State private var selectedConnectionID: UUID?
+    @State private var selectedModelID: String?
+    @State private var models: [ModelEndpoint] = []
+    @State private var messages: [ConversationMessage] = []
+    @State private var draft = ""
+    @State private var isLoadingModels = false
+    @State private var isSending = false
+    @State private var errorMessage: String?
+    @State private var latestUsage: InferenceUsage?
+
+    private let credentialStore = KeychainCredentialStore()
+    private let conversations = FileConversationRepository(fileURL: Self.conversationArchiveURL())
+    private let resources = IOSResourceMonitor()
+
+    private var selectedConnection: ProviderConnection? {
+        providerRepository.connections.first { $0.id == selectedConnectionID }
+    }
+
+    private var selectedModel: ModelEndpoint? {
+        models.first { $0.modelID == selectedModelID }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            configurationPanel
+
+            Divider()
+
+            if messages.isEmpty {
+                ContentUnavailableView(
+                    "Sohbet başlatın",
+                    systemImage: "bubble.left.and.bubble.right",
+                    description: Text("Bir OpenAI veya OpenAI uyumlu bağlantı ve model seçerek mesaj gönderin.")
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        ForEach(messages) { message in
+                            messageBubble(message)
+                        }
+                    }
+                    .padding()
+                }
+            }
+
+            if let latestUsage {
+                HStack {
+                    Spacer()
+                    Text("Son istek: \(latestUsage.inputTokens ?? 0) giriş · \(latestUsage.outputTokens ?? 0) çıkış tokenı")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 4)
+            }
+
+            composer
+        }
+        .navigationTitle("Sohbet")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    startNewConversation()
+                } label: {
+                    Label("Yeni sohbet", systemImage: "square.and.pencil")
+                }
+                .disabled(isSending)
+            }
+        }
+        .task {
+            await loadConversation()
+            await refreshModels()
+        }
+        .onChange(of: selectedConnectionID) { _, _ in
+            selectedModelID = nil
+            models = []
+            Task { await refreshModels() }
+        }
+        .alert("Sohbet işlemi başarısız", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("Tamam", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "Bilinmeyen hata.")
+        }
+    }
+
+    private var configurationPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if providerRepository.connections.isEmpty {
+                Text("Önce Ayarlar > Sağlayıcı bağlantıları bölümünden OpenAI bağlantısı ekleyin.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker("Bağlantı", selection: $selectedConnectionID) {
+                    Text("Bağlantı seçin").tag(Optional<UUID>.none)
+                    ForEach(providerRepository.connections.filter {
+                        $0.isReadyForRequests && ($0.provider == .openAI || $0.provider == .openAICompatible)
+                    }) { connection in
+                        Text(connection.name).tag(Optional(connection.id))
+                    }
+                }
+                .disabled(isSending)
+
+                HStack {
+                    Picker("Model", selection: $selectedModelID) {
+                        Text("Model seçin").tag(Optional<String>.none)
+                        ForEach(models) { model in
+                            Text(model.displayName).tag(Optional(model.modelID))
+                        }
+                    }
+                    .disabled(isSending || models.isEmpty)
+
+                    Button {
+                        Task { await refreshModels() }
+                    } label: {
+                        if isLoadingModels {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                    }
+                    .disabled(isLoadingModels || isSending || selectedConnection == nil)
+                    .accessibilityLabel("Modelleri yenile")
+                }
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+    }
+
+    private var composer: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            TextField("Mesajınızı yazın…", text: $draft, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(1...5)
+                .disabled(isSending)
+
+            Button(action: sendMessage) {
+                if isSending {
+                    ProgressView()
+                        .frame(width: 34, height: 34)
+                } else {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 30))
+                }
+            }
+            .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                      || selectedConnection == nil || selectedModel == nil)
+            .accessibilityLabel("Mesajı gönder")
+        }
+        .padding()
+    }
+
+    private func messageBubble(_ message: ConversationMessage) -> some View {
+        HStack {
+            if message.role == .assistant { Spacer(minLength: 28) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(message.role == .user ? "Siz" : "Asistan")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(message.content.isEmpty ? "…" : message.content)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .background(message.role == .user ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.10))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            if message.role == .user { Spacer(minLength: 28) }
+        }
+    }
+
+    private func loadConversation() async {
+        guard let id = UUID(uuidString: activeConversationID) else { return }
+        do {
+            if let conversation = try await conversations.conversation(id: id) {
+                messages = conversation.messages
+            }
+        } catch {
+            errorMessage = "Sohbet geçmişi okunamadı: \(error.localizedDescription)"
+        }
+    }
+
+    private func refreshModels() async {
+        guard let connection = selectedConnection else {
+            if selectedConnectionID == nil {
+                let first = providerRepository.connections.first {
+                    $0.isReadyForRequests && ($0.provider == .openAI || $0.provider == .openAICompatible)
+                }
+                selectedConnectionID = first?.id
+            }
+            return
+        }
+
+        isLoadingModels = true
+        defer { isLoadingModels = false }
+        do {
+            let fetched = try await ProviderModelCatalog(credentialStore: credentialStore)
+                .fetchModels(for: connection)
+            models = fetched.filter { $0.apiProtocol == .openAIChatCompletions }
+            if !models.contains(where: { $0.modelID == selectedModelID }) {
+                selectedModelID = models.first?.modelID
+            }
+            if models.isEmpty {
+                errorMessage = "Bu bağlantı için Chat Completions protokolünü kullanan bir model bulunamadı."
+            }
+        } catch {
+            models = []
+            selectedModelID = nil
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func sendMessage() {
+        guard !isSending,
+              let connection = selectedConnection,
+              let model = selectedModel else { return }
+        let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty else { return }
+
+        draft = ""
+        latestUsage = nil
+        let userMessage = ConversationMessage(role: .user, content: prompt)
+        let assistantID = UUID()
+        messages.append(userMessage)
+        messages.append(ConversationMessage(id: assistantID, role: .assistant, content: ""))
+        isSending = true
+
+        let conversationID = UUID(uuidString: activeConversationID) ?? UUID()
+        Task {
+            defer { isSending = false }
+            do {
+                let dependencies = try AppCompositionRoot.makeOpenAIChatDependencies(
+                    connection: connection,
+                    model: model,
+                    credentialStore: credentialStore,
+                    conversations: conversations,
+                    resources: resources,
+                    approvalCoordinator: approvalCoordinator
+                )
+                let command = SendMessageCommand(
+                    conversationID: conversationID,
+                    prompt: prompt,
+                    model: .remote(
+                        connectionID: connection.id,
+                        provider: connection.provider,
+                        modelID: model.modelID
+                    ),
+                    configuration: .defaults
+                )
+
+                for try await event in dependencies.sendMessage.send(command) {
+                    switch event {
+                    case .textDelta(let delta):
+                        appendAssistantDelta(delta, id: assistantID)
+                    case .usage(let usage):
+                        latestUsage = usage
+                    case .completed(let message):
+                        replaceAssistantMessage(message, id: assistantID)
+                    case .toolApprovalRequired:
+                        // No tools are registered in this production composition yet.
+                        break
+                    }
+                }
+            } catch {
+                if let index = messages.firstIndex(where: { $0.id == assistantID }),
+                   messages[index].content.isEmpty {
+                    messages.remove(at: index)
+                }
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func appendAssistantDelta(_ delta: String, id: UUID) {
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        let current = messages[index]
+        messages[index] = ConversationMessage(
+            id: current.id,
+            role: .assistant,
+            content: current.content + delta,
+            createdAt: current.createdAt
+        )
+    }
+
+    private func replaceAssistantMessage(_ message: ConversationMessage, id: UUID) {
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[index] = message
+    }
+
+    private func startNewConversation() {
+        activeConversationID = UUID().uuidString
+        messages = []
+        latestUsage = nil
+        errorMessage = nil
+    }
+
+    private static func conversationArchiveURL() -> URL {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return root.appendingPathComponent("SwiftUICloudDev", isDirectory: true)
+            .appendingPathComponent("conversations-v1.json")
+    }
+}
