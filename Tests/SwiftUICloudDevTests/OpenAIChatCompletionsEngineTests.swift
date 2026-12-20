@@ -86,15 +86,16 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         ]
         let events = [OpenAIStreamingTransportEvent.response(statusCode: 200, headers: ["content-type": "text/event-stream"])]
             + lines.map(OpenAIStreamingTransportEvent.line)
+        let selectedConnection = connection()
         let transport = StubOpenAIStreamingTransport(events)
         let engine = OpenAIChatCompletionsEngine(
-            connection: connection(),
+            connection: selectedConnection,
             credentialStore: EngineCredentialStore(secret: "secret-do-not-log"),
             transport: transport
         )
 
         var received: [InferenceEvent] = []
-        for try await event in engine.stream(for: request(connection())) {
+        for try await event in engine.stream(for: request(selectedConnection)) {
             received.append(event)
         }
 
@@ -118,17 +119,18 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
     }
 
     func testMapsAuthenticationFailureToProviderNeutralError() async {
+        let selectedConnection = connection()
         let transport = StubOpenAIStreamingTransport([
             .response(statusCode: 401, headers: [:])
         ])
         let engine = OpenAIChatCompletionsEngine(
-            connection: connection(),
+            connection: selectedConnection,
             credentialStore: EngineCredentialStore(secret: "key"),
             transport: transport
         )
 
         do {
-            for try await _ in engine.stream(for: request(connection())) {}
+            for try await _ in engine.stream(for: request(selectedConnection)) {
             XCTFail("Expected authentication failure")
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .authenticationRequired)
@@ -162,14 +164,15 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
             .line(#"data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}"#),
             .line("")
         ]
+        let selectedConnection = connection()
         let engine = OpenAIChatCompletionsEngine(
-            connection: connection(),
+            connection: selectedConnection,
             credentialStore: EngineCredentialStore(secret: "key"),
             transport: StubOpenAIStreamingTransport(events)
         )
 
         do {
-            for try await _ in engine.stream(for: request(connection())) {}
+            for try await _ in engine.stream(for: request(selectedConnection)) {
             XCTFail("Expected malformed tool arguments")
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
