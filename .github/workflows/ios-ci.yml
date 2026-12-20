@@ -60,8 +60,8 @@ jobs:
           XCODEGEN_BINARY="$XCODEGEN_ROOT/bin/xcodegen"
           XCODEGEN_RESOURCES="$XCODEGEN_ROOT/share/xcodegen/SettingPresets"
 
-          if [[ ! -f "$XCODEGEN_BINARY" || ! -x "$XCODEGEN_BINARY" ]]; then
-            echo "Expected executable was not found in the verified XcodeGen release archive."
+          if [[ ! -f "$XCODEGEN_BINARY" ]]; then
+            echo "XcodeGen binary file is missing from the verified release archive."
             find "$UNPACK_DIR" -maxdepth 6 -print
             exit 1
           fi
@@ -71,10 +71,12 @@ jobs:
             exit 1
           fi
 
+          chmod 0755 "$XCODEGEN_BINARY"
           mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/share/xcodegen"
           ditto "$XCODEGEN_BINARY" "$INSTALL_DIR/bin/xcodegen"
-          ditto "$XCODEGEN_ROOT/share/xcodegen/SettingPresets" "$INSTALL_DIR/share/xcodegen/SettingPresets"
+          ditto "$XCODEGEN_RESOURCES" "$INSTALL_DIR/share/xcodegen/SettingPresets"
           chmod 0755 "$INSTALL_DIR/bin/xcodegen"
+          test -x "$INSTALL_DIR/bin/xcodegen"
 
           "$INSTALL_DIR/bin/xcodegen" --version | grep -Fx "$XCODEGEN_VERSION"
           echo "$INSTALL_DIR/bin" >> "$GITHUB_PATH"
