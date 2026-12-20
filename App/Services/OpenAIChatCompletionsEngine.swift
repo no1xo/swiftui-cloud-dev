@@ -126,16 +126,23 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
               connectionID == connection.id,
               provider == .openAI || provider == .openAICompatible,
               connection.provider == provider,
-              connection.isReadyForRequests,
-              connection.authentication == .bearerToken,
-              let credentialReference = connection.credentialReference,
+              connection.validationError == nil,
+              connection.authentication == .bearerToken else {
+            throw InferenceEngineError.unsupportedRequest
+        }
+        guard let credentialReference = connection.credentialReference,
               let apiKey = try? credentialStore.read(reference: credentialReference),
               !apiKey.isEmpty else {
-            throw InferenceEngineError.unsupportedRequest
+            throw InferenceEngineError.authenticationRequired
         }
 
         let url = try endpointURL()
-        let body = try makeRequestBody(request, modelID: modelID)
+        let body: Data
+        do {
+            body = try makeRequestBody(request, modelID: modelID)
+        } catch {
+            throw InferenceEngineError.unsupportedRequest
+        }
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = "POST"
         urlRequest.timeoutInterval = 120
@@ -194,7 +201,11 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
         guard receivedResponse, let finishReason else {
             throw InferenceEngineError.invalidResponse
         }
-        for index in toolFragments.keys.sorted() {
+        let toolIndexes = toolFragments.keys.sorted()
+        guard toolIndexes.isEmpty || (finishReason == .toolCalls && toolIndexes == Array(0..<toolIndexes.count)) else {
+            throw InferenceEngineError.invalidResponse
+        }
+        for index in toolIndexes {
             guard let fragment = toolFragments[index],
                   let call = fragment.build() else {
                 throw InferenceEngineError.invalidResponse
