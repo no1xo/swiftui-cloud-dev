@@ -52,4 +52,5 @@ jobs:
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDev \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=-
