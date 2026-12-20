@@ -132,7 +132,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
 
         do {
-            for try await _ in engine.stream(for: request(selectedConnection)) { _ in }
+            for try await _ in engine.stream(for: request(selectedConnection)) {}
             XCTFail("Expected authentication failure")
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .authenticationRequired)
@@ -150,7 +150,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
 
         do {
-            for try await _ in engine.stream(for: request(other)) { _ in }
+            for try await _ in engine.stream(for: request(other)) {}
             XCTFail("Expected unsupported request")
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .unsupportedRequest)
