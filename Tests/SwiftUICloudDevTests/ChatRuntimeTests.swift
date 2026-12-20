@@ -44,7 +44,7 @@ final class ChatRuntimeTests: XCTestCase {
         let conversationID = UUID()
         let repository = InMemoryConversationRepository()
         let existingMessages = (0..<InferenceRequest.maximumMessages).map { index in
-            ConversationMessage(role: .user, content: "Existing message \\(index)")
+            ConversationMessage(role: .user, content: "Existing message \(index)")
         }
         try await repository.save(Conversation(id: conversationID, messages: existingMessages))
 
@@ -59,13 +59,13 @@ final class ChatRuntimeTests: XCTestCase {
             XCTFail("A request exceeding the message limit must be rejected.")
         } catch let error as ChatApplicationError {
             guard case .invalidCommand = error else {
-                return XCTFail("Expected invalidCommand, received \\(error).")
+                return XCTFail("Expected invalidCommand, received \(error).")
             }
         }
 
         let stored = try await repository.conversation(id: conversationID)
         XCTAssertEqual(stored?.messages.count, InferenceRequest.maximumMessages)
-        XCTAssertEqual(stored?.messages.last?.content, "Existing message \\(InferenceRequest.maximumMessages - 1)")
+        XCTAssertEqual(stored?.messages.last?.content, "Existing message \(InferenceRequest.maximumMessages - 1)")
     }
 
     func testRuntimeDoesNotPersistAssistantWhenEngineOmitsCompletion() async throws {
@@ -201,7 +201,7 @@ final class ChatRuntimeTests: XCTestCase {
         } catch let error as ChatApplicationError {
             XCTAssertEqual(error, .inferenceFailed)
         } catch {
-            XCTFail("Raw provider errors must not escape the application boundary: \\(error)")
+            XCTFail("Raw provider errors must not escape the application boundary: \(error)")
         }
     }
 
@@ -226,11 +226,11 @@ final class ChatRuntimeTests: XCTestCase {
             )
             do {
                 for try await _ in runtime.send(validCommand(conversationID: UUID())) {}
-                XCTFail("Expected typed inference failure: \\(engineError)")
+                XCTFail("Expected typed inference failure: \(engineError)")
             } catch let error as ChatApplicationError {
                 XCTAssertEqual(error, expectedError)
             } catch {
-                XCTFail("Typed inference errors must map to application errors: \\(error)")
+                XCTFail("Typed inference errors must map to application errors: \(error)")
             }
         }
     }
