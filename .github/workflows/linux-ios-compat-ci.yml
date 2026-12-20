@@ -63,6 +63,7 @@ jobs:
           if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then LIBXML_DIRS="$LIBXML_DIRS:$LD_LIBRARY_PATH"; fi
           echo "LD_LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
           echo "LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
+          echo "LIBXML_LINKER_DIR=$LIBXML_DIR" >> "$GITHUB_ENV"
           echo "Isolated libxml2 runtime and linker path: $LIBXML_DIRS"
 
       - name: Preflight self-hosted Kali runner without system changes
@@ -151,7 +152,9 @@ jobs:
           SWIFT_BIN="$HOME/.local/share/swiftly/bin/swift"
           test -x "$SWIFT_BIN"
           "$SWIFT_BIN" --version
-          "$SWIFT_BIN" build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen
+          "$SWIFT_BIN" build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen \
+            -Xlinker "-L$LIBXML_LINKER_DIR" \
+            -Xlinker -lxml2
           XCODEGEN="$RUNNER_TEMP/XcodeGen/.build/release/xcodegen"
           test -x "$XCODEGEN"
           "$XCODEGEN" --version
