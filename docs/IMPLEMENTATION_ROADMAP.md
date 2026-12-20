@@ -44,12 +44,12 @@ Completed and evidenced:
 - Workflow permissions remain least-privilege `contents: read`; iOS timeout is 30 minutes and supply-chain audit timeout is 20 minutes.
 
 Open acceptance items:
-- Full SPDX/CycloneDX SBOM and OSV JSON are retained as machine-readable code blocks in the GitHub Actions run summary, not as separate downloadable artifacts. This satisfies the reviewable SBOM record without introducing an artifact-upload action; separate file export is optional follow-up.
+- Full SPDX/CycloneDX SBOM and OSV JSON are retained as machine-readable code blocks in the GitHub Actions run summary, not as separate downloadable artifacts. This satisfies the reviewable SBOM record without introducing an artifact-upload action; separate file export is optional follow-up and is not a Stage 1 blocker.
 - iOS runner label `macos-26` and audit runner label `ubuntu-24.04` are mutable hosted images; no bit-for-bit reproducibility is claimed.
 - Simulator selection remains first available iPhone; a fixed simulator model/device matrix is deferred until a supported model is selected and validated.
 - Independent legal review of license obligations remains open.
 
-Stage 1 is not declared fully closed until the remaining retention, runner, simulator, and legal-review items are resolved or explicitly accepted as scoped limitations. Do not begin Stage 2 implementation before the user reviews this evidence and explicitly authorizes the next stage.
+Stage 1 is not declared fully closed until the mutable runner, simulator-matrix, and legal-review limitations are resolved or explicitly accepted as scoped limitations. Do not begin Stage 2 implementation before the user reviews this evidence and explicitly authorizes the next stage.
 
 ## Stage 2 — Domain and application contracts
 
