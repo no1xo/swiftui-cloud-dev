@@ -16,14 +16,19 @@ struct ProviderConnectionsView: View {
             } else {
                 Section("Bağlantılar") {
                     ForEach(repository.connections) { connection in
-                        connectionRow(connection)
+                        ProviderConnectionRow(
+                            connection: connection,
+                            onToggle: { isEnabled in
+                                try repository.setEnabled(isEnabled, for: connection.id)
+                            }
+                        )
                     }
                     .onDelete(perform: deleteConnections)
                 }
             }
 
             Section {
-                Text("API anahtarları cihazın Keychain alanında tutulur. Bağlantı listesinde yalnızca anahtar referansı saklanır. Bu ekranda henüz model sorgulama veya inference yapılmaz.")
+                Text("API anahtarları cihazın Keychain alanında tutulur. Model listesi yalnızca siz yenilediğinizde ilgili sağlayıcıya HTTPS üzerinden istek gönderilerek alınır.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -53,9 +58,32 @@ struct ProviderConnectionsView: View {
         }
     }
 
-    @ViewBuilder
-    private func connectionRow(_ connection: ProviderConnection) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func deleteConnections(at offsets: IndexSet) {
+        let ids = offsets.map { repository.connections[$0].id }
+        for id in ids {
+            do {
+                try repository.removeConnection(id: id)
+            } catch {
+                errorMessage = error.localizedDescription
+                return
+            }
+        }
+    }
+}
+
+private struct ProviderConnectionRow: View {
+    let connection: ProviderConnection
+    let onToggle: (Bool) throws -> Void
+
+    @State private var models: [ModelEndpoint] = []
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    @State private var isShowingError = false
+
+    private let catalog = ProviderModelCatalog()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(connection.name)
@@ -71,9 +99,10 @@ struct ProviderConnectionsView: View {
                         get: { connection.isEnabled },
                         set: { newValue in
                             do {
-                                try repository.setEnabled(newValue, for: connection.id)
+                                try onToggle(newValue)
                             } catch {
                                 errorMessage = error.localizedDescription
+                                isShowingError = true
                             }
                         }
                     )
@@ -87,22 +116,55 @@ struct ProviderConnectionsView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+
             Label("API anahtarı Keychain'de", systemImage: "lock.fill")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+
+            Button {
+                Task { await refreshModels() }
+            } label: {
+                HStack {
+                    if isLoading {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    Text(isLoading ? "Modeller alınıyor…" : "Modelleri yenile")
+                }
+            }
+            .disabled(isLoading || !connection.isReadyForRequests)
+
+            if !models.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Erişilebilir modeller (\(models.count))")
+                        .font(.subheadline.weight(.semibold))
+                    ForEach(models) { model in
+                        Text(model.displayName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+        .alert("Model listesi alınamadı", isPresented: $isShowingError) {
+            Button("Tamam", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "Bilinmeyen hata.")
+        }
     }
 
-    private func deleteConnections(at offsets: IndexSet) {
-        let ids = offsets.map { repository.connections[$0].id }
-        for id in ids {
-            do {
-                try repository.removeConnection(id: id)
-            } catch {
-                errorMessage = error.localizedDescription
-                return
-            }
+    @MainActor
+    private func refreshModels() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            models = try await catalog.fetchModels(for: connection)
+        } catch {
+            errorMessage = error.localizedDescription
+            isShowingError = true
         }
     }
 }
