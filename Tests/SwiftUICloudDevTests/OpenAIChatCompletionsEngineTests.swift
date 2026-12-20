@@ -35,11 +35,13 @@ private struct StubOpenAIStreamingTransport: OpenAIStreamingTransport {
 private final class RequestCapture: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: URLRequest?
+
     func store(_ request: URLRequest) {
         lock.lock()
         stored = request
         lock.unlock()
     }
+
     var value: URLRequest? {
         lock.lock()
         defer { lock.unlock() }
@@ -130,7 +132,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
 
         do {
-            for try await _ in engine.stream(for: request(selectedConnection)) {
+            for try await _ in engine.stream(for: request(selectedConnection)) { _ in }
             XCTFail("Expected authentication failure")
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .authenticationRequired)
@@ -148,7 +150,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
 
         do {
-            for try await _ in engine.stream(for: request(other)) {}
+            for try await _ in engine.stream(for: request(other)) { _ in }
             XCTFail("Expected unsupported request")
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .unsupportedRequest)
@@ -172,7 +174,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
 
         do {
-            for try await _ in engine.stream(for: request(selectedConnection)) {
+            for try await _ in engine.stream(for: request(selectedConnection)) { _ in }
             XCTFail("Expected malformed tool arguments")
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
