@@ -108,13 +108,17 @@ Acceptance:
 ## Stage 6 — Resource and device lifecycle management
 
 Tasks:
-- Central RAM/storage/thermal monitoring policy.
+- Central RAM/storage/thermal monitoring policy, including iOS `ProcessInfo.thermalState` observation and change notifications.
+- Display system thermal condition, never a fabricated Celsius reading; define user-facing states for nominal, fair, serious, and critical.
+- Enforce thermal-aware scheduling: reduce optional work at fair, defer new heavy local loads at serious, and safely cancel/stop active local inference at critical; resume only after a verified recovery transition.
 - KV cache and model residency policy.
 - Serialize heavy local inference and coordinate tools.
 - Foreground/background cancellation and cleanup behavior.
 
 Acceptance:
-- Physical-device tests under memory pressure, low storage, thermal changes, app backgrounding, and cancellation.
+- Deterministic unit tests for every thermal-state transition, policy action, cancellation, recovery, and session-state cleanup.
+- Physical-iPhone tests under memory pressure, low storage, thermal changes, app backgrounding, and cancellation.
+- UI reports the system thermal condition accurately and does not present unsupported temperature-in-Celsius values.
 - No main-thread blocking in profiled critical paths.
 - Measured budgets and thresholds documented per supported device class.
 
