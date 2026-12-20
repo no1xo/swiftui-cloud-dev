@@ -1,6 +1,6 @@
 # Implementation Roadmap
 
-Status: planned sequence. A roadmap item is not implemented until its code, tests, and acceptance evidence exist.
+Status: staged delivery plan. A roadmap item is not implemented until its code, tests, and acceptance evidence exist.
 
 ## Working rules
 
@@ -13,6 +13,8 @@ Status: planned sequence. A roadmap item is not implemented until its code, test
 
 ## Stage 0 — Architecture and dependency baseline
 
+Status: completed as documentation baseline.
+
 Deliverables:
 - `docs/FINAL_ARCHITECTURE.md`
 - `docs/DEPENDENCY_POLICY.md`
@@ -22,23 +24,30 @@ Deliverables:
 Acceptance:
 - Documents distinguish implemented code from planned architecture.
 - Dependency policy covers runtime and build/CI supply chain.
-- No application source/runtime dependency changes.
-- Current branch CI build, static analysis, and unit tests pass.
+- No application source/runtime dependency changes in this stage.
 
 ## Stage 1 — Stabilize build and dependency supply chain
 
-Tasks:
-- Pin GitHub Actions to reviewed immutable commit SHAs.
-- Pin XcodeGen and verify installation provenance.
-- Define supported Xcode/Swift versions and runner update procedure.
-- Add dependency graph/license/security inventory checks when applicable.
-- Verify clean checkout can generate, analyze, build, and test without relying on an untracked local artifact.
+Status: CI/toolchain baseline verified; supply-chain inventory remains partially open.
 
-Acceptance:
-- Repeated CI runs use the declared tool versions.
-- Dependency graph and licenses are reviewable.
-- No floating third-party runtime dependency is introduced.
-- CI remains green.
+Completed and evidenced:
+- Checkout action pinned to immutable SHA `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1).
+- XcodeGen 2.49.1 installed from a checksum-verified release archive (SHA-256 `85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b`); required resources are preserved and version checked.
+- CI validates Xcode 26.6 / build 17F113; successful run reported Swift 6.3.3.
+- Clean hosted checkout generated the Xcode project, passed Xcode static analysis, built and ran unit tests.
+- CI run `50657437744` on commit `cd873f5ef5596c9897843e082ebd9d777c58bb3b` completed successfully.
+- XCTest executed 88 tests with zero failures.
+- `project.yml` declares no external Swift package dependencies; root `Package.resolved` is absent at the inspected revision.
+- Workflow uses least-privilege `contents: read`, a 30-minute timeout, and logs the selected iPhone simulator.
+
+Open acceptance items:
+- Create a reviewable dependency/build-tools inventory or SBOM artifact; do not imply the project has undergone a complete transitive inventory yet.
+- Record and review XcodeGen's build-tool license/provenance as part of that inventory.
+- Add applicable license/security scanning for vendored, binary, and future package inputs.
+- Decide whether a fixed simulator matrix is warranted; current workflow chooses the first available iPhone simulator.
+- Hosted `macos-26` is mutable. Toolchain versions are gated, but the runner image is not immutable and the build is not bit-for-bit reproducible.
+
+Stage 1 is not declared fully closed until the open inventory and audit items are resolved or explicitly accepted as scoped limitations. Do not begin Stage 2 implementation before the user reviews the Stage 1 evidence and explicitly authorizes the next stage.
 
 ## Stage 2 — Domain and application contracts
 
@@ -146,6 +155,6 @@ Acceptance:
 - No unresolved critical/high security or license issue.
 - Release checklist and rollback plan approved.
 
-## Current status
+## Current implementation status
 
-Only Stage 0 is authorized by the current development instruction. Later stages are a plan, not permission to skip stage review. The current project has foundational domain/services/tests but does not yet contain a complete ChatRuntime, real GGUF/MLX inference, complete conversation persistence/context management, MCP client, or production-ready local server.
+The CI/toolchain baseline is verified, but the full supply-chain inventory is not yet complete. The application has foundational provider, credential, attachment, tool-contract, and search components. It does not yet contain a complete ChatRuntime, real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, or a production-ready authenticated local server. These remain future stages, not delivered capabilities.
