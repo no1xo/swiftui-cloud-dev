@@ -93,13 +93,13 @@ Verified on branch `scaffold/ios-app`, workflow commit `31138868881eb74b2e43aa60
 - Each SBOM contains 12 entries: the XcodeGen root plus its 11 resolved package pins.
 - OSV-Scanner 2.8.0 scanned the Swift `Package.resolved` lockfile and returned exit code 0: packages were found and no known vulnerability/advisory records matched.
 - zizmor 1.33.1 completed its GitHub Actions workflow security audit successfully.
-- Full SBOM JSON and OSV result JSON are generated in the CI runner workspace but are not currently retained after the job. The workflow summary records the component list and counts. Retention without introducing an additional artifact-upload dependency remains open.
+- Full SPDX JSON, CycloneDX JSON, and OSV result JSON are embedded as machine-readable code blocks in the GitHub Actions run summary. They are retained with the run but are not separate downloadable artifact files.
 
 The OSV result covers the 11 XcodeGen package pins only. It does not scan Apple SDK internals, the hosted runner image, or the Syft/OSV-Scanner/zizmor binaries' own transitive build dependencies. Those tool binaries are separately version-pinned and SHA-256 verified.
 
 ## Remaining gaps
 
-- Persist the full SPDX/CycloneDX SBOM and OSV JSON reports in an auditable location without reintroducing an unreviewed upload dependency.
+- Optional: provide separate downloadable SBOM files if later needed; the current GitHub Actions run summary already retains the complete machine-readable JSON.
 - Independent legal review of license obligations.
 - Immutable hosted runner images or bit-for-bit reproducible build evidence.
 - A fixed simulator model/device matrix.
