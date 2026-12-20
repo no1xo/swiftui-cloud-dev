@@ -12,7 +12,7 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
     private var activeTasks: [UUID: (requestID: UUID, task: Task<Void, Never>)] = [:]
     private var terminationReasons: [UUID: TerminationReason] = [:]
 
-    private enum TerminationReason {
+    private enum TerminationReason: Equatable {
         case cancelled
         case deadline
     }
