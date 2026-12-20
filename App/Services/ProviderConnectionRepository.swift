@@ -41,7 +41,7 @@ final class ProviderConnectionRepository: ObservableObject {
         self.credentialStore = credentialStore
         self.storageKey = storageKey
 
-        if let data = defaults.data(forKey: storageKey),
+        if let data = defaults.object(forKey: storageKey) as? Data,
            let decoded = try? JSONDecoder().decode([ProviderConnection].self, from: data) {
             connections = decoded
         }
