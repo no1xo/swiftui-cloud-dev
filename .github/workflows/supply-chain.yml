@@ -31,7 +31,7 @@ jobs:
     name: SBOM and dependency security audit
     # Keep security auditing off the single-purpose Kali build runner so
     # it cannot queue behind or block the portable-core build/test job.
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, kali]
     timeout-minutes: 20
 
     steps:
