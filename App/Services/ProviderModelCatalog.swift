@@ -23,7 +23,7 @@ enum ProviderAPIError: Error, Equatable, LocalizedError {
     }
 }
 
-struct ProviderModelCatalog: Sendable {
+struct ProviderModelCatalog {
     private let credentialStore: any CredentialStoring
     private let session: URLSession
 
@@ -60,11 +60,11 @@ struct ProviderModelCatalog: Sendable {
 
         do {
             let identifiers = try decodeModelIdentifiers(data, provider: connection.provider)
-            return identifiers.map { identifier, displayName in
+            return identifiers.map { item in
                 ModelEndpoint(
                     connectionID: connection.id,
-                    modelID: identifier,
-                    displayName: displayName,
+                    modelID: item.0,
+                    displayName: item.1,
                     apiProtocol: connection.provider.defaultModelProtocol
                 )
             }
