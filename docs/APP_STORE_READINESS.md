@@ -68,3 +68,15 @@ A release candidate is not ready until all applicable items are verified:
 ## Scope note
 
 The current project is an early development scaffold. This checklist records requirements; it does not mean the corresponding features, audits, device tests, or App Store submission artifacts are already implemented.
+
+
+## Legal onboarding gate
+
+- First-run legal acknowledgement occurs inside the app, before app functionality proceeds; it is not an App Store installation-time prompt.
+- Present the KVKK disclosure notice and Terms of Use as separate documents and record separate user actions.
+- For the disclosure notice, record only that the user has read/received the information; do not ask the user to approve the notice or represent that acknowledgement as explicit consent.
+- Terms acceptance must be separate from the notice acknowledgement and versioned.
+- Optional, purpose-specific explicit consent (if any future processing actually requires it) must be separate, default-off, and withdrawable.
+- A changed notice or terms version requires the corresponding new action.
+- Public release is blocked until publisher identity, contact details, actual data flows, legal bases, retention, international transfer arrangements, and final counsel-reviewed texts are supplied.
+- See `docs/PRIVACY_AND_TERMS_ANALYSIS.md` for the current legal/engineering analysis and unresolved release blockers.
