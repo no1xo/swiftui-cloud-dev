@@ -50,7 +50,8 @@ jobs:
         run: |
           set -euo pipefail
           TOOL_DIR="$RUNNER_TEMP/supply-chain-tools"
-          mkdir -p "$TOOL_DIR"
+          BIN_DIR="$TOOL_DIR/bin"
+          mkdir -p "$TOOL_DIR" "$BIN_DIR"
 
           SYFT_ARCHIVE="$RUNNER_TEMP/syft.tar.gz"
           curl --fail --location --silent --show-error \
@@ -59,7 +60,7 @@ jobs:
           echo "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8  $SYFT_ARCHIVE" | sha256sum --check
           mkdir -p "$TOOL_DIR/syft"
           tar -xzf "$SYFT_ARCHIVE" -C "$TOOL_DIR/syft"
-          install -m 0755 "$TOOL_DIR/syft/syft" "$TOOL_DIR/syft-bin"
+          install -m 0755 "$TOOL_DIR/syft/syft" "$BIN_DIR/syft"
 
           OSV_BINARY="$RUNNER_TEMP/osv-scanner"
           curl --fail --location --silent --show-error \
@@ -67,7 +68,7 @@ jobs:
             --output "$OSV_BINARY"
           echo "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494  $OSV_BINARY" | sha256sum --check
           chmod 0755 "$OSV_BINARY"
-          install -m 0755 "$OSV_BINARY" "$TOOL_DIR/osv-scanner"
+          install -m 0755 "$OSV_BINARY" "$BIN_DIR/osv-scanner"
 
           ZIZMOR_ARCHIVE="$RUNNER_TEMP/zizmor.tar.gz"
           curl --fail --location --silent --show-error \
@@ -76,12 +77,12 @@ jobs:
           echo "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43  $ZIZMOR_ARCHIVE" | sha256sum --check
           mkdir -p "$TOOL_DIR/zizmor"
           tar -xzf "$ZIZMOR_ARCHIVE" -C "$TOOL_DIR/zizmor"
-          install -m 0755 "$TOOL_DIR/zizmor/zizmor" "$TOOL_DIR/zizmor-bin"
+          install -m 0755 "$TOOL_DIR/zizmor/zizmor" "$BIN_DIR/zizmor"
 
-          "$TOOL_DIR/syft-bin" version
-          "$TOOL_DIR/osv-scanner" --version
-          "$TOOL_DIR/zizmor-bin" --version
-          echo "$TOOL_DIR" >> "$GITHUB_PATH"
+          "$BIN_DIR/syft" version
+          "$BIN_DIR/osv-scanner" --version
+          "$BIN_DIR/zizmor" --version
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
 
       - name: Fetch XcodeGen lockfile at immutable source revision
         shell: bash
