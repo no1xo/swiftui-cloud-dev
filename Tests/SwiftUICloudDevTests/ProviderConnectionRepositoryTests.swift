@@ -96,6 +96,29 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
         XCTAssertNil(defaults.data(forKey: "providerConnections.v1"))
     }
 
+    func testAPIKeyRejectsHeaderInjectionAndExcessiveLengthBeforeKeychainWrite() {
+        let defaults = makeDefaults()
+        let credentials = InMemoryCredentialStore()
+        let repository = ProviderConnectionRepository(
+            defaults: defaults,
+            credentialStore: credentials
+        )
+
+        for hostileKey in ["valid-prefix\\r\\nX-Injected: yes", String(repeating: "A", count: 4_097)] {
+            XCTAssertThrowsError(
+                try repository.addConnection(
+                    name: "Hostile credential",
+                    provider: .openAI,
+                    baseURL: nil,
+                    apiKey: hostileKey
+                )
+            )
+        }
+
+        XCTAssertTrue(credentials.values.isEmpty)
+        XCTAssertTrue(repository.connections.isEmpty)
+    }
+
     func testEnabledStatePersistsAcrossRepositoryInstances() throws {
         let defaults = makeDefaults()
         let credentials = InMemoryCredentialStore()
