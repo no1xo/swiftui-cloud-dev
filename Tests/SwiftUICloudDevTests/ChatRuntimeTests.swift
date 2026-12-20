@@ -143,18 +143,20 @@ final class ChatRuntimeTests: XCTestCase {
             conversations: InMemoryConversationRepository(),
             resources: FixedResourceMonitor(condition: .nominal)
         )
-        let consumer = Task {
+        let consumer = Task<Bool, Never> {
             do {
                 for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+                return false
             } catch {
-                // Cancellation is the expected terminal result.
+                return error is CancellationError
             }
         }
 
         await fulfillment(of: [engine.started], timeout: 2)
         await runtime.cancel(conversationID: conversationID)
         await fulfillment(of: [engine.terminated], timeout: 2)
-        await consumer.value
+        let wasCancelled = await consumer.value
+        XCTAssertTrue(wasCancelled)
     }
 
     func testRuntimeNormalizesUnknownEngineErrors() async throws {
