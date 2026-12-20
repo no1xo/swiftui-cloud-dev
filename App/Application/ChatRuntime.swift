@@ -118,6 +118,7 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             var receivedCompletion = false
             for try await event in engine.stream(for: request) {
                 try Task.checkCancellation()
+                guard !receivedCompletion else { throw ChatApplicationError.inferenceFailed }
                 switch event {
                 case .textDelta(let delta):
                     guard response.utf8.count + delta.utf8.count <= ConversationMessage.maximumContentBytes else {
@@ -135,18 +136,19 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 case .completed:
                     guard !receivedCompletion else { throw ChatApplicationError.inferenceFailed }
                     receivedCompletion = true
-                    let message = ConversationMessage(role: .assistant, content: response)
-                    conversation.append(message)
-                    do {
-                        try await conversations.save(conversation)
-                    } catch {
-                        throw ChatApplicationError.persistenceFailed
-                    }
-                    continuation.yield(.completed(message))
                 }
             }
 
             guard receivedCompletion else { throw ChatApplicationError.inferenceFailed }
+            try Task.checkCancellation()
+            let assistantMessage = ConversationMessage(role: .assistant, content: response)
+            conversation.append(assistantMessage)
+            do {
+                try await conversations.save(conversation)
+            } catch {
+                throw ChatApplicationError.persistenceFailed
+            }
+            continuation.yield(.completed(assistantMessage))
             continuation.finish()
         } catch is CancellationError {
             continuation.finish(throwing: CancellationError())
