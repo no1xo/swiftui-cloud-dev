@@ -127,3 +127,39 @@ Do not insert invented company details, generic legal bases, fabricated retentio
 ## 7. Engineering status
 
 The legal acknowledgement model and unit tests are an implementation foundation only. A production onboarding UI, final legal text, publisher identity, public policy hosting, App Store Connect disclosures, and legal review remain incomplete. Automated CI success cannot certify legal compliance.
+
+
+## 8. Developer / publisher risk-allocation documents
+
+The product requirement is broader than a privacy policy. Before public release, prepare a counsel-reviewed legal document set that explains the app's scope, allocates user responsibilities fairly, and limits exposure only to the extent permitted by mandatory law.
+
+Required documents:
+1. **End User Licence Agreement (EULA):** licence grant, restrictions, intellectual property, reverse engineering restrictions to the extent enforceable, and termination.
+2. **Terms of Use:** user eligibility, permitted/prohibited use, user inputs, API key/provider account responsibility, fees if any, acceptable-use rules, suspension, support, governing law and consumer rights.
+3. **AI Output and Risk Disclosure:** outputs may be inaccurate, incomplete, biased, or unsuitable; users must independently verify outputs and must not rely on them as professional advice or as the sole basis for safety-critical, medical, legal, financial, or other high-impact decisions.
+4. **Third-Party Services Disclosure:** identify that cloud prompts/context/files may be transmitted to the provider selected by the user; provider terms, availability, pricing, retention, and processing are controlled by that provider and may change. Do not promise that this app can override provider policies.
+5. **Warranty and Liability Terms:** describe the app's actual support/availability commitments, exclusions and caps only where lawful, and preserve mandatory consumer rights and liability that cannot legally be excluded.
+6. **KVKK Privacy Notice:** separate from the contract and from any explicit consent.
+7. **Purpose-specific consent forms:** only for processing that actually requires consent; separate, optional, and withdrawable.
+
+Legal boundary:
+- Do not use a blanket clause purporting to exclude all developer/publisher liability.
+- Turkish Code of Obligations No. 6098 Article 115 makes advance exclusion of liability for gross fault absolutely void.
+- Turkish Consumer Protection Law No. 6502 Article 5 makes unfair consumer contract terms absolutely void.
+- A user's acceptance does not remove statutory data-controller/security duties under KVKK Articles 10 and 12.
+- A contract cannot guarantee that no claim will ever be filed. The goal is clear disclosure, fair enforceable terms, demonstrable user acknowledgement, sound engineering, and a defensible record of compliance.
+
+Publisher/developer identity:
+- The consumer-facing contract must identify the actual contracting publisher/data controller. A software developer employed or contracted to build the app is not automatically the same legal person as the publisher.
+- If development is performed for a separate publisher, a separate business-to-business development agreement should address IP ownership/licence, confidentiality, security obligations, acceptance criteria, maintenance, incident cooperation, indemnities, and allocation of third-party claims.
+- Do not invent publisher identity, address, support contact, or legal status. These are release blockers until supplied and reviewed.
+
+Onboarding evidence:
+- Present the EULA and Terms as separate documents with explicit acceptance controls.
+- Present the KVKK notice separately as an acknowledgement of receipt/read, not as consent.
+- Present AI risk and third-party cloud disclosures before the relevant feature is first used; require a clear affirmative acknowledgement where appropriate.
+- Save document version, timestamp, and acceptance/acknowledgement event locally; provide the user access to the accepted version. Do not collect extra identity data solely for this record.
+- When a material contract version changes, require renewed acceptance before continued use where legally appropriate; keep prior versions for defensible audit history without retaining unnecessary personal data.
+- Make optional consent independent, default-off, and revocable.
+
+This is a product/legal requirements specification, not final legal drafting. Turkish counsel must adapt the actual documents to the publisher, monetization model, real data flows, consumer-facing distribution, and any cross-border processing before release.
