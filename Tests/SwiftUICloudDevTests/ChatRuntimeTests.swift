@@ -215,6 +215,79 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertNil(InferenceRetryAfter(seconds: 301))
     }
 
+    func testRuntimeRetriesTransientFailureOnlyBeforeFirstEvent() async throws {
+        let conversationID = UUID()
+        let engine = RetrySequenceInferenceEngine(outcomes: [
+            .failure(.networkUnavailable),
+            .events([.textDelta("recovered"), .completed(.stop)])
+        ])
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: InMemoryConversationRepository(),
+            resources: FixedResourceMonitor(condition: .nominal),
+            retrySleeper: ImmediateRuntimeSleeper()
+        )
+
+        var events: [ChatEvent] = []
+        for try await event in runtime.send(validCommand(conversationID: conversationID)) {
+            events.append(event)
+        }
+
+        XCTAssertEqual(engine.callCount, 2)
+        XCTAssertEqual(events, [
+            .textDelta("recovered"),
+            .completed(ConversationMessage(role: .assistant, content: "recovered"))
+        ])
+    }
+
+    func testRuntimeDoesNotRetryAfterAnyEventWasEmitted() async throws {
+        let engine = RetrySequenceInferenceEngine(outcomes: [
+            .eventsThenFailure([.textDelta("partial")], .networkUnavailable),
+            .events([.textDelta("must not be emitted"), .completed(.stop)])
+        ])
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: InMemoryConversationRepository(),
+            resources: FixedResourceMonitor(condition: .nominal),
+            retrySleeper: ImmediateRuntimeSleeper()
+        )
+        var events: [ChatEvent] = []
+
+        do {
+            for try await event in runtime.send(validCommand(conversationID: UUID())) {
+                events.append(event)
+            }
+            XCTFail("A partially emitted response must not be retried.")
+        } catch let error as ChatApplicationError {
+            XCTAssertEqual(error, .networkUnavailable)
+        }
+
+        XCTAssertEqual(engine.callCount, 1)
+        XCTAssertEqual(events, [.textDelta("partial")])
+    }
+
+    func testRuntimeDoesNotRetryAuthenticationOrUnclassifiedFailures() async throws {
+        let engine = RetrySequenceInferenceEngine(outcomes: [
+            .failure(.authenticationRequired),
+            .events([.completed(.stop)])
+        ])
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: InMemoryConversationRepository(),
+            resources: FixedResourceMonitor(condition: .nominal),
+            retrySleeper: ImmediateRuntimeSleeper()
+        )
+
+        do {
+            for try await _ in runtime.send(validCommand(conversationID: UUID())) {}
+            XCTFail("Authentication failures must not be retried.")
+        } catch let error as ChatApplicationError {
+            XCTAssertEqual(error, .authenticationRequired)
+        }
+
+        XCTAssertEqual(engine.callCount, 1)
+    }
+
     func testRuntimeDeadlineCancelsInferenceAndReturnsDeadlineError() async throws {
         let conversationID = UUID()
         let engine = BlockingInferenceEngine()
@@ -289,6 +362,55 @@ final class ChatRuntimeTests: XCTestCase {
             ),
             configuration: .defaults
         )
+    }
+}
+
+private final class RetrySequenceInferenceEngine: InferenceEngine, @unchecked Sendable {
+    enum Outcome {
+        case failure(InferenceEngineError)
+        case events([InferenceEvent])
+        case eventsThenFailure([InferenceEvent], InferenceEngineError)
+    }
+
+    private let outcomes: [Outcome]
+    private let lock = NSLock()
+    private var calls = 0
+
+    init(outcomes: [Outcome]) {
+        self.outcomes = outcomes
+    }
+
+    var identifier: String { "retry-sequence-test" }
+
+    var callCount: Int {
+        lock.withLock { calls }
+    }
+
+    func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        let outcome = lock.withLock { () -> Outcome in
+            let index = calls
+            calls += 1
+            return index < outcomes.count ? outcomes[index] : .failure(.invalidResponse)
+        }
+
+        return AsyncThrowingStream { continuation in
+            switch outcome {
+            case .failure(let error):
+                continuation.finish(throwing: error)
+            case .events(let events):
+                events.forEach { continuation.yield($0) }
+                continuation.finish()
+            case .eventsThenFailure(let events, let error):
+                events.forEach { continuation.yield($0) }
+                continuation.finish(throwing: error)
+            }
+        }
+    }
+}
+
+private struct ImmediateRuntimeSleeper: RuntimeSleeper {
+    func sleep(for duration: Duration) async throws {
+        try Task.checkCancellation()
     }
 }
 

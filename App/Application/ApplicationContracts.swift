@@ -90,10 +90,20 @@ protocol SendMessageUseCase: Sendable {
 
 struct ChatRuntimePolicy: Equatable, Sendable {
     let requestTimeout: Duration
+    let maximumRetryAttempts: Int
+    let fallbackRetryDelay: Duration
 
-    init(requestTimeout: Duration = .seconds(120)) {
+    init(
+        requestTimeout: Duration = .seconds(120),
+        maximumRetryAttempts: Int = 1,
+        fallbackRetryDelay: Duration = .seconds(1)
+    ) {
         precondition(requestTimeout > .zero, "Request timeout must be positive.")
+        precondition((0...2).contains(maximumRetryAttempts), "Retry attempts must be between zero and two.")
+        precondition(fallbackRetryDelay > .zero, "Retry delay must be positive.")
         self.requestTimeout = requestTimeout
+        self.maximumRetryAttempts = maximumRetryAttempts
+        self.fallbackRetryDelay = fallbackRetryDelay
     }
 }
 

@@ -8,6 +8,7 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
     private let resources: any ResourceMonitoring
     private let policy: ChatRuntimePolicy
     private let sleeper: any RuntimeSleeper
+    private let retrySleeper: any RuntimeSleeper
     private let lock = NSLock()
     private var activeTasks: [UUID: (requestID: UUID, task: Task<Void, Never>)] = [:]
     private var terminationReasons: [UUID: TerminationReason] = [:]
@@ -22,13 +23,15 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         conversations: any ConversationRepository,
         resources: any ResourceMonitoring,
         policy: ChatRuntimePolicy = ChatRuntimePolicy(),
-        sleeper: any RuntimeSleeper = ContinuousRuntimeSleeper()
+        sleeper: any RuntimeSleeper = ContinuousRuntimeSleeper(),
+        retrySleeper: any RuntimeSleeper = ContinuousRuntimeSleeper()
     ) {
         self.engine = engine
         self.conversations = conversations
         self.resources = resources
         self.policy = policy
         self.sleeper = sleeper
+        self.retrySleeper = retrySleeper
     }
 
     func send(_ command: SendMessageCommand) -> AsyncThrowingStream<ChatEvent, Error> {
@@ -169,32 +172,10 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 )
             }
 
-            var response = ""
-            var receivedCompletion = false
-            for try await event in engine.stream(for: request) {
-                try Task.checkCancellation()
-                guard !receivedCompletion else { throw ChatApplicationError.inferenceFailed }
-                switch event {
-                case .textDelta(let delta):
-                    guard response.utf8.count + delta.utf8.count <= ConversationMessage.maximumContentBytes else {
-                        throw ChatApplicationError.inferenceFailed
-                    }
-                    response.append(delta)
-                    continuation.yield(.textDelta(delta))
-                case .usage(let usage):
-                    guard usage.isValid else { throw ChatApplicationError.inferenceFailed }
-                    continuation.yield(.usage(usage))
-                case .toolCall:
-                    // Tool execution and approval are deliberately implemented in the
-                    // dedicated tools/runtime stage; never execute an unapproved call.
-                    throw ChatApplicationError.toolExecutionFailed
-                case .completed:
-                    guard !receivedCompletion else { throw ChatApplicationError.inferenceFailed }
-                    receivedCompletion = true
-                }
-            }
-
-            guard receivedCompletion else { throw ChatApplicationError.inferenceFailed }
+            let response = try await collectInferenceResponse(
+                for: request,
+                continuation: continuation
+            )
             try Task.checkCancellation()
             let assistantMessage = ConversationMessage(role: .assistant, content: response)
             conversation.append(assistantMessage)
@@ -207,6 +188,78 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             continuation.finish()
         } catch {
             continuation.finish(throwing: normalizedError(error, requestID: requestID))
+        }
+    }
+
+    private func collectInferenceResponse(
+        for request: InferenceRequest,
+        continuation: AsyncThrowingStream<ChatEvent, Error>.Continuation
+    ) async throws -> String {
+        var retryAttempt = 0
+
+        while true {
+            var response = ""
+            var emittedEvent = false
+            var receivedCompletion = false
+
+            do {
+                for try await event in engine.stream(for: request) {
+                    try Task.checkCancellation()
+                    guard !receivedCompletion else {
+                        throw ChatApplicationError.inferenceFailed
+                    }
+
+                    switch event {
+                    case .textDelta(let delta):
+                        guard response.utf8.count + delta.utf8.count <= ConversationMessage.maximumContentBytes else {
+                            throw ChatApplicationError.inferenceFailed
+                        }
+                        response.append(delta)
+                        emittedEvent = true
+                        continuation.yield(.textDelta(delta))
+                    case .usage(let usage):
+                        guard usage.isValid else { throw ChatApplicationError.inferenceFailed }
+                        emittedEvent = true
+                        continuation.yield(.usage(usage))
+                    case .toolCall:
+                        // Tool execution and approval are deliberately implemented in the
+                        // dedicated tools/runtime stage; never execute an unapproved call.
+                        throw ChatApplicationError.toolExecutionFailed
+                    case .completed:
+                        receivedCompletion = true
+                    }
+                }
+
+                guard receivedCompletion else { throw ChatApplicationError.inferenceFailed }
+                return response
+            } catch {
+                guard !emittedEvent,
+                      !receivedCompletion,
+                      retryAttempt < policy.maximumRetryAttempts,
+                      let delay = retryDelay(for: error) else {
+                    throw error
+                }
+
+                try await retrySleeper.sleep(for: delay)
+                try Task.checkCancellation()
+                retryAttempt += 1
+            }
+        }
+    }
+
+    /// Retries only transient failures, and only before any event reached the caller.
+    private func retryDelay(for error: Error) -> Duration? {
+        guard let engineError = error as? InferenceEngineError else { return nil }
+        switch engineError {
+        case .networkUnavailable:
+            return policy.fallbackRetryDelay
+        case .serviceUnavailable(let retryAfter):
+            return retryAfter.map { .seconds($0.seconds) } ?? policy.fallbackRetryDelay
+        case .rateLimited(let retryAfter):
+            guard let retryAfter else { return nil }
+            return .seconds(retryAfter.seconds)
+        case .authenticationRequired, .invalidResponse, .modelNotFound, .unsupportedRequest:
+            return nil
         }
     }
 
