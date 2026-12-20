@@ -53,7 +53,7 @@ struct InferenceMessage: Equatable, Sendable {
         if !toolCalls.isEmpty {
             guard role == .assistant, toolCallID == nil,
                   toolCalls.count <= ToolCallGate.maximumCallsPerResponse,
-                  Set(toolCalls.map(\\.callID)).count == toolCalls.count,
+                  Set(toolCalls.map(\.callID)).count == toolCalls.count,
                   toolCalls.allSatisfy({ !$0.callID.isEmpty && $0.callID.utf8.count <= ToolCallGate.maximumCallIDBytes }) else {
                 return "Only assistant messages may contain a bounded, uniquely identified tool-call batch."
             }
