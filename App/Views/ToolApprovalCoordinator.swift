@@ -1,8 +1,8 @@
 import Combine
 import Foundation
 
-/// Bridges an asynchronous tool-execution approval request to the SwiftUI presentation layer.
-/// A missing, stale, or cancelled approval is always treated as a denial.
+/// Bridges asynchronous tool approval to SwiftUI. Missing, stale, or cancelled
+/// approvals are denied; only one request may be pending at a time.
 @MainActor
 final class ToolApprovalCoordinator: ObservableObject {
     @Published private(set) var pending: PreparedToolCall?
@@ -10,7 +10,8 @@ final class ToolApprovalCoordinator: ObservableObject {
     private var continuation: CheckedContinuation<Bool, Never>?
 
     func requestApproval(for prepared: PreparedToolCall) async -> Bool {
-        guard prepared.approvalRequirement == .userConfirmation,
+        guard !Task.isCancelled,
+              prepared.approvalRequirement == .userConfirmation,
               pending == nil,
               continuation == nil else {
             return false
@@ -21,6 +22,13 @@ final class ToolApprovalCoordinator: ObservableObject {
 
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
+                // Cancellation may have happened after publishing pending but
+                // before this continuation was installed.
+                guard !Task.isCancelled else {
+                    pending = nil
+                    continuation.resume(returning: false)
+                    return
+                }
                 self.continuation = continuation
             }
         } onCancel: {
