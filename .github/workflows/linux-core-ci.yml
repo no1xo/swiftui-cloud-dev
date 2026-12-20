@@ -1,0 +1,65 @@
+name: Linux Core CI
+
+on:
+  push:
+    branches:
+      - scaffold/ios-app
+    paths:
+      - "App/Domain/**"
+      - "App/Application/**"
+      - "App/Services/FileConversationRepository.swift"
+      - "Tests/SwiftUICloudDevCoreTests/**"
+      - "Package.swift"
+      - ".github/workflows/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-core-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: SwiftPM build and tests (Linux / Swift 6.3.3)
+    runs-on: ubuntu-24.04
+    container: swift:6.3.3-noble
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository with Git
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\\n')"
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [[ "$ACTUAL_SHA" != "$GITHUB_SHA" ]]; then
+            echo "Fetched revision $ACTUAL_SHA does not match expected $GITHUB_SHA."
+            exit 1
+          fi
+          git remote remove origin
+          unset GH_TOKEN AUTH_HEADER
+
+      - name: Verify Swift toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift --version
+          swift --version | grep -F "Swift version 6.3.3"
+          swift package dump-package >/dev/null
+
+      - name: Build and test portable core
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift test --package-path .
