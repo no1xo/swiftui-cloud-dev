@@ -157,6 +157,24 @@ final class ChatRuntimeTests: XCTestCase {
         await consumer.value
     }
 
+    func testRuntimeNormalizesUnknownEngineErrors() async throws {
+        let conversationID = UUID()
+        let runtime = ChatRuntime(
+            engine: FailingInferenceEngine(),
+            conversations: InMemoryConversationRepository(),
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+
+        do {
+            for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+            XCTFail("Expected the provider failure to be normalized.")
+        } catch let error as ChatApplicationError {
+            XCTAssertEqual(error, .inferenceFailed)
+        } catch {
+            XCTFail("Raw provider errors must not escape the application boundary: \\(error)")
+        }
+    }
+
     func testRuntimeDeadlineCancelsInferenceAndReturnsDeadlineError() async throws {
         let conversationID = UUID()
         let engine = BlockingInferenceEngine()
@@ -244,6 +262,20 @@ private struct DeterministicInferenceEngine: InferenceEngine {
                 continuation.yield(event)
             }
             continuation.finish()
+        }
+    }
+}
+
+private enum TestProviderError: Error {
+    case rejected
+}
+
+private struct FailingInferenceEngine: InferenceEngine {
+    var identifier: String { "failing-test" }
+
+    func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.finish(throwing: TestProviderError.rejected)
         }
     }
 }
