@@ -1,0 +1,140 @@
+name: Linux iOS Compatibility CI (isim)
+
+on:
+  push:
+    branches:
+      - scaffold/ios-app
+    paths:
+      - "App/**"
+      - "Tests/**"
+      - "project.yml"
+      - ".github/workflows/linux-ios-compat-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-ios-compat-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isim-compatibility:
+    name: Build and test with isim 0.36.0 (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out exact triggering revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install Linux compiler and runtime dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates curl git gnupg python3 python3-venv pkg-config \
+            libcairo2 libpango-1.0-0 librsvg2-2 libgdk-pixbuf-2.0-0 libfontconfig1 \
+            libwayland-client0 libxkbcommon0 libegl1 libgles2 libx11-6 libxext6 \
+            libxrandr2 libxcursor1 libxi6 libxss1 libxtst6 libxfixes3 \
+            libpulse0 libasound2t64 libdbus-1-3 libudev1 fontconfig fonts-noto-core \
+            fonts-dejavu-core adwaita-icon-theme libssl3 libcurl4 libpcre2-8-0 \
+            libsqlite3-0 libicu74
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
+            | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
+          echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" \
+            | sudo tee /etc/apt/sources.list.d/llvm.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-22 lld-22 llvm-22
+          echo "/usr/lib/llvm-22/bin" >> "$GITHUB_PATH"
+
+      - name: Install pinned isim release and verify checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="0.36.0"
+          ARCHIVE="isim-${VERSION}-linux-x86_64.tar.gz"
+          EXPECTED_SHA256="d8c53a24daa9eddbad0bc8e51efe93d3854c9f2d868f3d7f452102aa34746520"
+          curl --fail --location --silent --show-error \
+            "https://github.com/kolabs-dev/isim/releases/download/v${VERSION}/${ARCHIVE}" \
+            --output "$RUNNER_TEMP/${ARCHIVE}"
+          echo "${EXPECTED_SHA256}  $RUNNER_TEMP/${ARCHIVE}" | sha256sum --check
+          mkdir -p "$HOME/.local/lib/isim"
+          tar -xzf "$RUNNER_TEMP/${ARCHIVE}" -C "$HOME/.local/lib/isim"
+          test -x "$HOME/.local/lib/isim/isim-${VERSION}/bin/isim"
+          mkdir -p "$HOME/.local/bin"
+          ln -sfn "$HOME/.local/lib/isim/isim-${VERSION}/bin/isim" "$HOME/.local/bin/isim"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          isim version
+
+      - name: Install and verify isim Swift toolchain
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          isim toolchain install
+          isim toolchain status
+          export PATH="$HOME/.local/share/swiftly/bin:$PATH"
+          swift --version
+          swift --version | grep -F "Swift version 6.2.4"
+
+      - name: Build pinned XcodeGen from source on Linux
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 2.49.1 \
+            https://github.com/yonaskolb/XcodeGen.git "$RUNNER_TEMP/XcodeGen"
+          export PATH="$HOME/.local/share/swiftly/bin:/usr/lib/llvm-22/bin:$PATH"
+          swift build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen
+          XCODEGEN="$RUNNER_TEMP/XcodeGen/.build/release/xcodegen"
+          test -x "$XCODEGEN"
+          "$XCODEGEN" --version
+          echo "$RUNNER_TEMP/XcodeGen/.build/release" >> "$GITHUB_PATH"
+
+      - name: Generate Xcode project from the repository specification
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec project.yml
+          test -d SwiftUICloudDev.xcodeproj
+          isim project SwiftUICloudDev.xcodeproj
+
+      - name: Build iOS app with isim
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          isim build \
+            -project SwiftUICloudDev.xcodeproj \
+            -scheme SwiftUICloudDev \
+            -configuration Debug \
+            -o "$RUNNER_TEMP/isim-build"
+          test -d "$RUNNER_TEMP/isim-build/SwiftUICloudDev.app"
+
+      - name: Run targeted XCTest suite with isim
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          isim test \
+            -project SwiftUICloudDev.xcodeproj \
+            -scheme SwiftUICloudDev \
+            --os 17 \
+            -resultBundlePath "$RUNNER_TEMP/isim-test-results"
+
+      - name: Upload isim compatibility diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isim-compatibility-diagnostics-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/isim-build
+            ${{ runner.temp }}/isim-test-results
+            ${{ runner.temp }}/XcodeGen/.build
+          if-no-files-found: warn
+          retention-days: 7
