@@ -26,7 +26,7 @@ jobs:
 
     steps:
       - name: Check out exact triggering revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -105,10 +105,16 @@ jobs:
             --output "$RUNNER_TEMP/${ARCHIVE}"
           echo "${EXPECTED_SHA256}  $RUNNER_TEMP/${ARCHIVE}" | sha256sum --check
           mkdir -p "$HOME/.local/lib/isim"
-          tar -xzf "$RUNNER_TEMP/${ARCHIVE}" -C "$HOME/.local/lib/isim"
-          test -x "$HOME/.local/lib/isim/isim-${VERSION}/bin/isim"
-          mkdir -p "$HOME/.local/bin"
-          ln -sfn "$HOME/.local/lib/isim/isim-${VERSION}/bin/isim" "$HOME/.local/bin/isim"
+          tar -xzf "$RUNNER_TEMP/${ARCHIVE}" -C "$RUNNER_TEMP"
+          INSTALL_DIR="$HOME/.local/lib/isim/$VERSION"
+          EXTRACTED_DIR="$RUNNER_TEMP/isim-${VERSION}-linux-x86_64"
+          test -x "$EXTRACTED_DIR/bin/isim"
+          mkdir -p "$HOME/.local/lib/isim" "$HOME/.local/bin"
+          rm -rf "$INSTALL_DIR.partial"
+          mv "$EXTRACTED_DIR" "$INSTALL_DIR.partial"
+          rm -rf "$INSTALL_DIR"
+          mv "$INSTALL_DIR.partial" "$INSTALL_DIR"
+          ln -sfn "$INSTALL_DIR/bin/isim" "$HOME/.local/bin/isim"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           isim version
 
@@ -175,7 +181,7 @@ jobs:
 
       - name: Upload isim compatibility diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: isim-compatibility-diagnostics-${{ github.run_id }}
           path: |
