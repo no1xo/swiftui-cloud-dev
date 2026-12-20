@@ -6,7 +6,7 @@ private actor RuntimeToolExecutor: ToolExecuting {
 
     func execute(_ call: ToolCall) async throws -> ToolResult {
         calls.append(call)
-        return ToolResult(callID: call.callID, content: "tool-result-\\(call.callID)", isError: false)
+        return ToolResult(callID: call.callID, content: "tool-result-\(call.callID)", isError: false)
     }
 
     func recordedCalls() -> [ToolCall] { calls }
@@ -101,11 +101,12 @@ final class ToolRuntimeLoopTests: XCTestCase {
         let requests = engine.requests()
         XCTAssertEqual(requests.count, 2)
         XCTAssertEqual(requests[0].tools, [definition()])
-        XCTAssertEqual(requests[1].messages.suffix(2), [
+        XCTAssertEqual(Array(requests[1].messages.suffix(2)), [
             InferenceMessage(role: .assistant, content: "", toolCalls: [tool]),
             InferenceMessage(role: .tool, content: "tool-result-call-1", toolCallID: "call-1")
         ])
-        XCTAssertEqual(await executor.recordedCalls(), [tool])
+        let executedCalls = await executor.recordedCalls()
+        XCTAssertEqual(executedCalls, [tool])
         XCTAssertTrue(events.contains(.textDelta("The result is ")))
         XCTAssertTrue(events.contains(.textDelta("useful.")))
         guard case .completed(let finalMessage)? = events.last else {
@@ -113,7 +114,7 @@ final class ToolRuntimeLoopTests: XCTestCase {
         }
         XCTAssertEqual(finalMessage.content, "The result is useful.")
         let stored = try await repository.conversation(id: requests[0].conversationID)
-        XCTAssertEqual(stored?.messages.map(\\.role), [.user, .assistant])
+        XCTAssertEqual(stored?.messages.map(\.role), [.user, .assistant])
     }
 
     func testRuntimeRequiresApprovalAndDoesNotExecuteWhenDenied() async throws {
@@ -139,7 +140,8 @@ final class ToolRuntimeLoopTests: XCTestCase {
         }
 
         XCTAssertTrue(events.contains(.toolApprovalRequired(tool)))
-        XCTAssertTrue(await executor.recordedCalls().isEmpty)
+        let executedCalls = await executor.recordedCalls()
+        XCTAssertTrue(executedCalls.isEmpty)
         let requests = engine.requests()
         XCTAssertEqual(requests.count, 2)
         XCTAssertTrue(requests[1].messages.last?.content.contains("not executed") == true)
