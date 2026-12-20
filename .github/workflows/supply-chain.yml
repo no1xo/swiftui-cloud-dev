@@ -132,13 +132,13 @@ jobs:
           CDX_COUNT="$(jq '.components | length' "$REPORT_DIR/xcodegen.cdx.json")"
           echo "SPDX package count: $SPDX_COUNT"
           echo "CycloneDX component count: $CDX_COUNT"
-          test "$SPDX_COUNT" -eq 11
-          test "$CDX_COUNT" -eq 11
+          test "$SPDX_COUNT" -eq 12
+          test "$CDX_COUNT" -eq 12
           {
             echo "## Generated SBOM"
             echo "- XcodeGen pinned source: 9a5e725b6f576216344d5d8f90e3ecab26672501"
-            echo "- SPDX packages: $SPDX_COUNT"
-            echo "- CycloneDX components: $CDX_COUNT"
+            echo "- SPDX entries (XcodeGen root + 11 resolved pins): $SPDX_COUNT"
+            echo "- CycloneDX components (XcodeGen root + 11 resolved pins): $CDX_COUNT"
             echo
             echo "### Components"
             jq -r '.packages[] | "- " + .name + " @ " + (.versionInfo // "unknown")' "$REPORT_DIR/xcodegen.spdx.json"
