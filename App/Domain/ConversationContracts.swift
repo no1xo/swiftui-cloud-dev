@@ -70,7 +70,7 @@ struct Conversation: Identifiable, Codable, Equatable, Sendable {
         guard title.utf8.count <= Self.maximumTitleBytes else {
             return "Conversation title exceeds the maximum supported size."
         }
-        guard Set(messages.map(\\.id)).count == messages.count else {
+        guard Set(messages.map(\.id)).count == messages.count else {
             return "Conversation message identifiers must be unique."
         }
         if let invalidMessage = messages.first(where: { $0.validationError != nil }) {
