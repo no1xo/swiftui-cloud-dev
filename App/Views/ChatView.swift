@@ -157,7 +157,7 @@ struct ChatView: View {
                 }
             }
             .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                      || selectedConnection == nil || selectedModel == nil)
+                      || selectedConnection?.isReadyForRequests != true || selectedModel == nil)
             .accessibilityLabel("Mesajı gönder")
         }
         .padding()
@@ -225,6 +225,7 @@ struct ChatView: View {
     private func sendMessage() {
         guard !isSending,
               let connection = selectedConnection,
+              connection.isReadyForRequests,
               let model = selectedModel else { return }
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return }
