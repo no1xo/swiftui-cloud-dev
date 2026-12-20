@@ -138,13 +138,10 @@ final class ChatRuntimeTests: XCTestCase {
     func testCancellingRuntimeRequestTerminatesInferenceStream() async throws {
         let conversationID = UUID()
         let engine = BlockingInferenceEngine()
-        let sleeper = ManualRuntimeSleeper()
         let runtime = ChatRuntime(
             engine: engine,
             conversations: InMemoryConversationRepository(),
-            resources: FixedResourceMonitor(condition: .nominal),
-            policy: ChatRuntimePolicy(requestTimeout: .seconds(30)),
-            sleeper: sleeper
+            resources: FixedResourceMonitor(condition: .nominal)
         )
         let consumer = Task {
             do {
@@ -185,7 +182,8 @@ final class ChatRuntimeTests: XCTestCase {
         await fulfillment(of: [engine.started, sleeper.started], timeout: 2)
         await sleeper.advance()
         await fulfillment(of: [engine.terminated], timeout: 2)
-        XCTAssertEqual(await consumer.value, .deadlineExceeded)
+        let result = await consumer.value
+        XCTAssertEqual(result, .deadlineExceeded)
     }
 
     func testRuntimeReleasesConversationSlotAfterCancellation() async throws {
