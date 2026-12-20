@@ -30,7 +30,7 @@ jobs:
     # The audit uses the self-hosted Kali runner. Trigger it only when
     # dependency metadata, policy, or workflow definitions change; ordinary
     # source/test commits are covered by Linux Core CI and do not queue a second job.
-    runs-on: [self-hosted, linux, x64, kali]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
