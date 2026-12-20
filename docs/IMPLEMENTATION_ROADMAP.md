@@ -28,26 +28,28 @@ Acceptance:
 
 ## Stage 1 — Stabilize build and dependency supply chain
 
-Status: CI/toolchain baseline verified; supply-chain inventory remains partially open.
+Status: CI and automated dependency scanning verified; persistent SBOM retention and hosted-runner reproducibility remain open.
 
 Completed and evidenced:
-- Checkout action pinned to immutable SHA `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1).
 - XcodeGen 2.49.1 installed from a checksum-verified release archive (SHA-256 `85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b`); required resources are preserved and version checked.
-- CI validates Xcode 26.6 / build 17F113; successful run reported Swift 6.3.3.
-- Clean hosted checkout generated the Xcode project, passed Xcode static analysis, built and ran unit tests.
-- CI run `50657437744` on commit `cd873f5ef5596c9897843e082ebd9d777c58bb3b` completed successfully.
-- XCTest executed 88 tests with zero failures.
-- `project.yml` declares no external Swift package dependencies; root `Package.resolved` is absent at the inspected revision.
-- Workflow uses least-privilege `contents: read`, a 30-minute timeout, and logs the selected iPhone simulator.
+- iOS CI uses native Git checkout with a step-scoped, read-only `GITHUB_TOKEN`; no external GitHub Actions `uses:` dependency remains in either workflow.
+- CI validates Xcode 26.6 / build 17F113; successful run `50659821877` used Swift 6.3.3, passed Xcode static analysis, and executed 88 XCTest cases with zero failures.
+- Supply-chain run `50659821918` completed successfully. Syft 1.58.0 generated SPDX JSON and CycloneDX JSON with 12 entries each (XcodeGen root + 11 resolved package pins).
+- OSV-Scanner 2.8.0 scanned XcodeGen's 11 resolved package pins and returned exit code 0: packages were found and no known vulnerability records matched.
+- zizmor 1.33.1 completed the workflow security audit successfully.
+- Syft, OSV-Scanner, and zizmor release binaries are version-pinned and SHA-256 verified before execution.
+- `project.yml` declares no external Swift package dependencies; root `Package.resolved` is absent at the inspected application revision.
+- Updated `docs/BUILD_DEPENDENCY_INVENTORY.md` and `docs/DEPENDENCY_POLICY.md` with the verified toolchain, SBOM, scan, and dependency-removal evidence.
+- Tracked repository tree contains no vendored third-party source or checked-in binary frameworks/XCFrameworks. Recheck on every dependency/tree change.
+- Workflow permissions remain least-privilege `contents: read`; iOS timeout is 30 minutes and supply-chain audit timeout is 20 minutes.
 
 Open acceptance items:
-- Added `docs/BUILD_DEPENDENCY_INVENTORY.md`, a reviewable point-in-time inventory of the application tree, workflow action, XcodeGen release, and its 11 resolved package pins. It is explicitly not a generated SPDX/CycloneDX SBOM.
-- Reviewed XcodeGen 2.49.1 source tag/commit, MIT license, release archive checksum, and license files for all 11 resolved pins; license types and immutable revisions are recorded in the inventory.
-- Tracked repository tree contains no vendored third-party source or checked-in binary frameworks/XCFrameworks. Recheck on every dependency/tree change.
-- Simulator decision recorded: retain first-available-iPhone selection for now; a fixed simulator matrix is deferred until a supported model is selected and its availability is validated. This is a documented limitation, not a fixed matrix.
-- Still open: automated vulnerability/advisory scanning for XcodeGen's resolved build-tool graph and GitHub Actions dependencies; machine-generated SPDX/CycloneDX SBOM; mutable `macos-26` runner image and lack of bit-for-bit reproducibility.
+- Full SPDX/CycloneDX SBOM and OSV JSON are generated in the ephemeral CI workspace but are not retained as downloadable artifacts. The workflow summary retains component names and counts; durable SBOM retention without introducing an unreviewed artifact-upload dependency remains open.
+- iOS runner label `macos-26` and audit runner label `ubuntu-24.04` are mutable hosted images; no bit-for-bit reproducibility is claimed.
+- Simulator selection remains first available iPhone; a fixed simulator model/device matrix is deferred until a supported model is selected and validated.
+- Independent legal review of license obligations remains open.
 
-Stage 1 is not declared fully closed until the open inventory and audit items are resolved or explicitly accepted as scoped limitations. Do not begin Stage 2 implementation before the user reviews the Stage 1 evidence and explicitly authorizes the next stage.
+Stage 1 is not declared fully closed until the remaining retention, runner, simulator, and legal-review items are resolved or explicitly accepted as scoped limitations. Do not begin Stage 2 implementation before the user reviews this evidence and explicitly authorizes the next stage.
 
 ## Stage 2 — Domain and application contracts
 
@@ -157,4 +159,4 @@ Acceptance:
 
 ## Current implementation status
 
-The CI/toolchain baseline is verified, but the full supply-chain inventory is not yet complete. The application has foundational provider, credential, attachment, tool-contract, and search components. It does not yet contain a complete ChatRuntime, real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, or a production-ready authenticated local server. These remain future stages, not delivered capabilities.
+The CI/toolchain baseline and automated XcodeGen dependency audit are verified, but persistent SBOM retention and hosted-runner reproducibility remain open. The application has foundational provider, credential, attachment, tool-contract, and search components. It does not yet contain a complete ChatRuntime, real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, or a production-ready authenticated local server. These remain future stages, not delivered capabilities.
