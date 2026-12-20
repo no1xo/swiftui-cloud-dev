@@ -29,7 +29,7 @@ concurrency:
 jobs:
   audit:
     name: SBOM and dependency security audit
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, blacker]
     timeout-minutes: 20
 
     steps:
