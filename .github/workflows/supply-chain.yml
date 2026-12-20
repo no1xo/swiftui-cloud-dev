@@ -88,11 +88,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          LOCK_DIR="$RUNNER_TEMP/xcodegen-lock"
-          mkdir -p "$LOCK_DIR"
+          LOCK_DIR="$RUNNER_TEMP/supply-chain-lockfiles"
+          mkdir -p "$LOCK_DIR/xcodegen" "$LOCK_DIR/actions-checkout" "$LOCK_DIR/actions-upload-artifact"
           curl --fail --location --silent --show-error \
             "https://raw.githubusercontent.com/yonaskolb/XcodeGen/9a5e725b6f576216344d5d8f90e3ecab26672501/Package.resolved" \
-            --output "$LOCK_DIR/Package.resolved"
+            --output "$LOCK_DIR/xcodegen/Package.resolved"
           test -s "$LOCK_DIR/Package.resolved"
           PIN_COUNT="$(jq '.pins | length' "$LOCK_DIR/Package.resolved")"
           echo "XcodeGen resolved package pins: $PIN_COUNT"
@@ -100,10 +100,10 @@ jobs:
 
           curl --fail --location --silent --show-error \
             "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/package-lock.json" \
-            --output "$LOCK_DIR/actions-checkout.package-lock.json"
+            --output "$LOCK_DIR/actions-checkout/package-lock.json"
           curl --fail --location --silent --show-error \
             "https://raw.githubusercontent.com/actions/upload-artifact/b7c566a772e6b6bfb58ed0dc250532a479d7789f/package-lock.json" \
-            --output "$LOCK_DIR/actions-upload-artifact.package-lock.json"
+            --output "$LOCK_DIR/actions-upload-artifact/package-lock.json"
           test -s "$LOCK_DIR/actions-checkout.package-lock.json"
           test -s "$LOCK_DIR/actions-upload-artifact.package-lock.json"
           test "$(jq -r '.version' "$LOCK_DIR/actions-checkout.package-lock.json")" = "7.0.1"
