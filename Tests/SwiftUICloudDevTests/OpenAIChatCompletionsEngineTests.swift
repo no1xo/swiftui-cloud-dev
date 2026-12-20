@@ -174,7 +174,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
 
         do {
-            for try await _ in engine.stream(for: request(selectedConnection)) { _ in }
+            for try await _ in engine.stream(for: request(selectedConnection)) {}
             XCTFail("Expected malformed tool arguments")
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
