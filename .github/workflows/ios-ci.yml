@@ -4,9 +4,25 @@ on:
   push:
     branches:
       - scaffold/ios-app
+    paths:
+      - "App/**"
+      - "Tests/**"
+      - "project.yml"
+      - "Package.swift"
+      - "Package.resolved"
+      - "*.xcconfig"
+      - ".github/workflows/**"
   pull_request:
     branches:
       - main
+    paths:
+      - "App/**"
+      - "Tests/**"
+      - "project.yml"
+      - "Package.swift"
+      - "Package.resolved"
+      - "*.xcconfig"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
@@ -96,7 +112,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
 
-      - name: Run Xcode static analysis
+      - name: Select iPhone simulator
         shell: bash
         run: |
           set -euo pipefail
@@ -106,10 +122,18 @@ jobs:
             xcrun simctl list devices available
             exit 1
           fi
+          echo "Selected simulator: $SIMULATOR_UDID"
+          echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
+
+      - name: Run Xcode static analysis
+        shell: bash
+        run: |
+          set -euo pipefail
           xcodebuild analyze \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDev \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
 
@@ -117,16 +141,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SIMULATOR_UDID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
-          if [[ -z "$SIMULATOR_UDID" ]]; then
-            echo "No available iPhone simulator was found."
-            xcrun simctl list devices available
-            exit 1
-          fi
           echo "Using simulator: $SIMULATOR_UDID"
           xcodebuild test \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDev \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
