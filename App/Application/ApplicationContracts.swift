@@ -111,6 +111,12 @@ enum ChatApplicationError: Error, Equatable {
     case invalidCommand(String)
     case conversationNotFound
     case modelUnavailable
+    case authenticationRequired
+    case rateLimited(retryAfterSeconds: Int?)
+    case networkUnavailable
+    case providerUnavailable(retryAfterSeconds: Int?)
+    case invalidProviderResponse
+    case unsupportedInferenceRequest
     case resourcesUnavailable
     case inferenceFailed
     case persistenceFailed

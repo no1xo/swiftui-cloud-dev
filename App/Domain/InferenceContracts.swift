@@ -116,6 +116,30 @@ struct InferenceUsage: Equatable, Sendable {
     }
 }
 
+/// A provider-supplied retry hint that has passed the application's strict bounds.
+struct InferenceRetryAfter: Equatable, Sendable {
+    static let maximumSeconds = 300
+
+    let seconds: Int
+
+    init?(seconds: Int) {
+        guard (1...Self.maximumSeconds).contains(seconds) else { return nil }
+        self.seconds = seconds
+    }
+}
+
+/// Stable, provider-neutral failures emitted by inference adapters.
+/// Adapters must translate HTTP/SDK failures into this contract.
+enum InferenceEngineError: Error, Equatable, Sendable {
+    case authenticationRequired
+    case rateLimited(retryAfter: InferenceRetryAfter?)
+    case networkUnavailable
+    case serviceUnavailable(retryAfter: InferenceRetryAfter?)
+    case invalidResponse
+    case modelNotFound
+    case unsupportedRequest
+}
+
 enum InferenceFinishReason: String, Equatable, Sendable {
     case stop
     case length

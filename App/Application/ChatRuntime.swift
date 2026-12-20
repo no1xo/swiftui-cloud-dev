@@ -227,7 +227,25 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         if let applicationError = error as? ChatApplicationError {
             return applicationError
         }
-        // Provider SDK and URLSession errors must not cross the application boundary.
+        if let engineError = error as? InferenceEngineError {
+            switch engineError {
+            case .authenticationRequired:
+                return ChatApplicationError.authenticationRequired
+            case .rateLimited(let retryAfter):
+                return ChatApplicationError.rateLimited(retryAfterSeconds: retryAfter?.seconds)
+            case .networkUnavailable:
+                return ChatApplicationError.networkUnavailable
+            case .serviceUnavailable(let retryAfter):
+                return ChatApplicationError.providerUnavailable(retryAfterSeconds: retryAfter?.seconds)
+            case .invalidResponse:
+                return ChatApplicationError.invalidProviderResponse
+            case .modelNotFound:
+                return ChatApplicationError.modelUnavailable
+            case .unsupportedRequest:
+                return ChatApplicationError.unsupportedInferenceRequest
+            }
+        }
+        // Unclassified provider SDK and URLSession errors never cross this boundary.
         return ChatApplicationError.inferenceFailed
     }
 }

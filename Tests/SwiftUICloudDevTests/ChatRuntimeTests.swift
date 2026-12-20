@@ -177,6 +177,44 @@ final class ChatRuntimeTests: XCTestCase {
         }
     }
 
+    func testRuntimeMapsTypedInferenceFailuresToApplicationErrors() async throws {
+        let retryAfter = InferenceRetryAfter(seconds: 45)
+        let cases: [(InferenceEngineError, ChatApplicationError)] = [
+            (.authenticationRequired, .authenticationRequired),
+            (.rateLimited(retryAfter: retryAfter), .rateLimited(retryAfterSeconds: 45)),
+            (.rateLimited(retryAfter: nil), .rateLimited(retryAfterSeconds: nil)),
+            (.networkUnavailable, .networkUnavailable),
+            (.serviceUnavailable(retryAfter: retryAfter), .providerUnavailable(retryAfterSeconds: 45)),
+            (.invalidResponse, .invalidProviderResponse),
+            (.modelNotFound, .modelUnavailable),
+            (.unsupportedRequest, .unsupportedInferenceRequest)
+        ]
+
+        for (engineError, expectedError) in cases {
+            let runtime = ChatRuntime(
+                engine: TypedFailingInferenceEngine(error: engineError),
+                conversations: InMemoryConversationRepository(),
+                resources: FixedResourceMonitor(condition: .nominal)
+            )
+            do {
+                for try await _ in runtime.send(validCommand(conversationID: UUID())) {}
+                XCTFail("Expected typed inference failure: \\(engineError)")
+            } catch let error as ChatApplicationError {
+                XCTAssertEqual(error, expectedError)
+            } catch {
+                XCTFail("Typed inference errors must map to application errors: \\(error)")
+            }
+        }
+    }
+
+    func testInferenceRetryAfterAcceptsOnlyBoundedPositiveValues() {
+        XCTAssertEqual(InferenceRetryAfter(seconds: 1)?.seconds, 1)
+        XCTAssertEqual(InferenceRetryAfter(seconds: 300)?.seconds, 300)
+        XCTAssertNil(InferenceRetryAfter(seconds: 0))
+        XCTAssertNil(InferenceRetryAfter(seconds: -1))
+        XCTAssertNil(InferenceRetryAfter(seconds: 301))
+    }
+
     func testRuntimeDeadlineCancelsInferenceAndReturnsDeadlineError() async throws {
         let conversationID = UUID()
         let engine = BlockingInferenceEngine()
@@ -270,6 +308,17 @@ private struct DeterministicInferenceEngine: InferenceEngine {
 
 private enum TestProviderError: Error {
     case rejected
+}
+
+private struct TypedFailingInferenceEngine: InferenceEngine {
+    let error: InferenceEngineError
+    var identifier: String { "typed-failing-test" }
+
+    func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.finish(throwing: error)
+        }
+    }
 }
 
 private struct FailingInferenceEngine: InferenceEngine {
