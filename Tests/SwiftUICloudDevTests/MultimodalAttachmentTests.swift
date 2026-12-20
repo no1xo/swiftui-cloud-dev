@@ -47,6 +47,37 @@ final class MultimodalAttachmentTests: XCTestCase {
         XCTAssertEqual(mislabeled.validationError, .mimeTypeMismatch)
     }
 
+    func testAttachmentFilenameRejectsHeaderInjectionAndOversizedNames() {
+        let injected = ChatAttachment(
+            fileName: "photo.jpg\\r\\nX-Injected: yes",
+            mimeType: "image/jpeg",
+            kind: .image,
+            data: Data([0x01])
+        )
+        let oversized = ChatAttachment(
+            fileName: String(repeating: "a", count: AttachmentLimits.maximumFileNameBytes + 1),
+            mimeType: "image/jpeg",
+            kind: .image,
+            data: Data([0x01])
+        )
+
+        XCTAssertEqual(injected.validationError, .invalidFileName)
+        XCTAssertEqual(oversized.validationError, .invalidFileName)
+    }
+
+    func testMIMETypeStressSetRejectsUntrustedTypes() {
+        let hostileTypes = (0..<1_000).map { "image/x-\\($0);\\r\\nheader=value" }
+        for mimeType in hostileTypes {
+            let attachment = ChatAttachment(
+                fileName: "payload.bin",
+                mimeType: mimeType,
+                kind: .image,
+                data: Data([0x01])
+            )
+            XCTAssertEqual(attachment.validationError, .mimeTypeMismatch)
+        }
+    }
+
     func testEmptyFilesAreRejected() {
         let empty = ChatAttachment(
             fileName: "empty.png",
