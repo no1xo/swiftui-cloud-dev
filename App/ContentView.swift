@@ -7,6 +7,11 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("keepScreenAwake") private var keepScreenAwake = false
     @StateObject private var providerRepository = ProviderConnectionRepository()
+    @StateObject private var toolApprovalCoordinator: ToolApprovalCoordinator
+
+    init(approvalCoordinator: ToolApprovalCoordinator = ToolApprovalCoordinator()) {
+        _toolApprovalCoordinator = StateObject(wrappedValue: approvalCoordinator)
+    }
 
     var body: some View {
         NavigationStack {
@@ -51,6 +56,28 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
+                }
+
+                if let pendingApproval = toolApprovalCoordinator.pending {
+                    Section {
+                        ToolApprovalPromptView(
+                            prepared: pendingApproval,
+                            onApprove: {
+                                toolApprovalCoordinator.resolve(
+                                    callID: pendingApproval.call.callID,
+                                    approved: true
+                                )
+                            },
+                            onDeny: {
+                                toolApprovalCoordinator.resolve(
+                                    callID: pendingApproval.call.callID,
+                                    approved: false
+                                )
+                            }
+                        )
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                    }
                 }
 
                 Section("Yapay zekâ bağlantıları") {
