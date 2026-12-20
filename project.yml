@@ -1,5 +1,9 @@
 name: SwiftUICloudDev
 
+packages:
+  SwiftUICloudDevCore:
+    path: .
+
 options:
   bundleIdPrefix: com.no1xo
   deploymentTarget:
@@ -24,6 +28,8 @@ targets:
       - path: Tests/SwiftUICloudDevTests
     dependencies:
       - target: SwiftUICloudDev
+      - package: SwiftUICloudDevCore
+        product: SwiftUICloudDevCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.no1xo.SwiftUICloudDevTests
