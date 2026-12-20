@@ -3,6 +3,10 @@ import PackageDescription
 
 let package = Package(
     name: "SwiftUICloudDevCore",
+    platforms: [
+        .iOS(.v17),
+        .macOS(.v13)
+    ],
     products: [
         .library(
             name: "SwiftUICloudDevCore",
@@ -23,7 +27,7 @@ let package = Package(
                 "Services/OpenAIChatToolClient.swift",
                 "Services/ProviderConnectionRepository.swift",
                 "Services/ProviderModelCatalog.swift",
-                "SwiftUICloudDevApp.swift",
+                "Services/SwiftUICloudDevApp.swift",
                 "Views"
             ],
             sources: [
