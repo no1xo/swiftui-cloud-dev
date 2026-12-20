@@ -6,17 +6,29 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
     private let engine: any InferenceEngine
     private let conversations: any ConversationRepository
     private let resources: any ResourceMonitoring
+    private let policy: ChatRuntimePolicy
+    private let sleeper: any RuntimeSleeper
     private let lock = NSLock()
     private var activeTasks: [UUID: (requestID: UUID, task: Task<Void, Never>)] = [:]
+    private var terminationReasons: [UUID: TerminationReason] = [:]
+
+    private enum TerminationReason {
+        case cancelled
+        case deadline
+    }
 
     init(
         engine: any InferenceEngine,
         conversations: any ConversationRepository,
-        resources: any ResourceMonitoring
+        resources: any ResourceMonitoring,
+        policy: ChatRuntimePolicy = ChatRuntimePolicy(),
+        sleeper: any RuntimeSleeper = ContinuousRuntimeSleeper()
     ) {
         self.engine = engine
         self.conversations = conversations
         self.resources = resources
+        self.policy = policy
+        self.sleeper = sleeper
     }
 
     func send(_ command: SendMessageCommand) -> AsyncThrowingStream<ChatEvent, Error> {
@@ -46,8 +58,24 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                     continuation.finish(throwing: CancellationError())
                     return
                 }
-                defer { self.release(conversationID: command.conversationID, requestID: requestID) }
-                await self.execute(command, continuation: continuation)
+                let deadlineTask = Task { [weak self] in
+                    guard let self else { return }
+                    do {
+                        try await self.sleeper.sleep(for: self.policy.requestTimeout)
+                    } catch {
+                        return
+                    }
+                    self.terminate(
+                        conversationID: command.conversationID,
+                        requestID: requestID,
+                        reason: .deadline
+                    )
+                }
+                defer {
+                    deadlineTask.cancel()
+                    self.release(conversationID: command.conversationID, requestID: requestID)
+                }
+                await self.execute(command, requestID: requestID, continuation: continuation)
             }
 
             lock.withLock {
@@ -58,24 +86,51 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 activeTasks[command.conversationID] = (requestID, task)
             }
 
-            continuation.onTermination = { @Sendable _ in task.cancel() }
+            continuation.onTermination = { [weak self] @Sendable _ in
+                self?.terminate(
+                    conversationID: command.conversationID,
+                    requestID: requestID,
+                    reason: .cancelled
+                )
+            }
         }
     }
 
     func cancel(conversationID: UUID) async {
-        let task = lock.withLock { activeTasks[conversationID]?.task }
+        let requestID = lock.withLock { activeTasks[conversationID]?.requestID }
+        guard let requestID else { return }
+        terminate(conversationID: conversationID, requestID: requestID, reason: .cancelled)
+    }
+
+    private func terminate(
+        conversationID: UUID,
+        requestID: UUID,
+        reason: TerminationReason
+    ) {
+        let task = lock.withLock { () -> Task<Void, Never>? in
+            guard activeTasks[conversationID]?.requestID == requestID,
+                  terminationReasons[requestID] == nil else { return nil }
+            terminationReasons[requestID] = reason
+            return activeTasks[conversationID]?.task
+        }
         task?.cancel()
+    }
+
+    private func terminationReason(for requestID: UUID) -> TerminationReason? {
+        lock.withLock { terminationReasons[requestID] }
     }
 
     private func release(conversationID: UUID, requestID: UUID) {
         lock.withLock {
             guard activeTasks[conversationID]?.requestID == requestID else { return }
             activeTasks.removeValue(forKey: conversationID)
+            terminationReasons.removeValue(forKey: requestID)
         }
     }
 
     private func execute(
         _ command: SendMessageCommand,
+        requestID: UUID,
         continuation: AsyncThrowingStream<ChatEvent, Error>.Continuation
     ) async {
         do {
@@ -151,7 +206,11 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             continuation.yield(.completed(assistantMessage))
             continuation.finish()
         } catch is CancellationError {
-            continuation.finish(throwing: CancellationError())
+            if terminationReason(for: requestID) == .deadline {
+                continuation.finish(throwing: ChatApplicationError.deadlineExceeded)
+            } else {
+                continuation.finish(throwing: CancellationError())
+            }
         } catch let error as ChatApplicationError {
             continuation.finish(throwing: error)
         } catch {
