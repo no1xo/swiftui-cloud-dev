@@ -185,7 +185,7 @@ final class ToolOrchestratorTests: XCTestCase {
         } catch is CancellationError {
             // Expected.
         } catch {
-            XCTFail("Unexpected error: \\(error)")
+            XCTFail("Unexpected error: \(error)")
         }
         let recordedCalls = await executor.recordedCalls()
         XCTAssertTrue(recordedCalls.isEmpty)
