@@ -80,12 +80,9 @@ struct ProviderModelCatalog {
         var request = try makeRequest(for: connection, apiKey: apiKey)
         request.timeoutInterval = 30
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await boundedData(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw ProviderAPIError.invalidResponse
-        }
-        if data.count > Self.maximumResponseBytes {
-            throw ProviderAPIError.responseTooLarge
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
             throw ProviderAPIError.httpStatus(httpResponse.statusCode)
@@ -106,6 +103,26 @@ struct ProviderModelCatalog {
         } catch {
             throw ProviderAPIError.decodingFailure
         }
+    }
+
+    private func boundedData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await session.bytes(for: request)
+        var data = Data()
+        if response.expectedContentLength > Int64(Self.maximumResponseBytes) {
+            throw ProviderAPIError.responseTooLarge
+        }
+
+        do {
+            for try await byte in bytes {
+                guard data.count < Self.maximumResponseBytes else {
+                    throw ProviderAPIError.responseTooLarge
+                }
+                data.append(byte)
+            }
+        } catch let error as ProviderAPIError {
+            throw error
+        }
+        return (data, response)
     }
 
     private func makeRequest(for connection: ProviderConnection, apiKey: String) throws -> URLRequest {
