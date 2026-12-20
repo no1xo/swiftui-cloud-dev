@@ -70,7 +70,8 @@ final class OpenAIChatToolClientTests: XCTestCase {
         )
 
         XCTAssertEqual(calls, [ToolCall(callID: "call_a", name: "lookup", arguments: .object([:]))])
-        let request = try XCTUnwrap(await transport.request())
+        let capturedRequest = await transport.request()
+        let request = try XCTUnwrap(capturedRequest)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.absoluteString, "https://api.example.test/v1/chat/completions")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer secret-test-key")
@@ -98,7 +99,8 @@ final class OpenAIChatToolClientTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? OpenAIChatToolClientError, .unsupportedProvider)
         }
-        XCTAssertNil(await transport.request())
+        let capturedRequest = await transport.request()
+        XCTAssertNil(capturedRequest)
     }
 
     func testSanitizesHTTPFailureToStatusOnly() async {
