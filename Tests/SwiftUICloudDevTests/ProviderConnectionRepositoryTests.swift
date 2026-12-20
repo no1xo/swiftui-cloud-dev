@@ -1,0 +1,129 @@
+import XCTest
+@testable import SwiftUICloudDev
+
+private final class InMemoryCredentialStore: CredentialStoring {
+    private(set) var values: [String: String] = [:]
+
+    func save(_ credential: String, reference: String) throws -> String {
+        values[reference] = credential
+        return reference
+    }
+
+    func read(reference: String) throws -> String {
+        guard let value = values[reference] else {
+            throw CredentialStoreError.itemNotFound
+        }
+        return value
+    }
+
+    func delete(reference: String) throws {
+        values.removeValue(forKey: reference)
+    }
+}
+
+@MainActor
+final class ProviderConnectionRepositoryTests: XCTestCase {
+    func testAddPersistsMetadataButNotAPIKey() throws {
+        let defaults = makeDefaults()
+        let credentials = InMemoryCredentialStore()
+        let repository = ProviderConnectionRepository(
+            defaults: defaults,
+            credentialStore: credentials
+        )
+
+        try repository.addConnection(
+            name: "Personal OpenAI",
+            provider: .openAI,
+            baseURL: nil,
+            apiKey: "test-secret-value"
+        )
+
+        XCTAssertEqual(repository.connections.count, 1)
+        XCTAssertEqual(repository.connections[0].name, "Personal OpenAI")
+        XCTAssertTrue(repository.connections[0].isReadyForRequests)
+        XCTAssertEqual(credentials.values.count, 1)
+
+        let storedData = try XCTUnwrap(defaults.data(forKey: "providerConnections.v1"))
+        let storedMetadata = String(decoding: storedData, as: UTF8.self)
+        XCTAssertFalse(storedMetadata.contains("test-secret-value"))
+        XCTAssertTrue(storedMetadata.contains(repository.connections[0].credentialReference ?? ""))
+    }
+
+    func testRemovingConnectionDeletesItsKeychainCredentialAndMetadata() throws {
+        let defaults = makeDefaults()
+        let credentials = InMemoryCredentialStore()
+        let repository = ProviderConnectionRepository(
+            defaults: defaults,
+            credentialStore: credentials
+        )
+
+        try repository.addConnection(
+            name: "Gemini",
+            provider: .gemini,
+            baseURL: nil,
+            apiKey: "gemini-secret"
+        )
+        let connection = try XCTUnwrap(repository.connections.first)
+        let reference = try XCTUnwrap(connection.credentialReference)
+
+        try repository.removeConnection(id: connection.id)
+
+        XCTAssertTrue(repository.connections.isEmpty)
+        XCTAssertNil(credentials.values[reference])
+        let storedData = try XCTUnwrap(defaults.data(forKey: "providerConnections.v1"))
+        XCTAssertEqual(try JSONDecoder().decode([ProviderConnection].self, from: storedData), [])
+    }
+
+    func testInvalidConnectionDoesNotWriteCredential() {
+        let defaults = makeDefaults()
+        let credentials = InMemoryCredentialStore()
+        let repository = ProviderConnectionRepository(
+            defaults: defaults,
+            credentialStore: credentials
+        )
+
+        XCTAssertThrowsError(
+            try repository.addConnection(
+                name: "Insecure gateway",
+                provider: .openAICompatible,
+                baseURL: "http://gateway.example/v1",
+                apiKey: "secret"
+            )
+        )
+
+        XCTAssertTrue(repository.connections.isEmpty)
+        XCTAssertTrue(credentials.values.isEmpty)
+        XCTAssertNil(defaults.data(forKey: "providerConnections.v1"))
+    }
+
+    func testEnabledStatePersistsAcrossRepositoryInstances() throws {
+        let defaults = makeDefaults()
+        let credentials = InMemoryCredentialStore()
+        let repository = ProviderConnectionRepository(
+            defaults: defaults,
+            credentialStore: credentials
+        )
+        try repository.addConnection(
+            name: "Claude",
+            provider: .claude,
+            baseURL: nil,
+            apiKey: "claude-secret"
+        )
+        let connectionID = try XCTUnwrap(repository.connections.first?.id)
+
+        try repository.setEnabled(false, for: connectionID)
+
+        let reloaded = ProviderConnectionRepository(
+            defaults: defaults,
+            credentialStore: credentials
+        )
+        XCTAssertEqual(reloaded.connections.first?.isEnabled, false)
+    }
+
+    private func makeDefaults() -> UserDefaults {
+        let suiteName = "ProviderConnectionRepositoryTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        return defaults
+    }
+}
