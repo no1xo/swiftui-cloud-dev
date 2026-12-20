@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Select and verify Xcode toolchain
         shell: bash
@@ -56,17 +56,28 @@ jobs:
           mkdir -p "$UNPACK_DIR" "$INSTALL_DIR"
           ditto -x -k "$ARCHIVE" "$UNPACK_DIR"
 
-          XCODEGEN_BINARY="$(find "$UNPACK_DIR" -type f -name xcodegen -perm -111 -print -quit)"
-          if [[ -z "$XCODEGEN_BINARY" || ! -x "$XCODEGEN_BINARY" ]]; then
-            echo "Executable XcodeGen binary was not found in the verified archive."
-            echo "Extracted archive contents:"
+          XCODEGEN_ROOT="$UNPACK_DIR/xcodegen"
+          XCODEGEN_BINARY="$XCODEGEN_ROOT/bin/xcodegen"
+          XCODEGEN_RESOURCES="$XCODEGEN_ROOT/share/xcodegen/SettingPresets"
+
+          if [[ ! -f "$XCODEGEN_BINARY" || ! -x "$XCODEGEN_BINARY" ]]; then
+            echo "Expected executable was not found in the verified XcodeGen release archive."
+            find "$UNPACK_DIR" -maxdepth 6 -print
+            exit 1
+          fi
+          if [[ ! -d "$XCODEGEN_RESOURCES" ]]; then
+            echo "XcodeGen SettingPresets resources are missing from the release archive."
             find "$UNPACK_DIR" -maxdepth 6 -print
             exit 1
           fi
 
-          install -m 0755 "$XCODEGEN_BINARY" "$INSTALL_DIR/xcodegen"
-          "$INSTALL_DIR/xcodegen" --version | grep -Fx "$XCODEGEN_VERSION"
-          echo "$INSTALL_DIR" >> "$GITHUB_PATH"
+          mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/share/xcodegen"
+          ditto "$XCODEGEN_BINARY" "$INSTALL_DIR/bin/xcodegen"
+          ditto "$XCODEGEN_ROOT/share/xcodegen/SettingPresets" "$INSTALL_DIR/share/xcodegen/SettingPresets"
+          chmod 0755 "$INSTALL_DIR/bin/xcodegen"
+
+          "$INSTALL_DIR/bin/xcodegen" --version | grep -Fx "$XCODEGEN_VERSION"
+          echo "$INSTALL_DIR/bin" >> "$GITHUB_PATH"
 
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
