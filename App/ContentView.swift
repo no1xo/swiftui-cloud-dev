@@ -81,7 +81,16 @@ struct ContentView: View {
                     }
                 }
 
-                Section("Yapay zekâ bağlantıları") {
+                Section("Yapay zekâ") {
+                    NavigationLink {
+                        ChatView(
+                            providerRepository: providerRepository,
+                            approvalCoordinator: toolApprovalCoordinator
+                        )
+                    } label: {
+                        Label("Sohbet", systemImage: "bubble.left.and.bubble.right")
+                    }
+
                     NavigationLink {
                         ProviderConnectionsView(repository: providerRepository)
                     } label: {
