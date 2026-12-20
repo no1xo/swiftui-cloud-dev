@@ -157,6 +157,41 @@ final class ApplicationContractTests: XCTestCase {
         XCTAssertNil(decoded.validationError)
     }
 
+    func testUnknownCapabilitiesAreNotTreatedAsSupported() {
+        let capabilities = InferenceCapabilities.unknown
+
+        XCTAssertEqual(capabilities.streaming, .unknown)
+        XCTAssertEqual(capabilities.toolCalling, .unknown)
+        XCTAssertEqual(capabilities.vision, .unknown)
+        XCTAssertEqual(capabilities.cancellation, .unknown)
+        XCTAssertFalse(capabilities.toolCalling.isSupported)
+    }
+
+    func testModelEndpointMapsPositiveEvidenceWithoutInferringUnsupported() {
+        let endpoint = ModelEndpoint(
+            connectionID: UUID(),
+            modelID: "catalog-model",
+            displayName: "Catalog model",
+            apiProtocol: .openAIChatCompletions,
+            supportsStreaming: true,
+            supportsTools: false,
+            supportsVision: false
+        )
+
+        XCTAssertEqual(endpoint.inferenceCapabilities.streaming, .supported)
+        XCTAssertEqual(endpoint.inferenceCapabilities.toolCalling, .unknown)
+        XCTAssertEqual(endpoint.inferenceCapabilities.vision, .unknown)
+    }
+
+    func testInferenceCapabilitiesRejectInvalidContextWindow() {
+        let capabilities = InferenceCapabilities(contextWindowTokens: 0)
+
+        XCTAssertEqual(
+            capabilities.validationError,
+            "Context window must be greater than zero."
+        )
+    }
+
     func testMockInferenceEngineDrivesTypedStreamingContract() async throws {
         let expected: [InferenceEvent] = [
             .textDelta("Hello"),
