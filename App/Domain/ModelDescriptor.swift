@@ -35,4 +35,19 @@ struct ModelDescriptor: Identifiable, Codable, Equatable, Sendable {
         self.localPath = localPath
         self.sizeInBytes = sizeInBytes
     }
+
+    var validationError: String? {
+        guard !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              displayName.utf8.count <= 256 else {
+            return "Model display name is empty or too long."
+        }
+        guard !localPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              localPath.utf8.count <= 4_096 else {
+            return "Local model path is empty or too long."
+        }
+        if let sizeInBytes, sizeInBytes < 0 {
+            return "Model size cannot be negative."
+        }
+        return nil
+    }
 }
