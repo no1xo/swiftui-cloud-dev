@@ -1,0 +1,156 @@
+name: Supply Chain Security
+
+on:
+  push:
+    branches:
+      - scaffold/ios-app
+    paths:
+      - "App/**"
+      - "Tests/**"
+      - "project.yml"
+      - "Package.swift"
+      - "Package.resolved"
+      - "*.xcconfig"
+      - "docs/BUILD_DEPENDENCY_INVENTORY.md"
+      - "docs/DEPENDENCY_POLICY.md"
+      - ".github/workflows/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: SBOM and dependency security audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Record audit environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat /etc/os-release
+          uname -a
+          printf 'Architecture: '
+          uname -m
+
+      - name: Install pinned SBOM and security tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOL_DIR="$RUNNER_TEMP/supply-chain-tools"
+          mkdir -p "$TOOL_DIR"
+
+          SYFT_ARCHIVE="$RUNNER_TEMP/syft.tar.gz"
+          curl --fail --location --silent --show-error \
+            "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz" \
+            --output "$SYFT_ARCHIVE"
+          echo "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8  $SYFT_ARCHIVE" | sha256sum --check
+          mkdir -p "$TOOL_DIR/syft"
+          tar -xzf "$SYFT_ARCHIVE" -C "$TOOL_DIR/syft"
+          install -m 0755 "$TOOL_DIR/syft/syft" "$TOOL_DIR/syft-bin"
+
+          OSV_BINARY="$RUNNER_TEMP/osv-scanner"
+          curl --fail --location --silent --show-error \
+            "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64" \
+            --output "$OSV_BINARY"
+          echo "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494  $OSV_BINARY" | sha256sum --check
+          chmod 0755 "$OSV_BINARY"
+          install -m 0755 "$OSV_BINARY" "$TOOL_DIR/osv-scanner"
+
+          ZIZMOR_ARCHIVE="$RUNNER_TEMP/zizmor.tar.gz"
+          curl --fail --location --silent --show-error \
+            "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
+            --output "$ZIZMOR_ARCHIVE"
+          echo "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43  $ZIZMOR_ARCHIVE" | sha256sum --check
+          mkdir -p "$TOOL_DIR/zizmor"
+          tar -xzf "$ZIZMOR_ARCHIVE" -C "$TOOL_DIR/zizmor"
+          install -m 0755 "$TOOL_DIR/zizmor/zizmor" "$TOOL_DIR/zizmor-bin"
+
+          "$TOOL_DIR/syft-bin" version
+          "$TOOL_DIR/osv-scanner" --version
+          "$TOOL_DIR/zizmor-bin" --version
+          echo "$TOOL_DIR" >> "$GITHUB_PATH"
+
+      - name: Fetch XcodeGen lockfile at immutable source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOCK_DIR="$RUNNER_TEMP/xcodegen-lock"
+          mkdir -p "$LOCK_DIR"
+          curl --fail --location --silent --show-error \
+            "https://raw.githubusercontent.com/yonaskolb/XcodeGen/9a5e725b6f576216344d5d8f90e3ecab26672501/Package.resolved" \
+            --output "$LOCK_DIR/Package.resolved"
+          test -s "$LOCK_DIR/Package.resolved"
+          PIN_COUNT="$(jq '.pins | length' "$LOCK_DIR/Package.resolved")"
+          echo "XcodeGen resolved package pins: $PIN_COUNT"
+          test "$PIN_COUNT" -eq 11
+          echo "XCODEGEN_LOCK_DIR=$LOCK_DIR" >> "$GITHUB_ENV"
+
+      - name: Generate SPDX and CycloneDX SBOMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT_DIR="$RUNNER_TEMP/supply-chain-reports"
+          mkdir -p "$REPORT_DIR"
+          syft "dir:$XCODEGEN_LOCK_DIR" \
+            --source-name "XcodeGen" \
+            --source-version "2.49.1" \
+            -o "spdx-json=$REPORT_DIR/xcodegen.spdx.json" \
+            -o "cyclonedx-json=$REPORT_DIR/xcodegen.cdx.json"
+
+          SPDX_COUNT="$(jq '.packages | length' "$REPORT_DIR/xcodegen.spdx.json")"
+          CDX_COUNT="$(jq '.components | length' "$REPORT_DIR/xcodegen.cdx.json")"
+          echo "SPDX package count: $SPDX_COUNT"
+          echo "CycloneDX component count: $CDX_COUNT"
+          test "$SPDX_COUNT" -eq 11
+          test "$CDX_COUNT" -eq 11
+          echo "SUPPLY_CHAIN_REPORT_DIR=$REPORT_DIR" >> "$GITHUB_ENV"
+
+      - name: Scan XcodeGen dependencies with OSV
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          osv-scanner scan source \
+            --lockfile "$XCODEGEN_LOCK_DIR/Package.resolved" \
+            --format json \
+            --output-file "$SUPPLY_CHAIN_REPORT_DIR/osv-results.json"
+          SCAN_STATUS=$?
+          set -e
+
+          if [[ "$SCAN_STATUS" -eq 0 ]]; then
+            echo "OSV scan completed: no known vulnerabilities matched."
+          elif [[ "$SCAN_STATUS" -eq 1 ]]; then
+            echo "OSV scan found vulnerability findings. Review the JSON report."
+            exit 1
+          else
+            echo "OSV scanner failed or did not identify packages (exit $SCAN_STATUS)."
+            exit "$SCAN_STATUS"
+          fi
+
+      - name: Audit GitHub Actions workflows with zizmor
+        shell: bash
+        run: |
+          set -euo pipefail
+          zizmor .github/workflows
+
+      - name: Upload SBOM and audit reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: supply-chain-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/supply-chain-reports/
+          if-no-files-found: warn
+          retention-days: 30
