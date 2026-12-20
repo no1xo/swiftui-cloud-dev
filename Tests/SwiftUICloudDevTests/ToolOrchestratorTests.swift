@@ -1,5 +1,9 @@
 import XCTest
+#if canImport(SwiftUICloudDev)
 @testable import SwiftUICloudDev
+#else
+@testable import SwiftUICloudDevCore
+#endif
 
 private actor RecordingToolExecutor: ToolExecuting {
     private(set) var calls: [ToolCall] = []

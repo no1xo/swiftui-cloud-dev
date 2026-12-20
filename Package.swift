@@ -13,16 +13,43 @@ let package = Package(
         .target(
             name: "SwiftUICloudDevCore",
             path: "App",
+            exclude: [
+                "AppModel.swift",
+                "ContentView.swift",
+                "Privacy",
+                "Services/HTTPJSONSearchAdapter.swift",
+                "Services/IOSResourceMonitor.swift",
+                "Services/KeychainCredentialStore.swift",
+                "Services/OpenAIChatToolClient.swift",
+                "Services/ProviderConnectionRepository.swift",
+                "Services/ProviderModelCatalog.swift",
+                "SwiftUICloudDevApp.swift",
+                "Views"
+            ],
             sources: [
                 "Domain",
                 "Application",
-                "Services/FileConversationRepository.swift"
+                "Services/FileConversationRepository.swift",
+                "Services/ToolCallGate.swift",
+                "Services/ToolOrchestrator.swift",
+                "Services/OpenAIChatToolAdapter.swift"
             ]
         ),
         .testTarget(
             name: "SwiftUICloudDevCoreTests",
             dependencies: ["SwiftUICloudDevCore"],
             path: "Tests/SwiftUICloudDevCoreTests"
+        ),
+        .testTarget(
+            name: "SwiftUICloudDevToolTests",
+            dependencies: ["SwiftUICloudDevCore"],
+            path: "Tests/SwiftUICloudDevTests",
+            sources: [
+                "ToolContractsTests.swift",
+                "ToolCallGateTests.swift",
+                "ToolOrchestratorTests.swift",
+                "OpenAIChatToolAdapterTests.swift"
+            ]
         )
     ],
     swiftLanguageModes: [.v5]

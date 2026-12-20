@@ -1,5 +1,9 @@
 import XCTest
+#if canImport(SwiftUICloudDev)
 @testable import SwiftUICloudDev
+#else
+@testable import SwiftUICloudDevCore
+#endif
 
 final class ToolCallGateTests: XCTestCase {
     private let gate = ToolCallGate()
