@@ -24,7 +24,7 @@ Trust boundaries:
 - Provider API keys reject control characters and values longer than 4 KiB before Keychain writes.
 - Provider model-catalog requests use an ephemeral URL session with no URL cache or cookie storage.
 - Redirects are rejected so a provider API key is not forwarded to a redirect destination.
-- Model-catalog response bodies larger than 5 MiB are rejected before JSON decoding. The current URLSession data(for:) call still receives the body before this post-download size check; a streaming byte cap remains a hardening task.
+- Model-catalog responses are read with URLSession.bytes(for:) and capped at 5 MiB while streaming, before JSON decoding; oversized responses terminate the read.
 - Provider HTTP error bodies are not exposed in user-facing error messages.
 - Imported files are read in bounded chunks; individual files are capped at 25 MiB and total message attachments at 25 MiB.
 - Attachments are limited to 10 per message; filename control characters and names longer than 255 UTF-8 bytes are rejected.
@@ -54,5 +54,5 @@ Trust boundaries:
 
 - No independent penetration test has been performed.
 - No physical-device security or resource-pressure test has been performed in this environment.
-- The model-catalog response limit is checked after URLSession has downloaded the response; it is not yet a streaming network-memory cap.
+- The 5 MiB model-catalog streaming cap is covered by simulator tests; physical-device memory behavior still requires validation.
 - The app's future local HTTP server and inference request adapters require their own authentication, request-size, concurrency, and abuse-resistance tests before exposure.
