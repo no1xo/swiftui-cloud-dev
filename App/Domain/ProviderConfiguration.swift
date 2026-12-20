@@ -118,6 +118,7 @@ struct ModelEndpoint: Identifiable, Codable, Equatable, Sendable {
     var supportsStreaming: Bool
     var supportsTools: Bool
     var supportsVision: Bool
+    var modalityCapabilities: ModelModalityCapabilities
 
     init(
         id: UUID = UUID(),
@@ -128,7 +129,8 @@ struct ModelEndpoint: Identifiable, Codable, Equatable, Sendable {
         contextWindow: Int? = nil,
         supportsStreaming: Bool = false,
         supportsTools: Bool = false,
-        supportsVision: Bool = false
+        supportsVision: Bool = false,
+        modalityCapabilities: ModelModalityCapabilities = .unknown
     ) {
         self.id = id
         self.connectionID = connectionID
@@ -139,6 +141,7 @@ struct ModelEndpoint: Identifiable, Codable, Equatable, Sendable {
         self.supportsStreaming = supportsStreaming
         self.supportsTools = supportsTools
         self.supportsVision = supportsVision
+        self.modalityCapabilities = modalityCapabilities
     }
 
     var validationError: String? {
