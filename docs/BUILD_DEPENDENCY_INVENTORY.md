@@ -2,11 +2,11 @@
 
 Snapshot date: 2026-12-20
 Application repository: `no1xo/swiftui-cloud-dev`
-Application branch/revision inspected: `scaffold/ios-app` / `38ca1f2dac959700c311eaafbf3b960e32738943`
+Application branch/revision inspected: `scaffold/ios-app` / `6189ceab547501ff886902f6c453bac47b7f86ec`
 
 ## Scope and interpretation
 
-This is a reviewable source/build dependency inventory, not a generated SPDX or CycloneDX SBOM. It records the application manifest, checked-in workflow, the pinned XcodeGen release and the complete resolved pin list present in XcodeGen 2.49.1's own `Package.resolved`. It does not claim to enumerate Apple SDK internals, hosted-runner image contents, or every dependency of GitHub-hosted infrastructure.
+This is a point-in-time source/build dependency inventory and CI-generated SBOM record. It does not enumerate Apple SDK internals, hosted-runner image contents, or every dependency of GitHub-hosted infrastructure. SPDX and CycloneDX JSON are generated and validated during each supply-chain CI run; the full SBOM files currently remain in the ephemeral runner workspace and are not retained as downloadable artifacts. The workflow summary retains the package list and component counts.
 
 ## Application runtime and source tree
 
@@ -26,19 +26,30 @@ The repository tree inspection covered all tracked paths at the inspected commit
 
 | Component | Pinned identity | Role | License / integrity |
 |---|---|---|---|
-| `actions/checkout` | `3d3c42e5aac5ba805825da76410c181273ba90b1` (workflow comment: v7.0.1) | Checkout | MIT; pinned by full commit SHA |
-| XcodeGen | 2.49.1; source tag resolves to commit `9a5e725b6f576216344d5d8f90e3ecab26672501` | Generate Xcode project | MIT; release asset SHA-256 verified by CI |
+| XcodeGen | 2.49.1; source tag resolves to commit `9a5e725b6f576216344d5d8f90e3ecab26672501` | Generate Xcode project | MIT; release archive SHA-256 verified by CI |
+| Syft | 1.58.0; source commit `0849d9ac0695f61ecbfa508ae7371db90d35ddea` | Generate SPDX/CycloneDX SBOM | Apache-2.0; Linux amd64 archive SHA-256 verified by CI |
+| OSV-Scanner | 2.8.0; source commit `5c1b03db0f3b2748c69987dccbe5b360ed0135f7` | Scan resolved dependency graph for known advisories | Apache-2.0; Linux amd64 binary SHA-256 verified by CI |
+| zizmor | 1.33.1; source commit `0af0be985a4cae71ecfaa64ef574a94b35dc722a` | Static security audit of GitHub Actions workflows | MIT; Linux amd64 archive SHA-256 verified by CI |
+| GitHub Actions `uses:` dependencies | None in current workflows | Checkout and workflow execution | Checkout uses native Git; no external Action repository is invoked |
 
-XcodeGen release asset used by CI:
+XcodeGen release asset used by iOS CI:
 
 - URL: https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
 - SHA-256: `85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b`
 - GitHub release asset digest reports the same SHA-256.
-- GitHub release metadata reports `immutable: false`; therefore the tag/release is not represented as GitHub immutable. The pinned source commit and independently checked archive digest reduce, but do not eliminate, upstream release-channel risk.
+- GitHub release metadata reports `immutable: false`; the pinned source commit and independently checked archive digest reduce, but do not eliminate, upstream release-channel risk.
+
+Supply-chain audit tool assets:
+
+- Syft 1.58.0 Linux amd64: SHA-256 `8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8`. GitHub release metadata reports the release as immutable.
+- OSV-Scanner 2.8.0 Linux amd64: SHA-256 `8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494`. GitHub release metadata reports `immutable: false`; the binary is pinned by SHA-256.
+- zizmor 1.33.1 Linux amd64: SHA-256 `3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43`. GitHub release metadata reports the release as immutable.
+
+Current workflows no longer invoke `actions/checkout` or `actions/upload-artifact`. Repository checkout uses the runner's Git binary and the workflow's read-only `GITHUB_TOKEN`; the token is scoped to the checkout step and credentials are not persisted. This avoids introducing the JavaScript runtime dependency graphs of those Actions into the workflow.
 
 ## XcodeGen 2.49.1 resolved package pins
 
-The following 11 package pins were read from the `Package.resolved` file at XcodeGen tag 2.49.1. They belong to the build-time XcodeGen toolchain; they are not declared by this application's `project.yml` and are not app runtime dependencies.
+The following 11 package pins were read from the `Package.resolved` file at XcodeGen source commit `9a5e725b6f576216344d5d8f90e3ecab26672501`. They belong to the build-time XcodeGen toolchain; they are not declared by this application's `project.yml` and are not app runtime dependencies.
 
 | Package | Version | Resolved revision | License identified at pinned tag |
 |---|---:|---|---|
@@ -56,27 +67,42 @@ The following 11 package pins were read from the `Package.resolved` file at Xcod
 
 License identification was performed by reading each package's license file at its resolved version/tag. This is a license-type inventory, not a legal opinion. Preserve applicable copyright/license notices when redistributing covered source or binaries.
 
-## CI toolchain and simulator policy
+## CI toolchain and runner policy
+
+iOS CI:
 
 - Runner label: `macos-26` (mutable hosted image; not an immutable runner image).
-- Required Xcode: 26.6, build 17F113.
-- Successful run `50657748416` validated the toolchain and passed the workflow.
-- The workflow currently chooses the first available iPhone simulator from the runner's device list. This is intentionally recorded as a non-fixed simulator selection; no model matrix is claimed.
-- The successful workflow log and test output should be retained as run-specific evidence. A fixed device matrix should be introduced only after selecting a supported simulator model and validating its availability on the pinned Xcode toolchain.
+- Successful run: `50659821877`.
+- Actual runner image: `macos-26-arm64`, version `20261215.0569.1`.
+- Required Xcode: 26.6, build 17F113; Swift 6.3.3.
+- Static analysis passed; XCTest executed 88 tests with zero failures.
+- The workflow selects the first available iPhone simulator at runtime. This is not a fixed simulator model matrix.
 
-## Security and SBOM status
+Supply-chain CI:
 
-Completed in this snapshot:
-- Application manifest and tracked repository tree inventory.
-- CI workflow action pin review.
-- XcodeGen release source/tag, archive digest, and MIT license review.
-- XcodeGen's 11 resolved package identities, versions, revisions, and license types recorded.
+- Runner label: `ubuntu-24.04` (mutable hosted image).
+- Successful run: `50659821918`.
+- Actual runner image: Ubuntu 24.04.5 LTS, image version `20261129.29.1`, x86_64.
+- Tool downloads are pinned by version and SHA-256; no external GitHub Action is used.
 
-Not completed:
-- A machine-generated SPDX/CycloneDX SBOM.
-- Automated vulnerability/advisory scanning of XcodeGen's resolved package graph and GitHub Actions dependencies.
+## SBOM and security scan results
+
+Verified on branch `scaffold/ios-app`, commit `6189ceab547501ff886902f6c453bac47b7f86ec`:
+
+- Syft generated SPDX JSON and CycloneDX JSON from XcodeGen 2.49.1's immutable source commit lockfile.
+- Each SBOM contains 12 entries: the XcodeGen root plus its 11 resolved package pins.
+- OSV-Scanner 2.8.0 scanned the Swift `Package.resolved` lockfile and returned exit code 0: packages were found and no known vulnerability/advisory records matched.
+- zizmor 1.33.1 completed its GitHub Actions workflow security audit successfully.
+- Full SBOM JSON and OSV result JSON are generated in the CI runner workspace but are not currently retained after the job. The workflow summary records the component list and counts. Retention without introducing an additional artifact-upload dependency remains open.
+
+The OSV result covers the 11 XcodeGen package pins only. It does not scan Apple SDK internals, the hosted runner image, or the Syft/OSV-Scanner/zizmor binaries' own transitive build dependencies. Those tool binaries are separately version-pinned and SHA-256 verified.
+
+## Remaining gaps
+
+- Persist the full SPDX/CycloneDX SBOM and OSV JSON reports in an auditable location without reintroducing an unreviewed upload dependency.
 - Independent legal review of license obligations.
-- Immutable hosted runner image or bit-for-bit reproducible build evidence.
+- Immutable hosted runner images or bit-for-bit reproducible build evidence.
 - A fixed simulator model/device matrix.
+- Physical-device validation and the later-stage application security/release checks.
 
-Do not interpret the absence of an application SPM dependency as absence of build-tool dependencies. Re-run this inventory whenever `project.yml`, workflow actions, XcodeGen, package manifests/lockfiles, vendored source, or binary artifacts change.
+Do not interpret the absence of application SPM dependencies as absence of build-tool dependencies. Re-run this inventory whenever `project.yml`, workflow files, XcodeGen, package manifests/lockfiles, vendored source, binary artifacts, or runner/tool versions change.
