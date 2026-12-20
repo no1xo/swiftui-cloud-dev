@@ -8,7 +8,7 @@ on:
       - "App/**"
       - "Tests/**"
       - "project.yml"
-      - ".github/workflows/linux-ios-compat-ci.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
