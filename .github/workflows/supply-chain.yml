@@ -136,7 +136,7 @@ jobs:
           test "$CDX_COUNT" -eq 11
           {
             echo "## Generated SBOM"
-            echo "- XcodeGen pinned source: `9a5e725b6f576216344d5d8f90e3ecab26672501`"
+            echo "- XcodeGen pinned source: 9a5e725b6f576216344d5d8f90e3ecab26672501"
             echo "- SPDX packages: $SPDX_COUNT"
             echo "- CycloneDX components: $CDX_COUNT"
             echo
