@@ -15,14 +15,6 @@ on:
   pull_request:
     branches:
       - main
-    paths:
-      - "App/**"
-      - "Tests/**"
-      - "project.yml"
-      - "Package.swift"
-      - "Package.resolved"
-      - "*.xcconfig"
-      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
