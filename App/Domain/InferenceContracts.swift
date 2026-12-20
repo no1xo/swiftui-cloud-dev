@@ -7,10 +7,7 @@ enum InferenceModelReference: Equatable, Sendable {
     var validationError: String? {
         switch self {
         case .local(let model):
-            guard !model.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  !model.localPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                return "Local model metadata is incomplete."
-            }
+            if let error = model.validationError { return error }
         case .remote(_, let provider, let modelID):
             guard provider != .local else {
                 return "A remote model reference cannot use the local provider."
