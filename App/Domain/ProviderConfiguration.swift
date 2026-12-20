@@ -91,7 +91,9 @@ struct ProviderConnection: Identifiable, Codable, Equatable, Sendable {
             return "Connection name cannot be empty."
         }
         if provider == .local { return nil }
-        guard let baseURL, let components = URLComponents(string: baseURL),
+        guard let baseURL,
+              !baseURL.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
+              let components = URLComponents(string: baseURL),
               let scheme = components.scheme?.lowercased(),
               let host = components.host, !host.isEmpty else {
             return "A valid base URL is required."
@@ -99,6 +101,9 @@ struct ProviderConnection: Identifiable, Codable, Equatable, Sendable {
         let isLoopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
         guard scheme == "https" || (scheme == "http" && isLoopback) else {
             return "Remote providers require HTTPS. HTTP is allowed only for loopback hosts."
+        }
+        if let port = components.port, !(1...65_535).contains(port) {
+            return "Base URL port must be between 1 and 65535."
         }
         guard components.user == nil, components.password == nil,
               components.query == nil, components.fragment == nil else {
