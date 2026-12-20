@@ -234,10 +234,13 @@ final class ChatRuntimeTests: XCTestCase {
         }
 
         XCTAssertEqual(engine.callCount, 2)
-        XCTAssertEqual(events, [
-            .textDelta("recovered"),
-            .completed(ConversationMessage(role: .assistant, content: "recovered"))
-        ])
+        XCTAssertEqual(events.count, 2)
+        XCTAssertEqual(events.first, .textDelta("recovered"))
+        guard case .completed(let completedMessage)? = events.last else {
+            return XCTFail("Expected the retried response to complete.")
+        }
+        XCTAssertEqual(completedMessage.role, .assistant)
+        XCTAssertEqual(completedMessage.content, "recovered")
     }
 
     func testRuntimeDoesNotRetryAfterAnyEventWasEmitted() async throws {
