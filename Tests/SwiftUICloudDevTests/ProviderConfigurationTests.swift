@@ -73,7 +73,7 @@ final class ProviderConfigurationTests: XCTestCase {
         let controlCharacterURL = ProviderConnection(
             name: "Malformed",
             provider: .openAICompatible,
-            baseURL: "https://gateway.example/v1\\nInjected: yes",
+            baseURL: "https://gateway.example/v1\nInjected: yes",
             credentialReference: "key-ref"
         )
         let invalidPortURL = ProviderConnection(
@@ -95,7 +95,7 @@ final class ProviderConfigurationTests: XCTestCase {
             "file:///etc/passwd",
             "http://127.0.0.1.evil.example/v1",
             "https://user:pass@example.com/v1",
-            "https://example.com\\r\\nAuthorization: Bearer injected"
+            "https://example.com\r\nAuthorization: Bearer injected"
         ]
 
         for candidate in hostileInputs {
