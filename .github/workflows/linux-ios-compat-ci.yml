@@ -53,7 +53,7 @@ jobs:
           DEPS_ROOT="$RUNNER_TEMP/isim-runtime-deps"
           mkdir -p "$DEPS_ROOT/root"
           dpkg-deb -x "$DEB" "$DEPS_ROOT/root"
-          LIBXML_DIRS="$(find "$DEPS_ROOT/root/usr/lib" -type f -name 'libxml2.so.2*' -printf '%h\\n' | sort -u | paste -sd: -)"
+          LIBXML_DIRS="$(find "$DEPS_ROOT/root/usr/lib" -type f -name 'libxml2.so.2*' -printf '%h\n' | sort -u | paste -sd: -)"
           test -n "$LIBXML_DIRS"
           if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then LIBXML_DIRS="$LIBXML_DIRS:$LD_LIBRARY_PATH"; fi
           echo "LD_LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
@@ -74,13 +74,13 @@ jobs:
           clang --version
           LLD_VERSION="$(ld.lld --version)"
           echo "$LLD_VERSION"
-          CLANG_MAJOR="$(clang --version | sed -nE '1s/.*clang version ([0-9]+).*/\\1/p')"
+          CLANG_MAJOR="$(clang --version | sed -nE '1s/.*clang version ([0-9]+).*/\1/p')"
           if [[ -z "$CLANG_MAJOR" || "$CLANG_MAJOR" -lt 21 ]]; then
             echo "isim requires clang/lld 21 or newer; runner has: $CLANG_MAJOR"
             exit 1
           fi
           GLIBC_VERSION="$(getconf GNU_LIBC_VERSION | awk '{print $2}')"
-          if [[ "$(printf '%s\\n' 2.35 "$GLIBC_VERSION" | sort -V | head -n1)" != "2.35" ]]; then
+          if [[ "$(printf '%s\n' 2.35 "$GLIBC_VERSION" | sort -V | head -n1)" != "2.35" ]]; then
             echo "isim requires glibc 2.35 or newer; runner has $GLIBC_VERSION"
             exit 1
           fi
