@@ -43,7 +43,7 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
         XCTAssertTrue(repository.connections[0].isReadyForRequests)
         XCTAssertEqual(credentials.values.count, 1)
 
-        let storedData = try XCTUnwrap(defaults.data(forKey: "providerConnections.v1"))
+        let storedData = try XCTUnwrap(defaults.object(forKey: "providerConnections.v1") as? Data)
         let storedMetadata = String(decoding: storedData, as: UTF8.self)
         XCTAssertFalse(storedMetadata.contains("test-secret-value"))
         XCTAssertTrue(storedMetadata.contains(repository.connections[0].credentialReference ?? ""))
@@ -146,7 +146,6 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
     private func makeDefaults() -> UserDefaults {
         let suiteName = "ProviderConnectionRepositoryTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
         return defaults
     }
 }
