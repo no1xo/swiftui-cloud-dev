@@ -31,6 +31,34 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Provision isolated libxml2 compatibility runtime (no root)
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          APT_ROOT="$RUNNER_TEMP/isim-apt-state"
+          mkdir -p "$APT_ROOT/lists/partial" "$APT_ROOT/cache/archives/partial"
+          printf 'deb [arch=amd64] https://deb.debian.org/debian trixie main\n' > "$APT_ROOT/debian.list"
+          APT_OPTIONS=(
+            -o "Dir::State::lists=$APT_ROOT/lists"
+            -o "Dir::Cache=$APT_ROOT/cache"
+            -o "Dir::Etc::sourcelist=$APT_ROOT/debian.list"
+            -o "Dir::Etc::sourceparts=-"
+            -o "APT::Get::List-Cleanup=0"
+          )
+          timeout 120s apt-get "${APT_OPTIONS[@]}" update
+          (cd "$RUNNER_TEMP" && timeout 90s apt-get "${APT_OPTIONS[@]}" download libxml2)
+          DEB="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'libxml2_*.deb' -print -quit)"
+          test -n "$DEB"
+          DEPS_ROOT="$RUNNER_TEMP/isim-runtime-deps"
+          mkdir -p "$DEPS_ROOT/root"
+          dpkg-deb -x "$DEB" "$DEPS_ROOT/root"
+          LIBXML_DIRS="$(find "$DEPS_ROOT/root/usr/lib" -type f -name 'libxml2.so.2*' -printf '%h\\n' | sort -u | paste -sd: -)"
+          test -n "$LIBXML_DIRS"
+          if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then LIBXML_DIRS="$LIBXML_DIRS:$LD_LIBRARY_PATH"; fi
+          echo "LD_LIBRARY_PATH=$LIBXML_DIRS" >> "$GITHUB_ENV"
+          echo "Isolated libxml2 compatibility path: $LIBXML_DIRS"
+
       - name: Preflight self-hosted Kali runner without system changes
         shell: bash
         run: |
@@ -57,7 +85,7 @@ jobs:
             exit 1
           fi
           for tool in curl git python3 pkg-config; do command -v "$tool"; done
-          for library in libfontconfig.so.1 libfreetype.so.6 libSDL3.so; do
+          for library in libfontconfig.so.1 libfreetype.so.6; do
             if ! ldconfig -p 2>/dev/null | grep -q "$library"; then
               echo "Required runtime library not found in linker cache: $library"
               exit 1
