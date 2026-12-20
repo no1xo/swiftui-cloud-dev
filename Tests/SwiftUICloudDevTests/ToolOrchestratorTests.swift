@@ -157,15 +157,26 @@ final class ToolOrchestratorTests: XCTestCase {
 
     func testCancellationBeforeExecutionPreventsToolInvocation() async {
         let executor = RecordingToolExecutor()
+        let approvalStarted = expectation(description: "Side-effect approval requested")
         let task = Task {
             try await orchestrator.execute(
                 [call("cancelled")],
-                registeredTools: [definition()],
+                registeredTools: [definition(capability: .externalSideEffect)],
                 toolUseEnabled: true,
                 executor: executor,
-                requestApproval: { _ in false }
+                requestApproval: { _ in
+                    approvalStarted.fulfill()
+                    do {
+                        try await Task.sleep(for: .seconds(30))
+                        return true
+                    } catch {
+                        return false
+                    }
+                }
             )
         }
+
+        await fulfillment(of: [approvalStarted], timeout: 2)
         task.cancel()
 
         do {
@@ -174,7 +185,7 @@ final class ToolOrchestratorTests: XCTestCase {
         } catch is CancellationError {
             // Expected.
         } catch {
-            XCTFail("Unexpected error: \(error)")
+            XCTFail("Unexpected error: \\(error)")
         }
         let recordedCalls = await executor.recordedCalls()
         XCTAssertTrue(recordedCalls.isEmpty)

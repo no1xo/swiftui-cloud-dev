@@ -44,6 +44,23 @@ let package = Package(
             name: "SwiftUICloudDevToolTests",
             dependencies: ["SwiftUICloudDevCore"],
             path: "Tests/SwiftUICloudDevTests",
+            exclude: [
+                "AppModelTests.swift",
+                "ApplicationContractTests.swift",
+                "ChatRuntimeTests.swift",
+                "DomainModelTests.swift",
+                "FileConversationRepositoryTests.swift",
+                "HTTPJSONSearchAdapterTests.swift",
+                "IOSResourceMonitorTests.swift",
+                "KeychainCredentialStoreTests.swift",
+                "LegalAcknowledgementTests.swift",
+                "ModelResourceAssessmentTests.swift",
+                "MultimodalAttachmentTests.swift",
+                "OpenAIChatToolClientTests.swift",
+                "ProviderConfigurationTests.swift",
+                "ProviderConnectionRepositoryTests.swift",
+                "ProviderModelCatalogTests.swift"
+            ],
             sources: [
                 "ToolContractsTests.swift",
                 "ToolCallGateTests.swift",
