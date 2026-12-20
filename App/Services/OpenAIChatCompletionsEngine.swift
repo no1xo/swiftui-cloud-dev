@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 enum OpenAIStreamingTransportEvent: Sendable {
     case response(statusCode: Int, headers: [String: String])
@@ -92,7 +95,7 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
 
     init(
         connection: ProviderConnection,
-        credentialStore: any CredentialStoring = KeychainCredentialStore(),
+        credentialStore: any CredentialStoring,
         transport: any OpenAIStreamingTransport = URLSessionOpenAIStreamingTransport()
     ) {
         self.connection = connection
