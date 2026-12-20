@@ -22,7 +22,7 @@ jobs:
   isim-compatibility:
     name: Build and test with isim 0.36.0 (self-hosted Kali)
     runs-on: [self-hosted, linux, x64, kali]
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Check out exact triggering revision
@@ -95,6 +95,7 @@ jobs:
 
       - name: Install pinned isim release and verify checksum
         shell: bash
+        timeout-minutes: 3
         run: |
           set -euo pipefail
           VERSION="0.36.0"
@@ -141,8 +142,10 @@ jobs:
           set -euo pipefail
           git clone --depth 1 --branch 2.49.1 \
             https://github.com/yonaskolb/XcodeGen.git "$RUNNER_TEMP/XcodeGen"
-          export PATH="$ISIM_SWIFT_TOOLCHAIN/usr/bin:$PATH"
-          swift build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen
+          SWIFT_BIN="$HOME/.local/share/swiftly/bin/swift"
+          test -x "$SWIFT_BIN"
+          "$SWIFT_BIN" --version
+          "$SWIFT_BIN" build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen
           XCODEGEN="$RUNNER_TEMP/XcodeGen/.build/release/xcodegen"
           test -x "$XCODEGEN"
           "$XCODEGEN" --version
@@ -150,6 +153,7 @@ jobs:
 
       - name: Generate Xcode project from the repository specification
         shell: bash
+        timeout-minutes: 3
         run: |
           set -euo pipefail
           xcodegen generate --spec project.yml
