@@ -36,8 +36,8 @@ struct URLSessionOpenAIStreamingTransport: OpenAIStreamingTransport {
 
 private final class OpenAIStreamingSessionDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let continuation: AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.Continuation
-    private weak var session: URLSession?
-    private weak var task: URLSessionTask?
+    private var session: URLSession?
+    private var task: URLSessionTask?
     private var buffer = Data()
     private var receivedBytes = 0
     private var finished = false
@@ -52,8 +52,14 @@ private final class OpenAIStreamingSessionDelegate: NSObject, URLSessionDataDele
     }
 
     func cancel() {
-        task?.cancel()
-        session?.invalidateAndCancel()
+        guard !finished else { return }
+        finished = true
+        let activeTask = task
+        let activeSession = session
+        task = nil
+        session = nil
+        activeTask?.cancel()
+        activeSession?.invalidateAndCancel()
     }
 
     func urlSession(
@@ -149,12 +155,15 @@ private final class OpenAIStreamingSessionDelegate: NSObject, URLSessionDataDele
     private func finish(throwing error: Error? = nil) {
         guard !finished else { return }
         finished = true
+        let activeSession = session
+        task = nil
+        session = nil
         if let error {
             continuation.finish(throwing: error)
         } else {
             continuation.finish()
         }
-        session?.finishTasksAndInvalidate()
+        activeSession?.finishTasksAndInvalidate()
     }
 }
 
