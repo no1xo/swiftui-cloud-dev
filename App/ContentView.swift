@@ -10,8 +10,10 @@ struct ContentView: View {
     @StateObject private var providerRepository = ProviderConnectionRepository()
     @StateObject private var toolApprovalCoordinator: ToolApprovalCoordinator
 
-    init(approvalCoordinator: ToolApprovalCoordinator = ToolApprovalCoordinator()) {
-        _toolApprovalCoordinator = StateObject(wrappedValue: approvalCoordinator)
+    init(approvalCoordinator: ToolApprovalCoordinator? = nil) {
+        _toolApprovalCoordinator = StateObject(
+            wrappedValue: approvalCoordinator ?? ToolApprovalCoordinator()
+        )
     }
 
     var body: some View {
