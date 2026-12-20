@@ -5,8 +5,6 @@ on:
     branches:
       - scaffold/ios-app
     paths:
-      - "App/**"
-      - "Tests/**"
       - "project.yml"
       - "Package.swift"
       - "Package.resolved"
@@ -29,8 +27,9 @@ concurrency:
 jobs:
   audit:
     name: SBOM and dependency security audit
-    # Keep security auditing off the single-purpose Kali build runner so
-    # it cannot queue behind or block the portable-core build/test job.
+    # The audit uses the self-hosted Kali runner. Trigger it only when
+    # dependency metadata, policy, or workflow definitions change; ordinary
+    # source/test commits are covered by Linux Core CI and do not queue a second job.
     runs-on: [self-hosted, linux, x64, kali]
     timeout-minutes: 20
 

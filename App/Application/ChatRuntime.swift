@@ -1,6 +1,6 @@
 import Foundation
 
-/// Coordinates one bounded inference request for each conversation.
+/// Coordinates bounded inference and sequential tool-execution rounds for each conversation.
 /// Provider and engine SDK details remain behind the InferenceEngine contract.
 final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
     private let engine: any InferenceEngine
