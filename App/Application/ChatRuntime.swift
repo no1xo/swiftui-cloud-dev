@@ -213,8 +213,13 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
     private func normalizedError(_ error: Error, requestID: UUID) -> Error {
         // Deadline is the terminal cause even if an adapter surfaces a
         // transport-specific cancellation error while unwinding.
-        if terminationReason(for: requestID) == .deadline {
+        switch terminationReason(for: requestID) {
+        case .deadline:
             return ChatApplicationError.deadlineExceeded
+        case .cancelled:
+            return CancellationError()
+        case nil:
+            break
         }
         if error is CancellationError {
             return CancellationError()
