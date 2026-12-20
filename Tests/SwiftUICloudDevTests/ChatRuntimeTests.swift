@@ -32,7 +32,7 @@ final class ChatRuntimeTests: XCTestCase {
         }
         XCTAssertEqual(completedMessage.content, "A deterministic answer.")
 
-        let stored = await repository.conversation(id: conversationID)
+        let stored = try await repository.conversation(id: conversationID)
         XCTAssertEqual(stored?.messages.map(\.role), [.user, .assistant])
         XCTAssertEqual(stored?.messages.map(\.content), [
             "What is dependency injection?",
@@ -56,7 +56,7 @@ final class ChatRuntimeTests: XCTestCase {
             XCTAssertEqual(error, .inferenceFailed)
         }
 
-        let stored = await repository.conversation(id: conversationID)
+        let stored = try await repository.conversation(id: conversationID)
         XCTAssertEqual(stored?.messages.map(\.role), [.user])
     }
 
@@ -76,7 +76,7 @@ final class ChatRuntimeTests: XCTestCase {
             XCTAssertEqual(error, .resourcesUnavailable)
         }
 
-        let stored = await repository.conversation(id: conversationID)
+        let stored = try await repository.conversation(id: conversationID)
         XCTAssertNil(stored)
     }
 
@@ -101,7 +101,7 @@ final class ChatRuntimeTests: XCTestCase {
             XCTAssertEqual(error, .toolExecutionFailed)
         }
 
-        let stored = await repository.conversation(id: conversationID)
+        let stored = try await repository.conversation(id: conversationID)
         XCTAssertEqual(stored?.messages.map(\.role), [.user])
     }
 
