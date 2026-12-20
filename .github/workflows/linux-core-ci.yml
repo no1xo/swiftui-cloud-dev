@@ -24,7 +24,7 @@ jobs:
   build-and-test:
     name: SwiftPM build and tests (kali / Swift 6.4.3)
     runs-on: [self-hosted, linux, x64, kali]
-    timeout-minutes: 30
+    timeout-minutes: 25
 
     steps:
       - name: Check out exact triggering revision
@@ -53,6 +53,7 @@ jobs:
 
       - name: Verify Swift 6.4.3 and provision libxml2 without root
         shell: bash
+        timeout-minutes: 8
         run: |
           set -euo pipefail
 
@@ -73,19 +74,29 @@ jobs:
           grep -F "Swift version 6.4.3" "$RUNNER_TEMP/swift-version.txt"
           echo "$(dirname "$(command -v swift)")" >> "$GITHUB_PATH"
 
-          # SwiftPM on this Linux toolchain dynamically links libxml2.
-          # Extract the distro runtime package into RUNNER_TEMP; no sudo/root.
-          DEPS_ROOT="$RUNNER_TEMP/swift-runtime-deps"
-          mkdir -p "$DEPS_ROOT/downloads" "$DEPS_ROOT/root"
-          (
-            cd "$DEPS_ROOT/downloads"
-            apt-get download libxml2
+          # Keep APT state under the runner's writable temporary directory.
+          # This allows package-index refresh/download without sudo or system changes.
+          APT_ROOT="$RUNNER_TEMP/apt-state"
+          mkdir -p "$APT_ROOT/lists/partial" "$APT_ROOT/cache/archives/partial"
+          APT_OPTIONS=(
+            -o "Dir::State::lists=$APT_ROOT/lists"
+            -o "Dir::Cache=$APT_ROOT/cache"
           )
-          DEB="$(find "$DEPS_ROOT/downloads" -maxdepth 1 -type f -name 'libxml2_*.deb' -print -quit)"
+
+          timeout 180s apt-get "${APT_OPTIONS[@]}" update
+          (
+            cd "$RUNNER_TEMP"
+            timeout 120s apt-get "${APT_OPTIONS[@]}" download libxml2
+          )
+
+          DEB="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'libxml2_*.deb' -print -quit)"
           if [[ -z "$DEB" ]]; then
-            echo "Could not download the libxml2 runtime package."
+            echo "Could not download the libxml2 runtime package after refreshing temporary APT indexes."
             exit 1
           fi
+
+          DEPS_ROOT="$RUNNER_TEMP/swift-runtime-deps"
+          mkdir -p "$DEPS_ROOT/root"
           dpkg-deb -x "$DEB" "$DEPS_ROOT/root"
 
           LIBXML_DIRS="$(find "$DEPS_ROOT/root/usr/lib" -type f -name 'libxml2.so.2*' -printf '%h\n' | sort -u | paste -sd: -)"
@@ -103,7 +114,8 @@ jobs:
 
       - name: Build and test portable core on Linux
         shell: bash
+        timeout-minutes: 16
         run: |
           set -euo pipefail
-          swift build --package-path .
-          swift test --package-path .
+          timeout 12m swift build --package-path .
+          timeout 3m swift test --package-path .
