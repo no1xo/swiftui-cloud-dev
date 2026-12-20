@@ -161,6 +161,17 @@ struct ModelEndpoint: Identifiable, Codable, Equatable, Sendable {
         }
         return nil
     }
+
+    /// Legacy catalog booleans are positive evidence only when true.
+    /// A false value remains unknown until the provider explicitly denies support.
+    var inferenceCapabilities: InferenceCapabilities {
+        InferenceCapabilities(
+            streaming: supportsStreaming ? .supported : .unknown,
+            toolCalling: supportsTools ? .supported : .unknown,
+            vision: supportsVision ? .supported : .unknown,
+            contextWindowTokens: contextWindow
+        )
+    }
 }
 
 enum RoutingStrategy: String, Codable, Sendable {
