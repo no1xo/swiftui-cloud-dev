@@ -46,6 +46,39 @@ private final class ScriptedToolInferenceEngine: InferenceEngine, @unchecked Sen
     }
 }
 
+
+private struct ToolLoopResourceMonitor: ResourceMonitoring {
+    let condition: ResourceThermalCondition
+
+    func snapshot() async -> ResourceSnapshot {
+        ResourceSnapshot(
+            availableMemoryBytes: 1_000_000_000,
+            availableStorageBytes: 10_000_000_000,
+            thermalCondition: condition
+        )
+    }
+}
+
+private actor ToolLoopConversationRepository: ConversationRepository {
+    private var records: [UUID: Conversation] = [:]
+
+    func conversation(id: UUID) async throws -> Conversation? {
+        records[id]
+    }
+
+    func summaries() async throws -> [ConversationSummary] {
+        records.values.map(ConversationSummary.init).sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    func save(_ conversation: Conversation) async throws {
+        records[conversation.id] = conversation
+    }
+
+    func deleteConversation(id: UUID) async throws {
+        records.removeValue(forKey: id)
+    }
+}
+
 final class ToolRuntimeLoopTests: XCTestCase {
     private func command() -> SendMessageCommand {
         SendMessageCommand(
@@ -87,11 +120,11 @@ final class ToolRuntimeLoopTests: XCTestCase {
             [.textDelta("The result is "), .textDelta("useful."), .completed(.stop)]
         ])
         let executor = RuntimeToolExecutor()
-        let repository = InMemoryConversationRepository()
+        let repository = ToolLoopConversationRepository()
         let runtime = ChatRuntime(
             engine: engine,
             conversations: repository,
-            resources: FixedResourceMonitor(condition: .nominal),
+            resources: ToolLoopResourceMonitor(condition: .nominal),
             registeredTools: [definition()],
             toolUseEnabled: true,
             toolExecutor: executor
@@ -130,8 +163,8 @@ final class ToolRuntimeLoopTests: XCTestCase {
         let executor = RuntimeToolExecutor()
         let runtime = ChatRuntime(
             engine: engine,
-            conversations: InMemoryConversationRepository(),
-            resources: FixedResourceMonitor(condition: .nominal),
+            conversations: ToolLoopConversationRepository(),
+            resources: ToolLoopResourceMonitor(condition: .nominal),
             registeredTools: [definition(capability: .externalSideEffect)],
             toolUseEnabled: true,
             toolExecutor: executor,
@@ -157,8 +190,8 @@ final class ToolRuntimeLoopTests: XCTestCase {
         ])
         let runtime = ChatRuntime(
             engine: engine,
-            conversations: InMemoryConversationRepository(),
-            resources: FixedResourceMonitor(condition: .nominal),
+            conversations: ToolLoopConversationRepository(),
+            resources: ToolLoopResourceMonitor(condition: .nominal),
             registeredTools: [definition()],
             toolUseEnabled: true
         )
