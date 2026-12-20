@@ -52,7 +52,8 @@ final class FileConversationRepositoryTests: XCTestCase {
 
         let summaries = try await repository.summaries()
         XCTAssertEqual(summaries.map(\.title), ["Newer", "Updated older"])
-        XCTAssertEqual(try await repository.conversation(id: older.id)?.title, "Updated older")
+        let restoredOlder = try await repository.conversation(id: older.id)
+        XCTAssertEqual(restoredOlder?.title, "Updated older")
     }
 
     func testDeleteRemovesConversationFromPersistentArchive() async throws {
@@ -65,8 +66,10 @@ final class FileConversationRepositoryTests: XCTestCase {
         try await repository.deleteConversation(id: conversation.id)
 
         let reopenedRepository = FileConversationRepository(fileURL: fileURL)
-        XCTAssertNil(try await reopenedRepository.conversation(id: conversation.id))
-        XCTAssertTrue(try await reopenedRepository.summaries().isEmpty)
+        let deletedConversation = try await reopenedRepository.conversation(id: conversation.id)
+        let remainingSummaries = try await reopenedRepository.summaries()
+        XCTAssertNil(deletedConversation)
+        XCTAssertTrue(remainingSummaries.isEmpty)
     }
 
     func testUnsupportedArchiveVersionFailsClosed() async throws {
