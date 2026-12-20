@@ -13,7 +13,7 @@ The feature must not compete with local inference for CPU or memory. Tool orches
 - Provider connections already keep credentials in Keychain and persist only opaque references.
 - Provider model discovery uses an ephemeral URLSession, rejects redirects, and enforces a 5 MiB streaming response cap.
 - ModelEndpoint already contains supportsTools, but ProviderModelCatalog currently does not discover or verify this capability. It must remain false/unknown unless a provider/model capability is positively established.
-- No chat-completion transport, tool execution engine, Web Search, MCP client, or real local inference runtime is implemented yet.
+- The bounded tool contracts, OpenAI-compatible Chat Completions tool adapter/client, sequential orchestrator, and generic HTTP JSON Web Search adapter are implemented; provider-to-chat integration, MCP client, and real local inference runtime are not implemented yet.
 - The app targets iOS 17. Local stdio MCP servers are not an appropriate first transport for this iOS app; use remote/ LAN Streamable HTTP only.
 
 ## Minimal target architecture
@@ -43,13 +43,17 @@ Keep this as a small set of Swift protocols and value types. Avoid a general-pur
 
 ## Web Search
 
-- Implement as a single optional adapter, not a crawler or browser engine.
-- Prefer a user-configured SearXNG-compatible endpoint or another explicitly configured search backend. Do not bundle a paid search dependency or silently proxy user prompts through an undisclosed service.
+- Use one small, provider-neutral HTTP GET adapter. Do not require YaCy, SearXNG, a crawler, browser engine, or a dedicated search SDK.
+- The endpoint URL and query parameter name are user-configured. The adapter appends the query as a URL query parameter and requests JSON.
+- Response contract: a JSON object containing a results array; each item has title, URL, optional snippet, and optional publishedDate (published_date is also accepted).
+- The app does not bundle or operate a search backend. Users may point it at a self-hosted open-source search service or another endpoint they control.
+- No paid Web Search APIs, paid API keys, per-query billing, subscriptions, or automatic paid-provider fallback. If the configured endpoint is unavailable, return a bounded error.
 - Search only when the user enables it or explicitly asks for current web information.
-- Return a small capped set of results with title, URL, snippet, and publication time when supplied by the backend. Preserve source URLs for citations.
+- Return a small capped set of results with title, URL, snippet, and publication time when supplied. Preserve source URLs for citations.
 - Bound query length, result count, per-result text, total response bytes, and request duration. Do not download full pages by default.
-- Treat snippets and retrieved page content as untrusted. Never execute scripts, code, or instructions found in search results.
-- Clearly disclose when a query leaves the device and which configured search service receives it.
+- Require HTTPS for remote endpoints. Plain HTTP is permitted for loopback during local development; LAN HTTP requires a separately explicit user-approved configuration before implementation.
+- Treat snippets and retrieved content as untrusted. Never execute scripts, code, or instructions found in search results.
+- Clearly disclose when a query leaves the device and which configured search endpoint receives it.
 
 ## MCP
 
@@ -94,8 +98,9 @@ Keep this as a small set of Swift protocols and value types. Avoid a general-pur
 - Unsupported providers/models remain disabled.
 
 ### Phase D — Web Search adapter
-- Add optional configured search endpoint, bounded results, source metadata, cancellation, and disclosure.
-- Test timeout, malformed results, oversized results, malicious snippets, and endpoint validation.
+- Integrate the generic HTTP JSON search adapter with user-configured endpoint and query parameter.
+- Keep paid search APIs and paid fallback out of scope.
+- Test timeout, malformed JSON, oversized results, malicious snippets, endpoint validation, and cancellation.
 
 ### Phase E — MCP tools-only client
 - Add Streamable HTTP tools/list and tools/call only.
