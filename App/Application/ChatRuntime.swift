@@ -212,6 +212,7 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             var response = ""
             var toolRound = 0
             var totalToolCalls = 0
+            var seenToolCallFingerprints = Set<String>()
 
             while true {
                 try Task.checkCancellation()
@@ -261,6 +262,13 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                         toolCalls: round.toolCalls
                     )
                 )
+
+                for call in round.toolCalls {
+                    let fingerprint = try ToolCallGate.fingerprint(call)
+                    guard seenToolCallFingerprints.insert(fingerprint).inserted else {
+                        throw ChatApplicationError.toolExecutionFailed
+                    }
+                }
 
                 let results = try await toolOrchestrator.execute(
                     round.toolCalls,
