@@ -27,7 +27,7 @@ let package = Package(
                 "Services/OpenAIChatToolClient.swift",
                 "Services/ProviderConnectionRepository.swift",
                 "Services/ProviderModelCatalog.swift",
-                "Services/SwiftUICloudDevApp.swift",
+                "SwiftUICloudDevApp.swift",
                 "Views"
             ],
             sources: [
