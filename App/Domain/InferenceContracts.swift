@@ -1,0 +1,142 @@
+import Foundation
+
+enum InferenceModelReference: Equatable, Sendable {
+    case local(ModelDescriptor)
+    case remote(connectionID: UUID, provider: AIProvider, modelID: String)
+
+    var validationError: String? {
+        switch self {
+        case .local(let model):
+            guard !model.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !model.localPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return "Local model metadata is incomplete."
+            }
+        case .remote(_, let provider, let modelID):
+            guard provider != .local else {
+                return "A remote model reference cannot use the local provider."
+            }
+            guard !modelID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  modelID.utf8.count <= 256 else {
+                return "Remote model identifier is invalid."
+            }
+        }
+        return nil
+    }
+}
+
+struct InferenceMessage: Equatable, Sendable {
+    let role: ConversationMessageRole
+    let content: String
+    let toolCallID: String?
+
+    init(role: ConversationMessageRole, content: String, toolCallID: String? = nil) {
+        self.role = role
+        self.content = content
+        self.toolCallID = toolCallID
+    }
+
+    var validationError: String? {
+        guard content.utf8.count <= ConversationMessage.maximumContentBytes else {
+            return "Inference message exceeds the maximum supported size."
+        }
+        if role == .tool {
+            guard let toolCallID, !toolCallID.isEmpty, toolCallID.utf8.count <= 256 else {
+                return "Tool messages require a valid tool call identifier."
+            }
+        } else if toolCallID != nil {
+            return "Only tool messages may contain a tool call identifier."
+        }
+        return nil
+    }
+}
+
+struct InferenceRequest: Equatable, Sendable {
+    static let maximumMessages = 256
+    static let maximumTools = 64
+
+    let id: UUID
+    let conversationID: UUID
+    let model: InferenceModelReference
+    let messages: [InferenceMessage]
+    let configuration: InferenceConfiguration
+    let tools: [ToolDefinition]
+
+    init(
+        id: UUID = UUID(),
+        conversationID: UUID,
+        model: InferenceModelReference,
+        messages: [InferenceMessage],
+        configuration: InferenceConfiguration,
+        tools: [ToolDefinition] = []
+    ) {
+        self.id = id
+        self.conversationID = conversationID
+        self.model = model
+        self.messages = messages
+        self.configuration = configuration
+        self.tools = tools
+    }
+
+    var validationError: String? {
+        if let error = model.validationError { return error }
+        guard configuration.isValid else {
+            return configuration.validationError ?? "Inference configuration is invalid."
+        }
+        guard !messages.isEmpty, messages.count <= Self.maximumMessages else {
+            return "Inference request message count is invalid."
+        }
+        if let invalidMessage = messages.first(where: { $0.validationError != nil }) {
+            return invalidMessage.validationError
+        }
+        guard tools.count <= Self.maximumTools else {
+            return "Inference request contains too many tool definitions."
+        }
+        guard tools.allSatisfy(\\.isValid) else {
+            return "Inference request contains an invalid tool definition."
+        }
+        guard Set(tools.map(\\.name)).count == tools.count else {
+            return "Inference tool names must be unique."
+        }
+        return nil
+    }
+}
+
+struct InferenceUsage: Equatable, Sendable {
+    let inputTokens: Int?
+    let outputTokens: Int?
+    let cacheReadTokens: Int?
+
+    init(inputTokens: Int? = nil, outputTokens: Int? = nil, cacheReadTokens: Int? = nil) {
+        self.inputTokens = inputTokens
+        self.outputTokens = outputTokens
+        self.cacheReadTokens = cacheReadTokens
+    }
+
+    var isValid: Bool {
+        [inputTokens, outputTokens, cacheReadTokens]
+            .compactMap { $0 }
+            .allSatisfy { $0 >= 0 }
+    }
+}
+
+enum InferenceFinishReason: String, Equatable, Sendable {
+    case stop
+    case length
+    case toolCalls
+    case other
+}
+
+enum InferenceEvent: Equatable, Sendable {
+    case textDelta(String)
+    case toolCall(ToolCall)
+    case usage(InferenceUsage)
+    case completed(InferenceFinishReason)
+}
+
+/// Engine adapters translate native/provider events into this app-owned stream.
+/// The stream must finish or throw on completion/failure and stop work when its
+/// consuming task is cancelled. Provider SDK types must not cross this boundary.
+protocol InferenceEngine: Sendable {
+    var identifier: String { get }
+    func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error>
+}
