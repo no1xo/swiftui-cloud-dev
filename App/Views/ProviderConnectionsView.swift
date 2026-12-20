@@ -1,0 +1,197 @@
+import SwiftUI
+
+struct ProviderConnectionsView: View {
+    @ObservedObject var repository: ProviderConnectionRepository
+    @State private var isPresentingAddConnection = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        List {
+            if repository.connections.isEmpty {
+                ContentUnavailableView(
+                    "Henüz bağlantı yok",
+                    systemImage: "key.horizontal",
+                    description: Text("OpenAI, Gemini, Claude veya OpenAI uyumlu bir servis bağlantısı ekleyin.")
+                )
+            } else {
+                Section("Bağlantılar") {
+                    ForEach(repository.connections) { connection in
+                        connectionRow(connection)
+                    }
+                    .onDelete(perform: deleteConnections)
+                }
+            }
+
+            Section {
+                Text("API anahtarları cihazın Keychain alanında tutulur. Bağlantı listesinde yalnızca anahtar referansı saklanır. Bu ekranda henüz model sorgulama veya inference yapılmaz.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Sağlayıcılar")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    isPresentingAddConnection = true
+                } label: {
+                    Label("Bağlantı ekle", systemImage: "plus")
+                }
+            }
+        }
+        .sheet(isPresented: $isPresentingAddConnection) {
+            NavigationStack {
+                AddProviderConnectionView(repository: repository)
+            }
+        }
+        .alert("İşlem tamamlanamadı", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("Tamam", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "Bilinmeyen hata.")
+        }
+    }
+
+    @ViewBuilder
+    private func connectionRow(_ connection: ProviderConnection) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(connection.name)
+                        .font(.headline)
+                    Text(connection.provider.displayName)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle(
+                    "Etkin",
+                    isOn: Binding(
+                        get: { connection.isEnabled },
+                        set: { newValue in
+                            do {
+                                try repository.setEnabled(newValue, for: connection.id)
+                            } catch {
+                                errorMessage = error.localizedDescription
+                            }
+                        }
+                    )
+                )
+                .labelsHidden()
+            }
+
+            if let baseURL = connection.baseURL {
+                Text(baseURL)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Label("API anahtarı Keychain'de", systemImage: "lock.fill")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func deleteConnections(at offsets: IndexSet) {
+        let ids = offsets.map { repository.connections[$0].id }
+        for id in ids {
+            do {
+                try repository.removeConnection(id: id)
+            } catch {
+                errorMessage = error.localizedDescription
+                return
+            }
+        }
+    }
+}
+
+private struct AddProviderConnectionView: View {
+    @ObservedObject var repository: ProviderConnectionRepository
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var provider: AIProvider = .openAI
+    @State private var name = ""
+    @State private var baseURL = AIProvider.openAI.defaultBaseURL ?? ""
+    @State private var apiKey = ""
+    @State private var errorMessage: String?
+
+    private let supportedProviders: [AIProvider] = [
+        .openAI, .gemini, .claude, .openAICompatible
+    ]
+
+    var body: some View {
+        Form {
+            Section("Servis") {
+                Picker("Sağlayıcı", selection: $provider) {
+                    ForEach(supportedProviders, id: \.self) { item in
+                        Text(item.displayName).tag(item)
+                    }
+                }
+                .onChange(of: provider) { _, newValue in
+                    baseURL = newValue.defaultBaseURL ?? ""
+                    if name.isEmpty {
+                        name = newValue.displayName
+                    }
+                }
+
+                TextField("Bağlantı adı", text: $name)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+
+                TextField("Base URL", text: $baseURL)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .disabled(provider != .openAICompatible)
+            }
+
+            Section("Kimlik doğrulama") {
+                SecureField("API anahtarı", text: $apiKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+
+            Section {
+                Label("Anahtar cihazda Keychain ile korunur; uygulama ayarlarına veya bağlantı kaydına düz metin olarak yazılmaz.", systemImage: "lock.shield")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Yeni bağlantı")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Vazgeç") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Kaydet", action: save)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .alert("Bağlantı eklenemedi", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("Tamam", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "Bilinmeyen hata.")
+        }
+    }
+
+    private func save() {
+        do {
+            try repository.addConnection(
+                name: name,
+                provider: provider,
+                baseURL: baseURL,
+                apiKey: apiKey
+            )
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
