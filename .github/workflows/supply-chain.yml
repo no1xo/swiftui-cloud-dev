@@ -93,8 +93,8 @@ jobs:
           curl --fail --location --silent --show-error \
             "https://raw.githubusercontent.com/yonaskolb/XcodeGen/9a5e725b6f576216344d5d8f90e3ecab26672501/Package.resolved" \
             --output "$LOCK_DIR/xcodegen/Package.resolved"
-          test -s "$LOCK_DIR/Package.resolved"
-          PIN_COUNT="$(jq '.pins | length' "$LOCK_DIR/Package.resolved")"
+          test -s "$LOCK_DIR/xcodegen/Package.resolved"
+          PIN_COUNT="$(jq '.pins | length' "$LOCK_DIR/xcodegen/Package.resolved")"
           echo "XcodeGen resolved package pins: $PIN_COUNT"
           test "$PIN_COUNT" -eq 11
 
@@ -104,10 +104,10 @@ jobs:
           curl --fail --location --silent --show-error \
             "https://raw.githubusercontent.com/actions/upload-artifact/b7c566a772e6b6bfb58ed0dc250532a479d7789f/package-lock.json" \
             --output "$LOCK_DIR/actions-upload-artifact/package-lock.json"
-          test -s "$LOCK_DIR/actions-checkout.package-lock.json"
-          test -s "$LOCK_DIR/actions-upload-artifact.package-lock.json"
-          test "$(jq -r '.version' "$LOCK_DIR/actions-checkout.package-lock.json")" = "7.0.1"
-          test "$(jq -r '.version' "$LOCK_DIR/actions-upload-artifact.package-lock.json")" = "6.0.0"
+          test -s "$LOCK_DIR/actions-checkout/package-lock.json"
+          test -s "$LOCK_DIR/actions-upload-artifact/package-lock.json"
+          test "$(jq -r '.version' "$LOCK_DIR/actions-checkout/package-lock.json")" = "7.0.1"
+          test "$(jq -r '.version' "$LOCK_DIR/actions-upload-artifact/package-lock.json")" = "6.0.0"
           echo "Pinned GitHub Actions package lockfiles verified."
           echo "XCODEGEN_LOCK_DIR=$LOCK_DIR" >> "$GITHUB_ENV"
 
