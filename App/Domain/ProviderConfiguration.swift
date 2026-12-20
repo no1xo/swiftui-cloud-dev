@@ -1,6 +1,6 @@
 import Foundation
 
-enum AIProvider: String, CaseIterable, Codable, Sendable {
+enum AIProvider: String, CaseIterable, Codable, Hashable, Sendable {
     case openAI
     case gemini
     case claude
