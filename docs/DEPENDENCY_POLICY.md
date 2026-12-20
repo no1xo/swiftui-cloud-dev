@@ -96,7 +96,7 @@ Runner/toolchain policy:
 Remaining controls:
 - The point-in-time inventory is maintained in `docs/BUILD_DEPENDENCY_INVENTORY.md`.
 - XcodeGen 2.49.1 source/tag, MIT license, release asset checksum, and license files for all 11 resolved pins were inspected and recorded.
-- Full SBOM and OSV JSON files are generated in the runner workspace but are not retained after the job. The workflow summary retains the SBOM component list and counts. Persistent SBOM retention without adding an unreviewed artifact-upload dependency remains open.
+- Full SPDX JSON, CycloneDX JSON, and OSV result JSON are embedded as machine-readable code blocks in the GitHub Actions run summary. They are retained with the run without adding an artifact-upload action, but are not separate downloadable files.
 - The current repository tree contains no vendored third-party source or checked-in binary frameworks/XCFrameworks. Recheck this on every release and when the tree changes.
 - The simulator policy decision is documented: keep the current first-available-iPhone selection until a supported fixed device matrix is established and verified against the required Xcode runner.
 - Never allow dependency updates to bypass build, static analysis, tests, SBOM generation, vulnerability scanning, and review.
@@ -133,11 +133,11 @@ Verified on branch `scaffold/ios-app`:
 - No third-party GitHub Action is invoked by the current workflows; native Git replaces checkout and no artifact-upload action is used.
 - CI generated SPDX and CycloneDX SBOMs with 12 entries each and OSV-Scanner reported no known vulnerabilities in the XcodeGen package graph.
 - zizmor workflow audit passed.
-- Successful iOS CI run `50659821877` used runner image `macos-26-arm64` version `20261215.0569.1`, Xcode 26.6 build 17F113, and Swift 6.3.3; static analysis passed and 88 tests passed with zero failures.
-- Successful supply-chain audit run `50659821918` used Ubuntu 24.04.5 LTS image `20261129.29.1`.
+- Successful iOS CI run `50660189545` used runner image `macos-26-arm64` version `20261215.0569.1`, Xcode 26.6 build 17F113, and Swift 6.3.3; static analysis passed and 88 tests passed with zero failures.
+- Successful supply-chain audit run `50660189519` used Ubuntu 24.04.5 LTS image `20261129.29.1`.
 
 Not yet evidenced:
-- Persistent retention of the full SPDX/CycloneDX SBOM and OSV JSON reports; current CI only retains the package summary in the run summary.
+- Separate downloadable artifact files for the SPDX/CycloneDX SBOM and OSV JSON; the full machine-readable documents are already retained in the Actions run summary.
 - A fixed simulator model/device matrix.
 - Bit-for-bit reproducibility across hosted runner image revisions.
 - Exhaustive vulnerability scanning of Apple SDKs, hosted-runner image contents, and the scanner binaries' own transitive build dependencies.
