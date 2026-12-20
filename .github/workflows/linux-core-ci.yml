@@ -11,9 +11,6 @@ on:
       - "Tests/SwiftUICloudDevCoreTests/**"
       - "Package.swift"
       - ".github/workflows/**"
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -25,13 +22,12 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: SwiftPM build and tests (Linux / Swift 6.3.3)
-    runs-on: ubuntu-24.04
-    container: swift:6.3.3-noble
-    timeout-minutes: 20
+    name: SwiftPM build and tests (blacker / Swift 6.3.3 container)
+    runs-on: [self-hosted, linux, x64, blacker]
+    timeout-minutes: 30
 
     steps:
-      - name: Check out repository with Git
+      - name: Check out exact triggering revision
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,16 +46,20 @@ jobs:
           git remote remove origin
           unset GH_TOKEN AUTH_HEADER
 
-      - name: Verify Swift toolchain
+      - name: Verify Docker and pinned Swift image
         shell: bash
         run: |
           set -euo pipefail
-          swift --version
-          swift --version | grep -F "Swift version 6.3.3"
-          swift package dump-package >/dev/null
+          command -v docker
+          docker info --format 'Docker server: {{.ServerVersion}}'
+          docker run --rm --pull=always swift:6.3.3-noble swift --version
 
-      - name: Build and test portable core
+      - name: Build and test portable core in pinned Swift container
         shell: bash
         run: |
           set -euo pipefail
-          swift test --package-path .
+          docker run --rm --pull=always \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            swift:6.3.3-noble \
+            bash -lc 'set -euo pipefail; swift package dump-package >/dev/null; swift test --package-path .'
