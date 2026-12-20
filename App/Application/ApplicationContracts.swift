@@ -83,6 +83,12 @@ enum ChatEvent: Equatable, Sendable {
 
 /// Presentation-facing application boundary. Views depend on this protocol,
 /// not on provider or inference adapter implementations.
+/// Async boundary for user-mediated tool approval. The UI implements this
+/// protocol; the application layer depends only on the Sendable contract.
+protocol ToolApprovalRequesting: Sendable {
+    func requestApproval(for prepared: PreparedToolCall) async -> Bool
+}
+
 protocol SendMessageUseCase: Sendable {
     func send(_ command: SendMessageCommand) -> AsyncThrowingStream<ChatEvent, Error>
     func cancel(conversationID: UUID) async
