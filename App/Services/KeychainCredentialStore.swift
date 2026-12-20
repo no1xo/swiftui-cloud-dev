@@ -7,9 +7,16 @@ enum CredentialStoreError: Error, Equatable {
     case keychainFailure(OSStatus)
 }
 
+protocol CredentialStoring {
+    @discardableResult
+    func save(_ credential: String, reference: String) throws -> String
+    func read(reference: String) throws -> String
+    func delete(reference: String) throws
+}
+
 /// Stores provider secrets in the device-only Keychain.
 /// Callers persist only the returned opaque reference, never the secret.
-final class KeychainCredentialStore {
+final class KeychainCredentialStore: CredentialStoring {
     private let service: String
 
     init(service: String = Bundle.main.bundleIdentifier ?? "com.no1xo.SwiftUICloudDev") {
@@ -22,11 +29,10 @@ final class KeychainCredentialStore {
             throw CredentialStoreError.emptyCredential
         }
 
-        let account = reference as CFString
         let baseQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: reference as CFString,
             kSecAttrSynchronizable as String: false
         ]
         let attributes: [String: Any] = [
