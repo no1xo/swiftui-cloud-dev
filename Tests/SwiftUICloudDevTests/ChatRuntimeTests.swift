@@ -40,9 +40,14 @@ final class ChatRuntimeTests: XCTestCase {
         ])
     }
 
-    func testRuntimePassesCompleteConversationHistoryWithoutMessageCountCap() async throws {
+    func testRuntimePassesCompleteSQLiteConversationHistoryWithoutMessageCountCap() async throws {
         let conversationID = UUID()
-        let repository = InMemoryConversationRepository()
+        let databaseDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ChatRuntimeSQLiteHistoryTests", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let databaseURL = databaseDirectory.appendingPathComponent("conversations.sqlite")
+        defer { try? FileManager.default.removeItem(at: databaseDirectory) }
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
         let existingMessages = (0..<300).map { index in
             ConversationMessage(
                 role: index.isMultiple(of: 2) ? .user : .assistant,
