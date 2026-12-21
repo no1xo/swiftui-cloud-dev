@@ -22,7 +22,7 @@ on:
       - "Tests/SwiftUICloudDevTests/CompositionRootApprovalTests.swift"
       - "Tests/SwiftUICloudDevTests/OpenAIChatCompletionsEngineTests.swift"
       - "Package.swift"
-      - ".github/workflows/**"
+      - ".github/workflows/linux-core-ci.yml"
   workflow_dispatch:
 
 permissions:

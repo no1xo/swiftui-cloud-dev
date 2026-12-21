@@ -11,7 +11,7 @@ on:
       - "Package.swift"
       - "Package.resolved"
       - "*.xcconfig"
-      - ".github/workflows/**"
+      - ".github/workflows/ios-ci.yml"
   pull_request:
     branches:
       - main

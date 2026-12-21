@@ -8,7 +8,7 @@ on:
       - "App/**"
       - "Tests/**"
       - "project.yml"
-      - ".github/workflows/**"
+      - ".github/workflows/linux-ios-compat-ci.yml"
   workflow_dispatch:
 
 permissions:
@@ -36,8 +36,49 @@ jobs:
         timeout-minutes: 8
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \
+          # The hosted image includes a Microsoft APT source that can return
+          # HTTP 403 independently of Ubuntu's signed package mirrors. Keep
+          # Ubuntu source stanzas, excluding only that unavailable vendor.
+          APT_SOURCEPARTS="$RUNNER_TEMP/isim-apt-sourceparts"
+          mkdir -p "$APT_SOURCEPARTS"
+          python3 - "$APT_SOURCEPARTS" <<'PY'
+          import pathlib
+          import sys
+
+          destination = pathlib.Path(sys.argv[1])
+          source_dir = pathlib.Path("/etc/apt/sources.list.d")
+          copied = 0
+          for source in sorted(source_dir.iterdir()):
+              if source.suffix not in {".list", ".sources"} or not source.is_file():
+                  continue
+              content = source.read_text()
+              if source.suffix == ".sources":
+                  # Deb822 source files can contain multiple independent stanzas.
+                  stanzas = [part for part in content.split("\\n\\n") if part.strip()]
+                  kept = [part for part in stanzas if "packages.microsoft.com" not in part.lower()]
+                  content = "\\n\\n".join(kept)
+              else:
+                  content = "\\n".join(
+                      line for line in content.splitlines()
+                      if "packages.microsoft.com" not in line.lower()
+                  )
+              if content.strip():
+                  (destination / source.name).write_text(content + "\\n")
+                  copied += 1
+
+          if copied == 0:
+              raise SystemExit("No usable signed APT source files remain after filtering.")
+          if not any("ubuntu" in path.read_text().lower() or "mirror+file:" in path.read_text().lower()
+                     for path in destination.iterdir()):
+              raise SystemExit("Ubuntu package source was not preserved; refusing to continue.")
+          print(f"Retained {copied} APT source files; Microsoft source excluded.")
+          PY
+          APT_OPTIONS=(
+            -o Dir::Etc::sourcelist=/dev/null
+            -o "Dir::Etc::sourceparts=$APT_SOURCEPARTS"
+          )
+          sudo apt-get "${APT_OPTIONS[@]}" update
+          sudo apt-get "${APT_OPTIONS[@]}" install --no-install-recommends -y \
             adwaita-icon-theme \
             libadwaita-1-0 \
             libfontconfig1 \
