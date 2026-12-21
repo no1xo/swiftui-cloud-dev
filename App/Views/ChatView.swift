@@ -293,8 +293,7 @@ struct ChatView: View {
                     }
                 }
             } catch {
-                if let index = messages.firstIndex(where: { $0.id == assistantID }),
-                   messages[index].content.isEmpty {
+                if let index = messages.firstIndex(where: { $0.id == assistantID }) {
                     messages.remove(at: index)
                 }
                 errorMessage = error.localizedDescription
