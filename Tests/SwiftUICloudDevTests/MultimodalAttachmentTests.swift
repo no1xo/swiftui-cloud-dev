@@ -136,6 +136,62 @@ final class MultimodalAttachmentTests: XCTestCase {
         }
     }
 
+    func testSecurityScopedAccessDenialNeverRunsOperationOrStopsAccess() {
+        let url = URL(fileURLWithPath: "/tmp/denied.txt")
+        var operationCalled = false
+        var stopCalls = 0
+
+        XCTAssertThrowsError(
+            try SecurityScopedFileAccess.withAccess(
+                to: url,
+                startAccessing: { _ in false },
+                stopAccessing: { _ in stopCalls += 1 },
+                operation: { operationCalled = true }
+            )
+        ) { error in
+            XCTAssertEqual(error as? AttachmentValidationError, .inaccessibleFile)
+        }
+
+        XCTAssertFalse(operationCalled)
+        XCTAssertEqual(stopCalls, 0)
+    }
+
+    func testSecurityScopedAccessStopsExactlyOnceAfterSuccessfulOperation() throws {
+        let url = URL(fileURLWithPath: "/tmp/allowed.txt")
+        var startCalls = 0
+        var stopCalls = 0
+
+        let result = try SecurityScopedFileAccess.withAccess(
+            to: url,
+            startAccessing: { _ in startCalls += 1; return true },
+            stopAccessing: { _ in stopCalls += 1 },
+            operation: { "read" }
+        )
+
+        XCTAssertEqual(result, "read")
+        XCTAssertEqual(startCalls, 1)
+        XCTAssertEqual(stopCalls, 1)
+    }
+
+    func testSecurityScopedAccessStopsExactlyOnceWhenOperationThrows() {
+        enum ReadFailure: Error { case failed }
+        let url = URL(fileURLWithPath: "/tmp/failing.txt")
+        var stopCalls = 0
+
+        XCTAssertThrowsError(
+            try SecurityScopedFileAccess.withAccess(
+                to: url,
+                startAccessing: { _ in true },
+                stopAccessing: { _ in stopCalls += 1 },
+                operation: { throw ReadFailure.failed }
+            )
+        ) { error in
+            XCTAssertTrue(error is ReadFailure)
+        }
+
+        XCTAssertEqual(stopCalls, 1)
+    }
+
     private func attachment(kind: AttachmentKind, mimeType: String) -> ChatAttachment {
         ChatAttachment(
             fileName: "sample.\(kind.rawValue)",
