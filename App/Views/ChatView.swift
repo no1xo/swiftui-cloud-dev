@@ -9,6 +9,7 @@ struct ChatView: View {
     @ObservedObject var webSearchSettings: WebSearchSettingsRepository
     @ObservedObject var toolCallingApprovals: ModelToolCallingApprovalRepository
 
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("activeConversationID.v1") private var activeConversationID = UUID().uuidString
     @State private var selectedConnectionID: UUID?
     @State private var selectedModelID: String?
@@ -18,6 +19,7 @@ struct ChatView: View {
     @State private var isLoadingModels = false
     @State private var modelRefreshRequestID = UUID()
     @State private var isSending = false
+    @State private var activeSendTask: Task<Void, Never>?
     @State private var errorMessage: String?
     @State private var latestUsage: InferenceUsage?
     @State private var archiveDocument = ConversationArchiveDocument(data: Data())
@@ -207,6 +209,14 @@ struct ChatView: View {
         .task {
             await loadConversation()
             await refreshModels()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                cancelActiveSend()
+            }
+        }
+        .onDisappear {
+            cancelActiveSend()
         }
         .onChange(of: selectedConnectionID) { _, _ in
             selectedModelID = nil
@@ -510,8 +520,11 @@ struct ChatView: View {
         isSending = true
 
         let conversationID = UUID(uuidString: activeConversationID) ?? UUID()
-        Task {
-            defer { isSending = false }
+        let sendTask = Task {
+            defer {
+                isSending = false
+                activeSendTask = nil
+            }
             do {
                 let searchConfiguration = webSearchSettings.configuration
                 let searchExecutor = searchConfiguration.map {
@@ -568,6 +581,12 @@ struct ChatView: View {
                 errorMessage = error.localizedDescription
             }
         }
+        activeSendTask = sendTask
+    }
+
+    private func cancelActiveSend() {
+        activeSendTask?.cancel()
+        activeSendTask = nil
     }
 
     private func appendAssistantDelta(_ delta: String, id: UUID) {
