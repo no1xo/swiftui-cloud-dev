@@ -106,7 +106,7 @@ private struct FactoryOpenAITransport: OpenAIStreamingTransport {
     func events(for request: URLRequest) -> AsyncThrowingStream<OpenAIStreamingTransportEvent, Error> {
         capture?.append(request)
         return AsyncThrowingStream { continuation in
-            continuation.yield(.response(statusCode: 200, headers: [:]))
+            continuation.yield(.response(statusCode: 200, headers: ["content-type": "text/event-stream"]))
             continuation.yield(.line(#"data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"#))
             continuation.yield(.line(""))
             continuation.yield(.line("data: [DONE]"))

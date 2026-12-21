@@ -455,7 +455,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
 
     func testRejectsMalformedToolCallStream() async {
         let events: [OpenAIStreamingTransportEvent] = [
-            .response(statusCode: 200, headers: [:]),
+            .response(statusCode: 200, headers: ["content-type": "text/event-stream"]),
             .line(#"data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_bad","function":{"name":"lookup","arguments":"{"}}]}}]}"#),
             .line(""),
             .line(#"data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}"#),
