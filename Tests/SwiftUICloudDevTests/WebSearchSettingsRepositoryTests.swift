@@ -70,3 +70,26 @@ final class WebSearchSettingsRepositoryTests: XCTestCase {
         return defaults
     }
 }
+
+final class WebSearchEndpointDiagnosticTests: XCTestCase {
+    func testDiagnosticsDoNotExposeArbitraryTransportErrorDetails() {
+        let secret = "https://user:secret@example.com/private?token=hidden"
+        let error = NSError(domain: "PrivateSearchEndpoint", code: 42,
+                            userInfo: [NSLocalizedDescriptionKey: "Request to \(secret) failed"])
+        let message = WebSearchEndpointDiagnostic.message(for: error)
+        XCTAssertEqual(message, "Uç nokta yanıtı doğrulanamadı.")
+        XCTAssertFalse(message.contains(secret))
+        XCTAssertFalse(message.contains("PrivateSearchEndpoint"))
+    }
+
+    func testTimeoutAndHTTPStatusHaveStableSafeDiagnostics() {
+        XCTAssertEqual(WebSearchEndpointDiagnostic.message(for: URLError(.timedOut)),
+                       "Uç nokta zamanında yanıt vermedi.")
+        XCTAssertEqual(WebSearchEndpointDiagnostic.message(for: WebSearchError.httpStatus(503)),
+                       "Uç nokta HTTP 503 yanıtı verdi.")
+    }
+
+    func testCancellationDiagnosticIsStable() {
+        XCTAssertEqual(WebSearchEndpointDiagnostic.message(for: CancellationError()), "Test iptal edildi.")
+    }
+}

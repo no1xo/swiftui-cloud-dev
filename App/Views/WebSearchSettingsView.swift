@@ -90,7 +90,7 @@ struct WebSearchSettingsView: View {
                 endpointTestMessage = "Test iptal edildi."
             } catch {
                 guard !Task.isCancelled else { return }
-                endpointTestMessage = "Test başarısız: uç nokta yanıtı doğrulanamadı (\(error.localizedDescription))."
+                endpointTestMessage = "Test başarısız: " + WebSearchEndpointDiagnostic.message(for: error)
             }
         }
     }

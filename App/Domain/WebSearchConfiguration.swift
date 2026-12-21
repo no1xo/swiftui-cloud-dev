@@ -78,3 +78,32 @@ enum WebSearchToolContract {
         capability: .readOnly
     )
 }
+
+/// Converts endpoint-test failures into stable, non-sensitive UI diagnostics.
+/// Never forwards arbitrary URLSession or NSError descriptions to the interface.
+enum WebSearchEndpointDiagnostic {
+    static func message(for error: Error) -> String {
+        if error is CancellationError { return "Test iptal edildi." }
+        if let searchError = error as? WebSearchError {
+            switch searchError {
+            case .invalidConfiguration: return "Uç nokta ayarları geçersiz."
+            case .invalidQuery: return "Test sorgusu geçersiz."
+            case .responseTooLarge: return "Uç nokta yanıtı izin verilen boyutu aştı."
+            case .invalidResponse: return "Uç nokta beklenen JSON yanıt biçimini döndürmedi."
+            case .httpStatus(let status): return "Uç nokta HTTP \(status) yanıtı verdi."
+            }
+        }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut: return "Uç nokta zamanında yanıt vermedi."
+            case .notConnectedToInternet: return "İnternet bağlantısı yok."
+            case .cannotFindHost, .dnsLookupFailed: return "Uç nokta sunucusunun adresi bulunamadı."
+            case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+                 .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot:
+                return "Uç noktanın güvenli bağlantısı doğrulanamadı."
+            default: return "Uç noktayla bağlantı kurulamadı."
+            }
+        }
+        return "Uç nokta yanıtı doğrulanamadı."
+    }
+}
