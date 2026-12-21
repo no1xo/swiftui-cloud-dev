@@ -105,6 +105,13 @@ struct ContentView: View {
                     }
 
                     NavigationLink {
+                        PrivacyDataFlowView()
+                    } label: {
+                        Label("Veri ve gizlilik", systemImage: "hand.raised")
+                    }
+                    .accessibilityIdentifier("dashboard.privacyDataFlow")
+
+                    NavigationLink {
                         ProviderConnectionsView(repository: providerRepository)
                     } label: {
                         Label {
