@@ -158,10 +158,44 @@ final class PersistenceBackendPrototypeTests: XCTestCase {
         for kind in BackendKind.allCases {
             let directory = temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
-            let legacy = fixture(
+            let base = Date(timeIntervalSince1970: 1_700_000_000)
+            let messages = [
+                ConversationMessage(
+                    id: UUID(uuidString: "00000000-0000-4000-8000-000000000012")!,
+                    role: .assistant,
+                    content: "same timestamp, higher identifier",
+                    createdAt: base
+                ),
+                ConversationMessage(
+                    id: UUID(uuidString: "00000000-0000-4000-8000-000000000011")!,
+                    role: .user,
+                    content: "same timestamp, lower identifier",
+                    createdAt: base
+                ),
+                ConversationMessage(
+                    id: UUID(uuidString: "00000000-0000-4000-8000-000000000022")!,
+                    role: .assistant,
+                    content: "later timestamp, higher identifier",
+                    createdAt: base.addingTimeInterval(1)
+                ),
+                ConversationMessage(
+                    id: UUID(uuidString: "00000000-0000-4000-8000-000000000021")!,
+                    role: .user,
+                    content: "later timestamp, lower identifier",
+                    createdAt: base.addingTimeInterval(1)
+                )
+            ].sorted {
+                if $0.createdAt != $1.createdAt {
+                    return $0.createdAt < $1.createdAt
+                }
+                return $0.id.uuidString < $1.id.uuidString
+            }
+            let legacy = Conversation(
                 id: UUID(uuidString: "00000000-0000-4000-8000-000000000010")!,
                 title: "Legacy conversation",
-                messageCount: 4
+                createdAt: base,
+                updatedAt: base.addingTimeInterval(1),
+                messages: messages
             )
 
             switch kind {
@@ -189,45 +223,67 @@ final class PersistenceBackendPrototypeTests: XCTestCase {
 
     func testBoundedPersistenceComparisonRecordsOperationalMetrics() async throws {
         for kind in BackendKind.allCases {
-            let directory = temporaryDirectory()
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let backend = try makeBackend(kind, directory: directory)
-            let conversations = (0..<100).map { index in
-                fixture(
-                    id: UUID(),
-                    title: "Benchmark conversation \(index)",
-                    messageCount: 3,
-                    base: Date(timeIntervalSince1970: 1_700_100_000 + Double(index * 10))
-                )
+            var saveSamples: [Double] = []
+            var summarySamples: [Double] = []
+            var lookupSamples: [Double] = []
+            var storeSizeSamples: [Double] = []
+            var archiveSizes: [Int] = []
+
+            for run in 0..<3 {
+                let directory = temporaryDirectory()
+                defer { try? FileManager.default.removeItem(at: directory) }
+                let backend = try makeBackend(kind, directory: directory)
+                let conversations = (0..<100).map { index in
+                    fixture(
+                        id: UUID(),
+                        title: "Benchmark conversation \(index)",
+                        messageCount: 3,
+                        base: Date(timeIntervalSince1970: 1_700_100_000 + Double(index * 10))
+                    )
+                }
+
+                let writeStart = ProcessInfo.processInfo.systemUptime
+                for conversation in conversations {
+                    try await backend.save(conversation)
+                }
+                saveSamples.append((ProcessInfo.processInfo.systemUptime - writeStart) * 1_000)
+
+                let summaryStart = ProcessInfo.processInfo.systemUptime
+                let summaries = try await backend.summaries()
+                summarySamples.append((ProcessInfo.processInfo.systemUptime - summaryStart) * 1_000)
+                XCTAssertEqual(summaries.count, conversations.count)
+
+                let lookupStart = ProcessInfo.processInfo.systemUptime
+                for conversation in conversations.prefix(10) {
+                    let loaded = try await backend.conversation(id: conversation.id)
+                    XCTAssertEqual(loaded, conversation)
+                }
+                lookupSamples.append((ProcessInfo.processInfo.systemUptime - lookupStart) * 1_000)
+
+                let archive = try await backend.exportArchive()
+                archiveSizes.append(archive.count)
+                storeSizeSamples.append(Double(directorySize(at: directory)))
+                print("PERSISTENCE_METRIC_SAMPLE backend=\(kind.label) run=\(run + 1) archive_bytes=\(archive.count)")
             }
 
-            let writeStart = ProcessInfo.processInfo.systemUptime
-            for conversation in conversations {
-                try await backend.save(conversation)
-            }
-            let writeMilliseconds = (ProcessInfo.processInfo.systemUptime - writeStart) * 1_000
-
-            let summaryStart = ProcessInfo.processInfo.systemUptime
-            let summaries = try await backend.summaries()
-            let summaryMilliseconds = (ProcessInfo.processInfo.systemUptime - summaryStart) * 1_000
-            XCTAssertEqual(summaries.count, conversations.count)
-
-            let lookupStart = ProcessInfo.processInfo.systemUptime
-            for conversation in conversations.prefix(10) {
-                let loaded = try await backend.conversation(id: conversation.id)
-                XCTAssertEqual(loaded, conversation)
-            }
-            let lookupMilliseconds = (ProcessInfo.processInfo.systemUptime - lookupStart) * 1_000
-
-            let archive = try await backend.exportArchive()
-            let storeBytes = directorySize(at: directory)
+            XCTAssertEqual(Set(archiveSizes).count, 1, "\(kind.label) archive size must be stable across runs.")
             print(
-                "PERSISTENCE_METRIC backend=\(kind.label) records=100 messages=300 " +
-                "save_ms=\(writeMilliseconds) summaries_ms=\(summaryMilliseconds) " +
-                "lookup10_ms=\(lookupMilliseconds) archive_bytes=\(archive.count) " +
-                "store_directory_bytes=\(storeBytes)"
+                "PERSISTENCE_METRIC_MEDIAN backend=\(kind.label) runs=3 records=100 messages=300 " +
+                "save_ms=\(median(saveSamples)) summaries_ms=\(median(summarySamples)) " +
+                "lookup10_ms=\(median(lookupSamples)) archive_bytes=\(archiveSizes[0]) " +
+                "store_directory_bytes=\(Int(median(storeSizeSamples)))"
             )
         }
+    }
+
+    private func median(_ values: [Double]) -> Double {
+        let sorted = values.sorted()
+        guard !sorted.isEmpty else { return 0 }
+        let middle = sorted.count / 2
+        if sorted.count.isMultiple(of: 2) {
+            return (sorted[middle - 1] + sorted[middle]) / 2
+        }
+        return sorted[middle]
     }
 
     private func makeBackend(
