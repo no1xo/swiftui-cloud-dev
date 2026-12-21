@@ -132,6 +132,7 @@ enum ChatApplicationError: Error, Equatable {
     case networkUnavailable
     case providerUnavailable(retryAfterSeconds: Int?)
     case invalidProviderResponse
+    case responseTruncated
     case unsupportedInferenceRequest
     case resourcesUnavailable
     case inferenceFailed
