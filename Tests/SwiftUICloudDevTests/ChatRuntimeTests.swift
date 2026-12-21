@@ -110,29 +110,72 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertNil(stored)
     }
 
-    func testRuntimeRejectsToolCallsUntilApprovalAndExecutionPipelineExists() async throws {
+    func testRuntimeExecutesApprovedToolAndContinuesInferenceWithToolResult() async throws {
         let conversationID = UUID()
         let repository = InMemoryConversationRepository()
+        let definition = ToolDefinition(
+            name: "lookup",
+            description: "Looks up a test value.",
+            inputSchema: .object([
+                "type": .string("object"),
+                "properties": .object([
+                    "query": .object(["type": .string("string")])
+                ]),
+                "required": .array([.string("query")]),
+                "additionalProperties": .bool(false)
+            ]),
+            capability: .externalSideEffect
+        )
         let call = ToolCall(
             callID: "call-1",
-            name: "external_action",
-            arguments: .object([:])
+            name: "lookup",
+            arguments: .object(["query": .string("swift")])
         )
-        let dependencies = AppCompositionRoot.makeDependencies(
-            engine: DeterministicInferenceEngine(events: [.toolCall(call), .completed(.toolCalls)]),
+        let engine = RetrySequenceInferenceEngine(outcomes: [
+            .events([.toolCall(call), .completed(.toolCalls)]),
+            .events([.textDelta("The lookup result was processed."), .completed(.stop)])
+        ])
+        let executor = RecordingRuntimeToolExecutor()
+        let approval = RuntimeToolApprovalRecorder()
+        let runtime = ChatRuntime(
+            engine: engine,
             conversations: repository,
-            resources: FixedResourceMonitor(condition: .nominal)
+            resources: FixedResourceMonitor(condition: .nominal),
+            registeredTools: [definition],
+            toolUseEnabled: true,
+            toolExecutor: executor,
+            requestApproval: { prepared in await approval.approve(prepared) }
         )
 
-        do {
-            for try await _ in dependencies.sendMessage.send(validCommand(conversationID: conversationID)) {}
-            XCTFail("Unapproved tool calls must not execute.")
-        } catch let error as ChatApplicationError {
-            XCTAssertEqual(error, .toolExecutionFailed)
+        var received: [ChatEvent] = []
+        for try await event in runtime.send(validCommand(conversationID: conversationID)) {
+            received.append(event)
         }
 
+        XCTAssertEqual(received.first, .toolApprovalRequired(call))
+        guard case .completed(let assistantMessage)? = received.last else {
+            return XCTFail("Expected the assistant to continue and complete after tool execution.")
+        }
+        XCTAssertEqual(assistantMessage.content, "The lookup result was processed.")
+
+        let approvalRequests = await approval.recordedRequests()
+        XCTAssertEqual(approvalRequests.count, 1)
+        XCTAssertEqual(approvalRequests.first?.call, call)
+        XCTAssertEqual(approvalRequests.first?.approvalRequirement, .userConfirmation)
+
+        let executedCalls = await executor.recordedCalls()
+        XCTAssertEqual(executedCalls, [call])
+
+        let requests = engine.capturedRequests
+        XCTAssertEqual(requests.count, 2)
+        let continuationMessages = requests[1].messages
+        XCTAssertEqual(continuationMessages.suffix(2).map(\.role), [.assistant, .tool])
+        XCTAssertEqual(continuationMessages.last?.toolCallID, call.callID)
+        XCTAssertEqual(continuationMessages.last?.content, "lookup-result")
+
         let stored = try await repository.conversation(id: conversationID)
-        XCTAssertEqual(stored?.messages.map(\.role), [.user])
+        XCTAssertEqual(stored?.messages.map(\.role), [.user, .assistant])
+        XCTAssertEqual(stored?.messages.last?.content, assistantMessage.content)
     }
 
     func testRuntimeRejectsConcurrentRequestForSameConversation() async throws {
@@ -491,6 +534,28 @@ final class ChatRuntimeTests: XCTestCase {
     }
 }
 
+private actor RecordingRuntimeToolExecutor: ToolExecuting {
+    private var calls: [ToolCall] = []
+
+    func execute(_ call: ToolCall) async throws -> ToolResult {
+        calls.append(call)
+        return ToolResult(callID: call.callID, content: "lookup-result", isError: false)
+    }
+
+    func recordedCalls() -> [ToolCall] { calls }
+}
+
+private actor RuntimeToolApprovalRecorder {
+    private var requests: [PreparedToolCall] = []
+
+    func approve(_ prepared: PreparedToolCall) -> Bool {
+        requests.append(prepared)
+        return true
+    }
+
+    func recordedRequests() -> [PreparedToolCall] { requests }
+}
+
 private final class RetrySequenceInferenceEngine: InferenceEngine, @unchecked Sendable {
     enum Outcome {
         case failure(InferenceEngineError)
@@ -501,6 +566,7 @@ private final class RetrySequenceInferenceEngine: InferenceEngine, @unchecked Se
     private let outcomes: [Outcome]
     private let lock = NSLock()
     private var calls = 0
+    private var requests: [InferenceRequest] = []
 
     init(outcomes: [Outcome]) {
         self.outcomes = outcomes
@@ -512,8 +578,13 @@ private final class RetrySequenceInferenceEngine: InferenceEngine, @unchecked Se
         lock.withLock { calls }
     }
 
+    var capturedRequests: [InferenceRequest] {
+        lock.withLock { requests }
+    }
+
     func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
         let outcome = lock.withLock { () -> Outcome in
+            requests.append(request)
             let index = calls
             calls += 1
             return index < outcomes.count ? outcomes[index] : .failure(.invalidResponse)
