@@ -98,7 +98,7 @@ final class ConversationContextPlannerTests: XCTestCase {
             tokenCounter: FixedConversationTokenCounter()
         )
 
-        XCTAssertEqual(selection.messages.map(\\.content), [
+        XCTAssertEqual(selection.messages.map(\.content), [
             "system", "old answer", "latest user"
         ])
         XCTAssertEqual(selection.omittedMessageIDs, [messages[1].id])
