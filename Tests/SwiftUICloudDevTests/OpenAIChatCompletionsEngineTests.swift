@@ -397,7 +397,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
     func testUntrustedHTTPErrorDetailsNeverEscapeProviderNeutralMapping() async {
         let selectedConnection = connection()
         let secret = "https://user:secret@example.test/private?token=hidden"
-        let providerBody = #"{"error":{"message":"Request failed: \(secret)","type":"invalid_request_error","code":"invalid_api_key"}}"#
+        let providerBody = #"{"error":{"message":"Request failed: \#(secret)","type":"invalid_request_error","code":"invalid_api_key"}}"#
         let transport = StubOpenAIStreamingTransport([
             .response(statusCode: 401, headers: [
                 "www-authenticate": "Bearer realm=\"\(secret)\"",
