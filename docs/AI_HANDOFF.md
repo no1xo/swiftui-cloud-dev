@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 **Active development branch:** `scaffold/ios-app`  
-**Current source implementation HEAD:** `21b5d130753eb2e7d45818a39d2cd9a603af92d1` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
+**Current source implementation HEAD:** `deaa76cd21505a78097f196f756554c9603449e6` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
 **Handoff update:** User explicitly directed uninterrupted development until both P3 and P4 are fully complete; P3 is active. P3/P4 integrated implementation is at `776c6aa`. Exact-commit Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis and is running XCTest, with Simulator install/launch pending.  
 **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
@@ -816,3 +816,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `776c6aa1feb8e2553fc2b6934d3c79075167a9ab` | Corrected attachment validation ordering: per-file and aggregate limits are checked before signature parsing; attachment identifiers and payloads must be unique; only user messages may own attachments. Added recovery-backup BLOB restoration and focused regressions. Exact Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis, with XCTest in progress and Simulator install/launch pending. No full macOS workflow success is claimed yet. |
 
 | 2026-12-21 | `21b5d130753eb2e7d45818a39d2cd9a603af92d1` | Corrected SQLite attachment persistence/recovery tests to avoid strict whole-`Conversation` equality across SQLite REAL timestamp round-trips. The prior macOS run `50807506324` showed attachment BLOB values and IDs restored but failed whole-object equality due timestamp precision; tests now assert stable IDs, titles, message content, attachment identity and bytes. Current exact CI: iOS `50809055730` in progress, isim `50809055802` queued. |
+
+| 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | Corrected recovery-test Swift key-path escaping by using explicit closure projections. The previous exact macOS run `50809055730` failed at test compilation only; no application-source regression. Current exact CI: iOS `50809501532` in progress, isim `50809501586` pending. |
