@@ -110,6 +110,7 @@ enum AttachmentLimits {
 }
 
 enum AttachmentValidationError: Error, Equatable, LocalizedError {
+    case inaccessibleFile
     case emptyFileName
     case invalidFileName
     case emptyFile
@@ -123,6 +124,7 @@ enum AttachmentValidationError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case .inaccessibleFile: return "Dosya için güvenli erişim izni alınamadı. Dosyayı yeniden seçin."
         case .emptyFileName: return "Dosya adı boş olamaz."
         case .invalidFileName: return "Dosya adı kontrol karakteri içeremez ve 255 baytı aşamaz."
         case .emptyFile: return "Boş dosya gönderilemez."
@@ -170,5 +172,21 @@ enum AttachmentCompatibility {
                 throw AttachmentValidationError.capabilityUnknown(attachment.kind)
             }
         }
+    }
+}
+
+/// Executes file operations only while a security-scoped URL is accessible.
+enum SecurityScopedFileAccess {
+    static func withAccess<T>(
+        to url: URL,
+        startAccessing: (URL) -> Bool,
+        stopAccessing: (URL) -> Void,
+        operation: () throws -> T
+    ) throws -> T {
+        guard startAccessing(url) else {
+            throw AttachmentValidationError.inaccessibleFile
+        }
+        defer { stopAccessing(url) }
+        return try operation()
     }
 }
