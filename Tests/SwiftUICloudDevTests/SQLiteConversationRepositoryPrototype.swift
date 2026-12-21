@@ -293,11 +293,39 @@ actor SQLiteConversationRepositoryPrototype: PersistenceBackendPrototype {
     }
 
     func summaries() async throws -> [ConversationSummary] {
-        let conversations = try allConversations().sorted {
-            if $0.updatedAt != $1.updatedAt { return $0.updatedAt > $1.updatedAt }
-            return $0.id.uuidString < $1.id.uuidString
+        let connection = try requireConnection()
+        let statement = try connection.prepare(
+            """
+            SELECT id, title, updated_at, message_count
+            FROM conversations
+            ORDER BY updated_at DESC, id ASC
+            """
+        )
+        var summaries: [ConversationSummary] = []
+        while try statement.step() == SQLITE_ROW {
+            guard let rawID = statement.string(at: 0),
+                  let id = UUID(uuidString: rawID),
+                  let title = statement.string(at: 1) else {
+                throw PersistencePrototypeError.invalidStoredConversation
+            }
+            guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  title.utf8.count <= Conversation.maximumTitleBytes else {
+                throw PersistencePrototypeError.invalidStoredConversation
+            }
+            let messageCount = statement.integer(at: 3)
+            guard messageCount >= 0 else {
+                throw PersistencePrototypeError.invalidStoredConversation
+            }
+            summaries.append(
+                ConversationSummary(
+                    id: id,
+                    title: title,
+                    updatedAt: Date(timeIntervalSince1970: statement.double(at: 2)),
+                    messageCount: messageCount
+                )
+            )
         }
-        return conversations.map(ConversationSummary.init)
+        return summaries
     }
 
     func save(_ conversation: Conversation) async throws {

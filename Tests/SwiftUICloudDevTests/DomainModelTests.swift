@@ -2,6 +2,22 @@ import XCTest
 @testable import SwiftUICloudDev
 
 final class DomainModelTests: XCTestCase {
+    func testConversationSummaryCanBeBuiltFromRepositoryMetadata() {
+        let id = UUID()
+        let updatedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let summary = ConversationSummary(
+            id: id,
+            title: "Metadata-only summary",
+            updatedAt: updatedAt,
+            messageCount: 42
+        )
+
+        XCTAssertEqual(summary.id, id)
+        XCTAssertEqual(summary.title, "Metadata-only summary")
+        XCTAssertEqual(summary.updatedAt, updatedAt)
+        XCTAssertEqual(summary.messageCount, 42)
+    }
+
     func testModelFormatsExposeGGUFAndMLX() {
         XCTAssertEqual(
             Set(ModelFormat.allCases),

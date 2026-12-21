@@ -230,7 +230,22 @@ actor SwiftDataConversationRepositoryPrototype: PersistenceBackendPrototype {
             if $0.updatedAt != $1.updatedAt { return $0.updatedAt > $1.updatedAt }
             return $0.id < $1.id
         }
-        return try ordered.map { ConversationSummary(try makeConversation(from: $0)) }
+        return try ordered.map { record in
+            guard let id = UUID(uuidString: record.id) else {
+                throw PersistencePrototypeError.invalidStoredConversation
+            }
+            guard !record.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  record.title.utf8.count <= Conversation.maximumTitleBytes,
+                  record.messageCount >= 0 else {
+                throw PersistencePrototypeError.invalidStoredConversation
+            }
+            return ConversationSummary(
+                id: id,
+                title: record.title,
+                updatedAt: record.updatedAt,
+                messageCount: record.messageCount
+            )
+        }
     }
 
     func save(_ conversation: Conversation) async throws {

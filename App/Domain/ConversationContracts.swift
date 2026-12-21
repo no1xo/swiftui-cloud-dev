@@ -92,6 +92,13 @@ struct ConversationSummary: Identifiable, Equatable, Sendable {
         updatedAt = conversation.updatedAt
         messageCount = conversation.messages.count
     }
+
+    init(id: UUID, title: String, updatedAt: Date, messageCount: Int) {
+        self.id = id
+        self.title = title
+        self.updatedAt = updatedAt
+        self.messageCount = messageCount
+    }
 }
 
 enum ConversationSessionState: String, Codable, Sendable {
