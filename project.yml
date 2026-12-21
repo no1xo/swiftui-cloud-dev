@@ -64,8 +64,10 @@ schemes:
     build:
       targets:
         SwiftUICloudDev: all
+        SwiftUICloudDevTests: [test]
         SwiftUICloudDevUITests: [test]
     test:
       config: Debug
       targets:
+        - SwiftUICloudDevTests
         - SwiftUICloudDevUITests
