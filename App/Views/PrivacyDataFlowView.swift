@@ -64,6 +64,7 @@ struct PrivacyDataFlowView: View {
                 Text("Konuşma ve ekleri silmek için Sohbet ekranındaki Arşiv menüsünü açıp “Bu konuşmayı ve eklerini sil” seçeneğini kullanın. Açılan onay penceresinde kalıcı silme işlemini ayrıca onaylayın.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
 
             Section {
                 Text("Bu teknik özet, KVKK aydınlatma metninin, gizlilik politikasının veya kullanım koşullarının yerine geçmez. Yayın öncesinde gerçek yayıncı bilgileri, sağlayıcı aktarım koşulları ve hukuk danışmanı tarafından incelenmiş metinler ayrıca sunulmalıdır.")
