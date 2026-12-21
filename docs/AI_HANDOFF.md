@@ -116,13 +116,14 @@ If a lower-priority source conflicts with a higher-priority one, do not silently
 
 ---
 
-### G8. Runner and tooling fallback — mandatory
+### G8. GitHub-hosted runners only — mandatory
 
-1. If a self-hosted runner, local runner, simulator, build environment, or execution tool is unavailable, do not stop immediately and do not ask the user to install or configure it.
-2. Research viable alternatives using official documentation and current repository/workflow evidence. Prefer existing GitHub-hosted runners, available GitHub Actions workflows, GitHub API/repository tools, portable SwiftPM or Linux compatibility tests, and free/open-source tooling already allowed by the dependency policy.
-3. Compare alternatives for platform fidelity, security, reproducibility, cost, and what each can actually prove. Use the strongest available compliant alternative; never misrepresent Linux/isim evidence as Xcode/macOS simulator or physical-device evidence.
-4. If the exact required environment remains unavailable, complete all independent checks that can be run, preserve the acceptance item as `IMPLEMENTED — AWAITING VERIFICATION` or `BLOCKED`, and record missing evidence and alternatives. Continue with the next independent roadmap item only when dependency order permits.
-5. Do not add a paid runner/service, change GitHub organization/repository settings, expose secrets, weaken workflow permissions, or alter security policy as a workaround.
+1. The user must disable the self-hosted runner. From this decision onward, every CI, build, and test job must use GitHub-hosted runners exclusively. Do not target, wait for, or depend on self-hosted, local, or user-managed runners; never ask the user to reactivate or configure one.
+2. For Xcode/iOS simulator validation, use a compatible GitHub-hosted macOS runner. For portable Swift/SwiftPM/Linux checks, use GitHub-hosted Linux runners.
+3. Inspect workflow runner labels and actual run/job evidence to confirm the runner class. Do not assume every GitHub Actions workflow uses GitHub-hosted infrastructure.
+4. If an existing workflow targets self-hosted infrastructure, research current repository workflows and official GitHub-hosted runner capabilities. Make only the minimum workflow change required by an authorized roadmap item, and only when it does not require paid services, repository/organization settings changes, secrets exposure, weaker permissions, or security-policy changes.
+5. If GitHub-hosted runners cannot provide a required capability, run every independent check they can support, record the exact limitation and alternatives researched, and leave the affected criterion `IMPLEMENTED — AWAITING VERIFICATION` or `BLOCKED`. Never misrepresent Linux/isim evidence as Xcode/macOS simulator or physical-device validation.
+6. Compare platform fidelity, security, reproducibility, cost, and evidence limits. Do not add paid runners/services or weaken workflow permissions as a workaround. Continue independent roadmap work only where dependency order permits.
 
 ## 0. Start here — instructions for the next AI agent
 
@@ -131,7 +132,7 @@ If a lower-priority source conflicts with a higher-priority one, do not silently
 3. The user has authorized autonomous execution of the written roadmap. Never ask for routine approval or clarification. For blocked scope/architecture/dependency decisions, research compliant alternatives and report `BLOCKED` without requesting approval.
 4. Work in one bounded roadmap objective at a time. Record the objective and measurable acceptance criteria in the handoff; implement, run focused tests, inspect the exact diff, commit on the authorized branch, and wait for relevant CI before calling the item verified.
 5. Never report a feature as complete merely because source code exists. Require tests and applicable CI/device evidence. Do not claim physical-device, App Store, security-review, or production readiness without evidence.
-6. Prefer GitHub repository tools and Actions for code changes, commits, and CI. Do not ask the user to paste terminal commands or source code.
+6. Use GitHub repository tools and GitHub-hosted Actions only for code changes, commits, CI, builds, and tests. Self-hosted/local runners are unavailable by user decision. Do not ask the user to paste terminal commands or source code.
 7. Keep changes small. Avoid committing while a relevant CI run is still active when possible: workflow concurrency may cancel older runs.
 8. Do not run large stress, soak, benchmark, or large-dataset tests during ordinary phases. Keep them in the final validation phase unless the user explicitly requests them.
 9. Do not introduce product goals that are not in this handoff or explicitly approved by the user.
@@ -668,5 +669,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 |---|---|---|
 | 2026-12-21 | `afb4902b4c2df3eff6a6fb5c95ef90882d99333c` | Initial consolidated handoff. Captures architecture, current implementation, roadmap, explicit constraints, and current CI failure/in-progress status. |
 | 2026-12-21 | `3b28cd7a2ff0e897d4f3b444c12cd32c82eb7b31` | Added binding AI-agent governance and evidence-backed living status updates. |
-| 2026-12-21 | PENDING | User authorized fully autonomous execution of all written-roadmap steps without routine approval; added mandatory research/use of compliant runner and tooling alternatives when self-hosted/local execution is unavailable. |
+| 2026-12-21 | PENDING | User disabled self-hosted runner; all CI/build/test execution is now restricted to GitHub-hosted macOS/Linux runners. Scheduled development automation updated to enforce hosted-only execution. |
 
