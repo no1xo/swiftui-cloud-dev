@@ -103,12 +103,16 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 await self.execute(command, requestID: requestID, continuation: continuation)
             }
 
-            lock.withLock {
-                guard activeTasks[command.conversationID]?.requestID == requestID else {
-                    task.cancel()
-                    return
+            let cancelBeforeRegistration = lock.withLock {
+                guard activeTasks[command.conversationID]?.requestID == requestID,
+                      terminationReasons[requestID] == nil else {
+                    return true
                 }
                 activeTasks[command.conversationID] = (requestID, task)
+                return false
+            }
+            if cancelBeforeRegistration {
+                task.cancel()
             }
 
             continuation.onTermination = { @Sendable [weak self] _ in

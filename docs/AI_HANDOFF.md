@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
-> **Observed implementation HEAD when written:** `429443f85fa799246f2a982039210e3ac6b42f39`  
+> **Observed implementation HEAD when written:** `19371134fc182b07a110b9f656d5781b32de0a27`  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -275,7 +275,7 @@ The file list above is an orientation map, not a claim that every target feature
 
 ## 3. Current implementation — evidence-based snapshot
 
-Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `429443f85fa799246f2a982039210e3ac6b42f39`; exact-commit CI evidence is recorded below.
+Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `19371134fc182b07a110b9f656d5781b32de0a27`; the latest fully green implementation baseline and the current branch validation are recorded below.
 
 ### 3.1 Implemented foundations
 
@@ -338,7 +338,14 @@ Evidence boundary: all three exact-commit workflows ran on GitHub-hosted runners
 
 Historical P0 failures remain recorded above in the P0 history and are not reclassified as successes. The current P1 timeout commit is green on all three workflows.
 
-**Immediate next engineering task:** strengthen the existing same-conversation request exclusion test into a synchronized multi-request race test. Start eight requests together for one conversation and prove exactly one is accepted while the other seven receive `requestAlreadyRunning`. Keep the change confined to `Tests/SwiftUICloudDevTests/ChatRuntimeTests.swift`, then run the exact-commit GitHub-hosted CI.
+Current branch HEAD validation:
+- Commit `19371134fc182b07a110b9f656d5781b32de0a27` replaces sequential duplicate-send coverage with a synchronized eight-request race test.
+- isim run `50716392599`: **success**; the race test passed and the suite completed with 172 tests, zero failures.
+- macOS run `50716392598`: **success**; Xcode static analysis, 172 XCTest (zero failures), iOS Simulator install, and app launch all passed.
+- Linux Core CI was not triggered because this test-only path is not included in that workflow's path filter.
+- The same-conversation race-test objective is verified on both applicable platforms. Physical-device validation remains outside this evidence.
+
+**Next bounded P1 correction:** close the cancellation-before-worker-registration race in `ChatRuntime.send`. A cancellation can set `terminationReasons[requestID]` and cancel the reservation placeholder before the worker task is installed; task registration must re-check that no termination reason exists and cancel the worker otherwise. Keep the change within the existing state machine and add no new dependency or contract.
 
 ## 4. Repository map
 
@@ -709,3 +716,4 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `be67b955158cd1c7200d1c485bc4f244723fb893` | Removed duplicated trailing content from the isim workflow. Exact-commit Supply Chain (`50713468299`), Linux Core (`50713468427`), macOS iOS CI (`50713468375`), and isim compatibility (`50713468364`) all passed. P0 verified; macOS simulator install/launch and targeted XCTest passed. Historical failed runs retained with evidence limits. |
 | 2026-12-21 | `498a4b2dbe3d7d389d29d06529597c29d5dcbd23` | P1 implementation: added bounded per-tool timeout, explicit timeout error semantics, cancellation-aware executor contract, and timeout/recovery regression tests. Exact-commit CI evidence is recorded on the following correction commit. |
 | 2026-12-21 | `429443f85fa799246f2a982039210e3ac6b42f39` | Preserved typed tool-timeout errors through ToolOrchestrator. Exact-commit Linux Core (`50714919224`), isim (`50714919236`), and macOS iOS CI (`50714919214`) all passed; macOS Simulator install/launch passed. P1 timeout acceptance verified; concurrent-send race verification remains next. |
+| 2026-12-21 | `19371134fc182b07a110b9f656d5781b32de0a27` | Replaced sequential duplicate-send coverage with a synchronized eight-way same-conversation request race test. Exact-commit isim (`50716392599`) and macOS iOS CI (`50716392598`) both passed; each ran 172 tests with zero failures, and macOS Simulator install/launch passed. Early cancellation during worker-task registration identified for the next bounded correction. |
