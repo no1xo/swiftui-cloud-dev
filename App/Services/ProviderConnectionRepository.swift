@@ -7,6 +7,7 @@ enum ProviderConnectionRepositoryError: Error, Equatable, LocalizedError {
     case invalidAPIKey
     case invalidBaseURL(String)
     case persistenceFailure
+    case invalidModelMetadata
 
     var errorDescription: String? {
         switch self {
@@ -20,6 +21,8 @@ enum ProviderConnectionRepositoryError: Error, Equatable, LocalizedError {
             return reason
         case .persistenceFailure:
             return "Bağlantı bilgileri güvenli biçimde kaydedilemedi."
+        case .invalidModelMetadata:
+            return "Model yetenekleri veya protokol bilgileri geçersiz."
         }
     }
 }
@@ -115,6 +118,101 @@ final class ProviderConnectionRepository: ObservableObject {
         do {
             let data = try JSONEncoder().encode(value)
             defaults.set(data, forKey: storageKey)
+        } catch {
+            throw ProviderConnectionRepositoryError.persistenceFailure
+        }
+    }
+}
+
+
+/// Persists non-secret endpoint metadata and explicit capability evidence per
+/// connection/model pair. Discovery refreshes descriptive fields but never
+/// overwrites user-confirmed capability settings.
+@MainActor
+final class ModelEndpointMetadataRepository: ObservableObject {
+    @Published private(set) var endpoints: [ModelEndpoint] = []
+
+    private let defaults: UserDefaults
+    private let storageKey: String
+
+    init(
+        defaults: UserDefaults = .standard,
+        storageKey: String = "modelEndpointMetadata.v1"
+    ) {
+        self.defaults = defaults
+        self.storageKey = storageKey
+        if let data = defaults.object(forKey: storageKey) as? Data,
+           let decoded = try? JSONDecoder().decode([ModelEndpoint].self, from: data) {
+            endpoints = decoded
+        }
+    }
+
+    func models(for connectionID: UUID) -> [ModelEndpoint] {
+        endpoints.filter { $0.connectionID == connectionID }
+    }
+
+    @discardableResult
+    func mergeDiscovered(_ discovered: [ModelEndpoint]) throws -> [ModelEndpoint] {
+        guard discovered.allSatisfy({ $0.validationError == nil }),
+              Set(discovered.map { "\($0.connectionID.uuidString)|\($0.modelID)" }).count == discovered.count else {
+            throw ProviderConnectionRepositoryError.invalidModelMetadata
+        }
+
+        let connectionIDs = Set(discovered.map(\\.connectionID))
+        let retained = endpoints.filter { !connectionIDs.contains($0.connectionID) }
+        let merged = discovered.map { fresh -> ModelEndpoint in
+            let stored = endpoints.first(where: {
+                $0.connectionID == fresh.connectionID && $0.modelID == fresh.modelID
+            })
+            let isChatCompletions = fresh.apiProtocol == .openAIChatCompletions
+            let modalities = ModelModalityCapabilities(
+                images: stored?.modalityCapabilities.images ?? fresh.modalityCapabilities.images,
+                videos: isChatCompletions ? .unsupported : (stored?.modalityCapabilities.videos ?? fresh.modalityCapabilities.videos),
+                documents: isChatCompletions ? .unsupported : (stored?.modalityCapabilities.documents ?? fresh.modalityCapabilities.documents)
+            )
+            return ModelEndpoint(
+                id: stored?.id ?? fresh.id,
+                connectionID: fresh.connectionID,
+                modelID: fresh.modelID,
+                displayName: fresh.displayName,
+                apiProtocol: stored?.apiProtocol ?? fresh.apiProtocol,
+                contextWindow: stored?.contextWindow ?? fresh.contextWindow,
+                supportsStreaming: stored?.supportsStreaming ?? fresh.supportsStreaming,
+                supportsTools: stored?.supportsTools ?? fresh.supportsTools,
+                supportsVision: stored?.supportsVision ?? fresh.supportsVision,
+                modalityCapabilities: modalities
+            )
+        }
+
+        try persist(retained + merged)
+        return merged
+    }
+
+    func update(_ endpoint: ModelEndpoint) throws {
+        guard endpoint.validationError == nil else {
+            throw ProviderConnectionRepositoryError.invalidModelMetadata
+        }
+        var candidate = endpoints
+        if let index = candidate.firstIndex(where: {
+            $0.connectionID == endpoint.connectionID && $0.modelID == endpoint.modelID
+        }) {
+            candidate[index] = endpoint
+        } else {
+            candidate.append(endpoint)
+        }
+        try persist(candidate)
+    }
+
+    func remove(connectionID: UUID) throws {
+        try persist(endpoints.filter { $0.connectionID != connectionID })
+    }
+
+    private func persist(_ candidate: [ModelEndpoint]) throws {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            defaults.set(try encoder.encode(candidate), forKey: storageKey)
+            endpoints = candidate
         } catch {
             throw ProviderConnectionRepositoryError.persistenceFailure
         }

@@ -165,10 +165,20 @@ struct ModelEndpoint: Identifiable, Codable, Equatable, Sendable {
     /// Legacy catalog booleans are positive evidence only when true.
     /// A false value remains unknown until the provider explicitly denies support.
     var inferenceCapabilities: InferenceCapabilities {
-        InferenceCapabilities(
+        let vision: ModelCapabilityStatus
+        if supportsVision {
+            vision = .supported
+        } else {
+            switch modalityCapabilities.images {
+            case .supported: vision = .supported
+            case .unsupported: vision = .unsupported
+            case .unknown: vision = .unknown
+            }
+        }
+        return InferenceCapabilities(
             streaming: supportsStreaming ? .supported : .unknown,
             toolCalling: supportsTools ? .supported : .unknown,
-            vision: supportsVision ? .supported : .unknown,
+            vision: vision,
             contextWindowTokens: contextWindow
         )
     }

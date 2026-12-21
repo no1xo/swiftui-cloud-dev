@@ -757,7 +757,28 @@ actor SQLiteConversationRepository: ConversationRepository {
                 try connection.execute("PRAGMA user_version = 3")
                 version = 3
             }
-            guard version == 3 else {
+            if version == 3 {
+                try connection.execute(
+                    """
+                    CREATE TABLE message_attachments (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                        file_name TEXT NOT NULL,
+                        mime_type TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        data BLOB NOT NULL,
+                        ordinal INTEGER NOT NULL,
+                        UNIQUE(message_id, ordinal)
+                    )
+                    """
+                )
+                try connection.execute(
+                    "CREATE INDEX idx_message_attachments_message_ordinal ON message_attachments(message_id, ordinal)"
+                )
+                try connection.execute("PRAGMA user_version = 4")
+                version = 4
+            }
+            guard version == 4 else {
                 throw SQLiteConversationRepositoryError.unsupportedSchemaVersion(version)
             }
         }
@@ -832,6 +853,23 @@ actor SQLiteConversationRepository: ConversationRepository {
         try statement.bind(message.createdAt.timeIntervalSince1970, at: 5)
         try statement.bind(ordinal, at: 6)
         _ = try statement.step()
+
+        for (attachmentOrdinal, attachment) in message.attachments.enumerated() {
+            let attachmentStatement = try connection.prepare(
+                """
+                INSERT INTO message_attachments(id, message_id, file_name, mime_type, kind, data, ordinal)
+                VALUES(?, ?, ?, ?, ?, ?, ?)
+                """
+            )
+            try attachmentStatement.bind(attachment.id.uuidString, at: 1)
+            try attachmentStatement.bind(message.id.uuidString, at: 2)
+            try attachmentStatement.bind(attachment.fileName, at: 3)
+            try attachmentStatement.bind(attachment.mimeType, at: 4)
+            try attachmentStatement.bind(attachment.kind.rawValue, at: 5)
+            try attachmentStatement.bind(attachment.data, at: 6)
+            try attachmentStatement.bind(attachmentOrdinal, at: 7)
+            _ = try attachmentStatement.step()
+        }
     }
 
     private func deleteMessages(
@@ -867,16 +905,56 @@ actor SQLiteConversationRepository: ConversationRepository {
                   let content = statement.string(at: 2) else {
                 throw SQLiteConversationRepositoryError.invalidStoredConversation
             }
+            let attachments = try fetchAttachments(messageID: id, using: connection)
             messages.append(
                 ConversationMessage(
                     id: id,
                     role: role,
                     content: content,
-                    createdAt: Date(timeIntervalSince1970: statement.double(at: 3))
+                    createdAt: Date(timeIntervalSince1970: statement.double(at: 3)),
+                    attachments: attachments
                 )
             )
         }
         return messages
+    }
+
+    private func fetchAttachments(
+        messageID: UUID,
+        using connection: SQLiteConnection
+    ) throws -> [ChatAttachment] {
+        let statement = try connection.prepare(
+            """
+            SELECT id, file_name, mime_type, kind, data
+            FROM message_attachments
+            WHERE message_id = ?
+            ORDER BY ordinal ASC, id ASC
+            """
+        )
+        try statement.bind(messageID.uuidString, at: 1)
+        var attachments: [ChatAttachment] = []
+        while try statement.step() == SQLITE_ROW {
+            guard let rawID = statement.string(at: 0),
+                  let id = UUID(uuidString: rawID),
+                  let fileName = statement.string(at: 1),
+                  let mimeType = statement.string(at: 2),
+                  let rawKind = statement.string(at: 3),
+                  let kind = AttachmentKind(rawValue: rawKind) else {
+                throw SQLiteConversationRepositoryError.invalidStoredConversation
+            }
+            let attachment = ChatAttachment(
+                id: id,
+                fileName: fileName,
+                mimeType: mimeType,
+                kind: kind,
+                data: statement.data(at: 4)
+            )
+            guard attachment.validationError == nil else {
+                throw SQLiteConversationRepositoryError.invalidStoredConversation
+            }
+            attachments.append(attachment)
+        }
+        return attachments
     }
 
     private func allConversations() throws -> [Conversation] {

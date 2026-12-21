@@ -14,22 +14,61 @@ struct ConversationMessage: Identifiable, Codable, Equatable, Sendable {
     let role: ConversationMessageRole
     let content: String
     let createdAt: Date
+    var attachments: [ChatAttachment]
 
     init(
         id: UUID = UUID(),
         role: ConversationMessageRole,
         content: String,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        attachments: [ChatAttachment] = []
     ) {
         self.id = id
         self.role = role
         self.content = content
         self.createdAt = createdAt
+        self.attachments = attachments
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case role
+        case content
+        case createdAt
+        case attachments
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        role = try container.decode(ConversationMessageRole.self, forKey: .role)
+        content = try container.decode(String.self, forKey: .content)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        // Older V1 archives predate attachments; absence is an empty list.
+        attachments = try container.decodeIfPresent([ChatAttachment].self, forKey: .attachments) ?? []
     }
 
     var validationError: String? {
         guard content.utf8.count <= Self.maximumContentBytes else {
             return "Message content exceeds the maximum supported size."
+        }
+        guard attachments.count <= AttachmentLimits.maximumAttachmentsPerMessage else {
+            return AttachmentValidationError.tooManyAttachments.localizedDescription
+        }
+        var totalBytes = 0
+        var payloads = Set<Data>()
+        for attachment in attachments {
+            if let error = attachment.validationError {
+                return error.localizedDescription
+            }
+            let (sum, overflow) = totalBytes.addingReportingOverflow(attachment.byteCount)
+            guard !overflow, sum <= AttachmentLimits.maximumTotalBytesPerMessage else {
+                return AttachmentValidationError.totalSizeExceeded.localizedDescription
+            }
+            totalBytes = sum
+            guard payloads.insert(attachment.data).inserted else {
+                return AttachmentValidationError.duplicateAttachment.localizedDescription
+            }
         }
         return nil
     }

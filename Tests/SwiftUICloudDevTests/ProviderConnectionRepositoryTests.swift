@@ -143,6 +143,51 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
         XCTAssertEqual(reloaded.connections.first?.isEnabled, false)
     }
 
+    func testModelEndpointMetadataPersistsExplicitCapabilitiesAcrossDiscoveryRefresh() throws {
+        let defaults = makeDefaults()
+        let storageKey = "ModelEndpointMetadataRepositoryTests.\(UUID().uuidString)"
+        let connectionID = UUID()
+        let repository = ModelEndpointMetadataRepository(
+            defaults: defaults,
+            storageKey: storageKey
+        )
+        let discovered = ModelEndpoint(
+            connectionID: connectionID,
+            modelID: "model-a",
+            displayName: "Model A",
+            apiProtocol: .openAIChatCompletions
+        )
+        let initial = try XCTUnwrap(repository.mergeDiscovered([discovered]).first)
+        var configured = initial
+        configured.supportsStreaming = true
+        configured.supportsTools = true
+        configured.modalityCapabilities.images = .supported
+        try repository.update(configured)
+
+        let reloaded = ModelEndpointMetadataRepository(
+            defaults: defaults,
+            storageKey: storageKey
+        )
+        let refreshed = try XCTUnwrap(
+            reloaded.mergeDiscovered([
+                ModelEndpoint(
+                    connectionID: connectionID,
+                    modelID: "model-a",
+                    displayName: "Model A (updated)",
+                    apiProtocol: .openAIChatCompletions
+                )
+            ]).first
+        )
+
+        XCTAssertEqual(refreshed.id, initial.id)
+        XCTAssertEqual(refreshed.displayName, "Model A (updated)")
+        XCTAssertTrue(refreshed.supportsStreaming)
+        XCTAssertTrue(refreshed.supportsTools)
+        XCTAssertEqual(refreshed.modalityCapabilities.images, .supported)
+        XCTAssertEqual(refreshed.modalityCapabilities.videos, .unsupported)
+        XCTAssertEqual(refreshed.modalityCapabilities.documents, .unsupported)
+    }
+
     private func makeDefaults() -> UserDefaults {
         let suiteName = "ProviderConnectionRepositoryTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

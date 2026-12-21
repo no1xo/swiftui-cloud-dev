@@ -1,6 +1,6 @@
 import Foundation
 
-enum ModalitySupport: String, Codable, Equatable, Sendable {
+enum ModalitySupport: String, Codable, CaseIterable, Hashable, Equatable, Sendable {
     case unknown
     case unsupported
     case supported
@@ -32,7 +32,7 @@ struct ModelModalityCapabilities: Codable, Equatable, Sendable {
     }
 }
 
-struct ChatAttachment: Identifiable, Equatable, Sendable {
+struct ChatAttachment: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     var fileName: String
     var mimeType: String
@@ -52,6 +52,25 @@ struct ChatAttachment: Identifiable, Equatable, Sendable {
         self.mimeType = mimeType
         self.kind = kind
         self.data = data
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case fileName
+        case mimeType
+        case kind
+        case data
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        fileName = try container.decode(String.self, forKey: .fileName)
+            .precomposedStringWithCanonicalMapping
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        mimeType = try container.decode(String.self, forKey: .mimeType)
+        kind = try container.decode(AttachmentKind.self, forKey: .kind)
+        data = try container.decode(Data.self, forKey: .data)
     }
 
     var byteCount: Int { data.count }
@@ -86,7 +105,47 @@ struct ChatAttachment: Identifiable, Equatable, Sendable {
         guard data.count <= AttachmentLimits.maximumBytesPerFile else {
             return .fileTooLarge
         }
+        guard Self.contentMatches(mimeType: mimeType.lowercased(), data: data) else {
+            return .contentTypeMismatch
+        }
         return nil
+    }
+
+    private static func contentMatches(mimeType: String, data: Data) -> Bool {
+        switch mimeType {
+        case "image/jpeg":
+            return data.starts(with: [0xFF, 0xD8, 0xFF])
+        case "image/png":
+            return data.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        case "image/gif":
+            return data.starts(with: Array("GIF87a".utf8)) || data.starts(with: Array("GIF89a".utf8))
+        case "image/webp":
+            return data.count >= 12
+                && data.prefix(4) == Data("RIFF".utf8)
+                && data.subdata(in: 8..<12) == Data("WEBP".utf8)
+        case "video/mp4", "video/quicktime":
+            return data.count >= 12 && data.subdata(in: 4..<8) == Data("ftyp".utf8)
+        case "video/webm":
+            return data.starts(with: [0x1A, 0x45, 0xDF, 0xA3])
+        case "video/mpeg":
+            return data.starts(with: [0x00, 0x00, 0x01, 0xB3])
+                || data.starts(with: [0x00, 0x00, 0x01, 0xBA])
+        case "application/pdf":
+            return data.starts(with: Array("%PDF-".utf8))
+        case "text/plain", "text/markdown", "text/csv":
+            return !data.contains(0) && String(data: data, encoding: .utf8) != nil
+        case "application/json":
+            guard !data.contains(0),
+                  let _ = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
+                return false
+            }
+            return true
+        case "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+            return data.starts(with: [0x50, 0x4B, 0x03, 0x04])
+        default:
+            return false
+        }
     }
 
     private static func mimeType(_ mimeType: String, matches kind: AttachmentKind) -> Bool {
@@ -127,9 +186,11 @@ enum AttachmentValidationError: Error, Equatable, LocalizedError {
     case emptyFile
     case invalidMimeType
     case mimeTypeMismatch
+    case contentTypeMismatch
     case fileTooLarge
     case tooManyAttachments
     case totalSizeExceeded
+    case duplicateAttachment
     case unsupportedByModel(AttachmentKind)
     case capabilityUnknown(AttachmentKind)
 
@@ -141,9 +202,11 @@ enum AttachmentValidationError: Error, Equatable, LocalizedError {
         case .emptyFile: return "Boş dosya gönderilemez."
         case .invalidMimeType: return "Dosyanın MIME türü geçersiz."
         case .mimeTypeMismatch: return "Dosya uzantısı ve MIME türü eşleşmiyor."
+        case .contentTypeMismatch: return "Dosya içeriği bildirilen MIME türüyle eşleşmiyor."
         case .fileTooLarge: return "Dosya uygulamanın 25 MB sınırını aşıyor."
         case .tooManyAttachments: return "Bir mesajda en fazla 10 ek gönderilebilir."
         case .totalSizeExceeded: return "Bir mesajdaki eklerin toplam boyutu 25 MB sınırını aşıyor."
+        case .duplicateAttachment: return "Aynı içerik bir mesaja birden fazla kez eklenemez."
         case .unsupportedByModel(let kind):
             return "Seçilen model bu ek türünü desteklemiyor: \(kind.rawValue)."
         case .capabilityUnknown(let kind):
@@ -153,27 +216,44 @@ enum AttachmentValidationError: Error, Equatable, LocalizedError {
 }
 
 enum AttachmentCompatibility {
-    static func validate(
-        _ attachments: [ChatAttachment],
-        for capabilities: ModelModalityCapabilities
-    ) throws {
+    /// Validates the complete draft before mutating UI or persistent state.
+    static func validatedDraft(
+        existing: [ChatAttachment],
+        adding imported: [ChatAttachment]
+    ) throws -> [ChatAttachment] {
+        let candidate = existing + imported
+        try validatePayloads(candidate)
+        return candidate
+    }
+
+    static func validatePayloads(_ attachments: [ChatAttachment]) throws {
         guard attachments.count <= AttachmentLimits.maximumAttachmentsPerMessage else {
             throw AttachmentValidationError.tooManyAttachments
         }
 
-        let totalBytes = attachments.reduce(into: 0) { total, attachment in
-            let (sum, overflow) = total.addingReportingOverflow(attachment.byteCount)
-            total = overflow ? Int.max : sum
-        }
-        guard totalBytes <= AttachmentLimits.maximumTotalBytesPerMessage else {
-            throw AttachmentValidationError.totalSizeExceeded
-        }
-
+        var totalBytes = 0
+        var seenPayloads = Set<Data>()
         for attachment in attachments {
             if let error = attachment.validationError {
                 throw error
             }
+            let (sum, overflow) = totalBytes.addingReportingOverflow(attachment.byteCount)
+            guard !overflow, sum <= AttachmentLimits.maximumTotalBytesPerMessage else {
+                throw AttachmentValidationError.totalSizeExceeded
+            }
+            totalBytes = sum
+            guard seenPayloads.insert(attachment.data).inserted else {
+                throw AttachmentValidationError.duplicateAttachment
+            }
+        }
+    }
 
+    static func validate(
+        _ attachments: [ChatAttachment],
+        for capabilities: ModelModalityCapabilities
+    ) throws {
+        try validatePayloads(attachments)
+        for attachment in attachments {
             switch capabilities.support(for: attachment.kind) {
             case .supported:
                 continue

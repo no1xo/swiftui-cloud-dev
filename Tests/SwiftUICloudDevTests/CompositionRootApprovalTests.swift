@@ -250,7 +250,8 @@ final class CompositionRootApprovalTests: XCTestCase {
             connectionID: connection.id,
             modelID: "gpt-unknown",
             displayName: "Unknown capability",
-            apiProtocol: .openAIChatCompletions
+            apiProtocol: .openAIChatCompletions,
+            supportsStreaming: true
         )
         let unknownDependencies = try AppCompositionRoot.makeOpenAIChatDependencies(
             connection: connection,
@@ -278,6 +279,7 @@ final class CompositionRootApprovalTests: XCTestCase {
             modelID: "gpt-tools",
             displayName: "Tool-capable model",
             apiProtocol: .openAIChatCompletions,
+            supportsStreaming: true,
             supportsTools: true
         )
         let supportedDependencies = try AppCompositionRoot.makeOpenAIChatDependencies(
@@ -287,6 +289,7 @@ final class CompositionRootApprovalTests: XCTestCase {
             conversations: CompositionConversationStore(),
             resources: CompositionResourceMonitor(),
             transport: FactoryOpenAITransport(capture: supportedCapture),
+            toolCallingApproved: true,
             webSearchConfiguration: searchConfiguration,
             webSearchToolExecutor: CompositionToolExecutor()
         )
@@ -302,6 +305,71 @@ final class CompositionRootApprovalTests: XCTestCase {
         let tools = try XCTUnwrap(supportedJSON["tools"] as? [[String: Any]])
         let function = try XCTUnwrap(tools.first?["function"] as? [String: Any])
         XCTAssertEqual(function["name"] as? String, WebSearchToolContract.definition.name)
+    }
+
+    func testProductionFactoryRequiresSeparateUserApprovalEvenWhenModelSupportsTools() async throws {
+        let connection = ProviderConnection(
+            name: "Production test",
+            provider: .openAI,
+            credentialReference: "factory-key"
+        )
+        let capture = FactoryRequestCapture()
+        let model = ModelEndpoint(
+            connectionID: connection.id,
+            modelID: "gpt-tools",
+            displayName: "Tool-capable model",
+            apiProtocol: .openAIChatCompletions,
+            supportsStreaming: true,
+            supportsTools: true
+        )
+        let dependencies = try AppCompositionRoot.makeOpenAIChatDependencies(
+            connection: connection,
+            model: model,
+            credentialStore: FactoryCredentialStore(),
+            conversations: CompositionConversationStore(),
+            resources: CompositionResourceMonitor(),
+            transport: FactoryOpenAITransport(capture: capture),
+            toolCallingApproved: false,
+            webSearchConfiguration: try WebSearchConfiguration(
+                endpointURL: URL(string: "https://search.example.test/api")!
+            ),
+            webSearchToolExecutor: CompositionToolExecutor()
+        )
+        let command = SendMessageCommand(
+            conversationID: UUID(),
+            prompt: "Search for a source.",
+            model: .remote(connectionID: connection.id, provider: .openAI, modelID: model.modelID),
+            configuration: .defaults
+        )
+        for try await _ in dependencies.sendMessage.send(command) {}
+        let body = try XCTUnwrap(capture.lastRequest()?.httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertNil(json["tools"], "Model capability alone must not bypass explicit user approval.")
+    }
+
+    func testProductionFactoryRejectsUnknownStreamingCapability() {
+        let connection = ProviderConnection(
+            name: "Production test",
+            provider: .openAI,
+            credentialReference: "factory-key"
+        )
+        let model = ModelEndpoint(
+            connectionID: connection.id,
+            modelID: "unknown-streaming",
+            displayName: "Unknown streaming capability",
+            apiProtocol: .openAIChatCompletions
+        )
+
+        XCTAssertThrowsError(try AppCompositionRoot.makeOpenAIChatDependencies(
+            connection: connection,
+            model: model,
+            credentialStore: FactoryCredentialStore(),
+            conversations: CompositionConversationStore(),
+            resources: CompositionResourceMonitor(),
+            transport: FactoryOpenAITransport()
+        )) { error in
+            XCTAssertEqual(error as? AppCompositionRootError, .unsupportedModelCapability)
+        }
     }
 
     func testProductionFactoryRejectsModelFromAnotherConnection() {

@@ -24,6 +24,8 @@ struct ChatView: View {
     @State private var isExportingArchive = false
     @State private var isImportingArchive = false
     @State private var pendingArchiveImport: Data?
+    @State private var draftAttachments: [ChatAttachment] = []
+    @State private var pendingCloudSend: PendingCloudSend?
 
     private let credentialStore = KeychainCredentialStore()
     private let conversations = SQLiteConversationRepository(
@@ -31,20 +33,14 @@ struct ChatView: View {
         legacyArchiveURL: Self.conversationArchiveURL()
     )
     private let resources = IOSResourceMonitor()
+    private let endpointMetadata = ModelEndpointMetadataRepository()
 
     private var selectedConnection: ProviderConnection? {
         providerRepository.connections.first { $0.id == selectedConnectionID }
     }
 
     private var selectedModel: ModelEndpoint? {
-        guard var model = models.first(where: { $0.modelID == selectedModelID }) else {
-            return nil
-        }
-        model.supportsTools = toolCallingApprovals.isApproved(
-            connectionID: model.connectionID,
-            modelID: model.modelID
-        )
-        return model
+        models.first(where: { $0.modelID == selectedModelID })
     }
 
     var body: some View {
@@ -154,6 +150,25 @@ struct ChatView: View {
             onCompletion: handleArchiveImportSelection
         )
         .confirmationDialog(
+            "Bulut sağlayıcısına gönderim",
+            isPresented: Binding(
+                get: { pendingCloudSend != nil },
+                set: { if !$0 { pendingCloudSend = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Buluta gönder") {
+                confirmCloudTransmission()
+            }
+            Button("İptal", role: .cancel) {
+                pendingCloudSend = nil
+            }
+        } message: {
+            if let pendingCloudSend {
+                Text("Mesajınız, seçilen ekler ve konuşmanın sağlayıcıya gönderilen bağlamı, \(pendingCloudSend.connection.name) bağlantısı üzerinden \(pendingCloudSend.connection.provider.displayName) bulut hizmetine, \(pendingCloudSend.model.displayName) modeline gönderilecek. Devam etmek için açık onayınız gerekir.")
+            }
+        }
+        .confirmationDialog(
             "Arşiv içe aktarılsın mı?",
             isPresented: Binding(
                 get: { pendingArchiveImport != nil },
@@ -206,6 +221,18 @@ struct ChatView: View {
                 }
                 .disabled(isSending)
 
+                if let connection = selectedConnection, let model = selectedModel {
+                    Label(
+                        "Bulut hedefi: \(connection.provider.displayName) · \(model.displayName)",
+                        systemImage: "cloud"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Text("Mesaj, ekler ve gönderilen konuşma bağlamı bulut sağlayıcısına aktarılır. Her gönderim öncesinde onay istenir.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
                 HStack {
                     Picker("Model", selection: $selectedModelID) {
                         Text("Model seçin").tag(Optional<String>.none)
@@ -226,6 +253,12 @@ struct ChatView: View {
                     }
                     .disabled(isLoadingModels || isSending || selectedConnection == nil)
                     .accessibilityLabel("Modelleri yenile")
+                }
+
+                if let model = selectedModel, !model.inferenceCapabilities.streaming.isSupported {
+                    Text("Bu model için akış desteği doğrulanmadı. Sağlayıcı ayarlarında yalnızca açıkça doğruladığınız yetenekleri etkinleştirin.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 if let model = models.first(where: { $0.modelID == selectedModelID }),
@@ -253,7 +286,12 @@ struct ChatView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .disabled(isSending)
+                    .disabled(isSending || !model.inferenceCapabilities.toolCalling.isSupported)
+                    if !model.inferenceCapabilities.toolCalling.isSupported {
+                        Text("Araç çağırma desteği doğrulanmadı; kullanıcı onayı tek başına sağlayıcı yeteneğini etkinleştirmez.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -262,24 +300,31 @@ struct ChatView: View {
     }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField("Mesajınızı yazın…", text: $draft, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(1...5)
-                .disabled(isSending)
+        VStack(alignment: .leading, spacing: 8) {
+            AttachmentPickerView(
+                attachments: $draftAttachments,
+                isDisabled: isSending || pendingCloudSend != nil
+            )
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField("Mesajınızı yazın…", text: $draft, axis: .vertical)
+                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(1...5)
+                    .disabled(isSending || pendingCloudSend != nil)
 
-            Button(action: sendMessage) {
-                if isSending {
-                    ProgressView()
-                        .frame(width: 34, height: 34)
-                } else {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 30))
+                Button(action: sendMessage) {
+                    if isSending {
+                        ProgressView()
+                            .frame(width: 34, height: 34)
+                    } else {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.system(size: 30))
+                    }
                 }
+                .disabled(isSending || pendingCloudSend != nil
+                          || (draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draftAttachments.isEmpty)
+                          || selectedConnection?.isReadyForRequests != true || selectedModel?.inferenceCapabilities.streaming.isSupported != true)
+                .accessibilityLabel("Mesajı gönder")
             }
-            .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                      || selectedConnection?.isReadyForRequests != true || selectedModel == nil)
-            .accessibilityLabel("Mesajı gönder")
         }
         .padding()
     }
@@ -294,6 +339,11 @@ struct ChatView: View {
                 Text(message.content.isEmpty ? "…" : message.content)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(message.attachments) { attachment in
+                    Label(attachment.fileName, systemImage: "paperclip")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(12)
             .background(message.role == .user ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.10))
@@ -336,8 +386,9 @@ struct ChatView: View {
         }
 
         do {
-            let fetched = try await ProviderModelCatalog(credentialStore: credentialStore)
+            let discovered = try await ProviderModelCatalog(credentialStore: credentialStore)
                 .fetchModels(for: connection)
+            let fetched = try endpointMetadata.mergeDiscovered(discovered)
 
             // A slower response for a previously selected connection must not
             // overwrite the model list belonging to the current selection.
@@ -361,16 +412,73 @@ struct ChatView: View {
     }
 
     private func sendMessage() {
-        guard !isSending,
+        guard !isSending, pendingCloudSend == nil,
               let connection = selectedConnection,
               connection.isReadyForRequests,
-              let model = selectedModel else { return }
+              let model = selectedModel,
+              model.inferenceCapabilities.streaming.isSupported else { return }
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty else { return }
+        guard !prompt.isEmpty || !draftAttachments.isEmpty else { return }
+
+        pendingCloudSend = PendingCloudSend(
+            prompt: prompt,
+            attachments: draftAttachments,
+            connection: connection,
+            model: model
+        )
+    }
+
+    private func confirmCloudTransmission() {
+        guard let pending = pendingCloudSend,
+              providerRepository.connections.contains(where: {
+                  $0.id == pending.connection.id && $0.isReadyForRequests
+              }),
+              selectedConnectionID == pending.connection.id,
+              selectedModelID == pending.model.modelID else {
+            pendingCloudSend = nil
+            errorMessage = "Bulut bağlantısı artık kullanılabilir değil. Yeniden seçip deneyin."
+            return
+        }
+        pendingCloudSend = nil
+        guard draft.trimmingCharacters(in: .whitespacesAndNewlines) == pending.prompt,
+              draftAttachments == pending.attachments else {
+            errorMessage = "Mesaj veya ekler onaydan sonra değişti. Lütfen yeniden gönderin."
+            return
+        }
+        performSendMessage(
+            prompt: pending.prompt,
+            attachments: pending.attachments,
+            connection: pending.connection,
+            model: pending.model
+        )
+    }
+
+    private func performSendMessage(
+        prompt: String,
+        attachments: [ChatAttachment],
+        connection: ProviderConnection,
+        model: ModelEndpoint
+    ) {
+        guard !isSending else { return }
+        guard prompt.utf8.count <= SendMessageCommand.maximumPromptBytes else {
+            errorMessage = "Mesaj izin verilen boyut sınırını aşıyor."
+            return
+        }
+        do {
+            try AttachmentCompatibility.validate(attachments, for: model.modalityCapabilities)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
 
         draft = ""
+        draftAttachments = []
         latestUsage = nil
-        let userMessage = ConversationMessage(role: .user, content: prompt)
+        let userMessage = ConversationMessage(
+            role: .user,
+            content: prompt,
+            attachments: attachments
+        )
         let assistantID = UUID()
         messages.append(userMessage)
         messages.append(ConversationMessage(id: assistantID, role: .assistant, content: ""))
@@ -391,6 +499,10 @@ struct ChatView: View {
                     conversations: conversations,
                     resources: resources,
                     approvalCoordinator: approvalCoordinator,
+                    toolCallingApproved: toolCallingApprovals.isApproved(
+                        connectionID: connection.id,
+                        modelID: model.modelID
+                    ),
                     webSearchConfiguration: searchConfiguration,
                     webSearchToolExecutor: searchExecutor
                 )
@@ -402,7 +514,9 @@ struct ChatView: View {
                         provider: connection.provider,
                         modelID: model.modelID
                     ),
-                    configuration: .defaults
+                    configuration: .defaults,
+                    attachments: attachments,
+                    modalityCapabilities: model.modalityCapabilities
                 )
 
                 for try await event in dependencies.sendMessage.send(command) {
@@ -512,6 +626,7 @@ struct ChatView: View {
     private func startNewConversation() {
         activeConversationID = UUID().uuidString
         messages = []
+        draftAttachments = []
         latestUsage = nil
         errorMessage = nil
     }
@@ -550,4 +665,11 @@ private struct ConversationArchiveDocument: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
     }
+}
+
+private struct PendingCloudSend: Equatable {
+    let prompt: String
+    let attachments: [ChatAttachment]
+    let connection: ProviderConnection
+    let model: ModelEndpoint
 }

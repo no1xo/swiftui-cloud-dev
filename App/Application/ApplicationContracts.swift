@@ -48,23 +48,34 @@ struct SendMessageCommand: Equatable, Sendable {
     let prompt: String
     let model: InferenceModelReference
     let configuration: InferenceConfiguration
+    let attachments: [ChatAttachment]
+    let modalityCapabilities: ModelModalityCapabilities
 
     init(
         conversationID: UUID,
         prompt: String,
         model: InferenceModelReference,
-        configuration: InferenceConfiguration
+        configuration: InferenceConfiguration,
+        attachments: [ChatAttachment] = [],
+        modalityCapabilities: ModelModalityCapabilities = .unknown
     ) {
         self.conversationID = conversationID
         self.prompt = prompt
         self.model = model
         self.configuration = configuration
+        self.attachments = attachments
+        self.modalityCapabilities = modalityCapabilities
     }
 
     var validationError: String? {
-        guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard (!prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty),
               prompt.utf8.count <= Self.maximumPromptBytes else {
             return "Prompt is empty or exceeds the maximum supported size."
+        }
+        do {
+            try AttachmentCompatibility.validate(attachments, for: modalityCapabilities)
+        } catch {
+            return error.localizedDescription
         }
         if let error = model.validationError { return error }
         guard configuration.isValid else {

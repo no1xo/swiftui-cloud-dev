@@ -4,6 +4,7 @@ enum AppCompositionRootError: Error, Equatable {
     case connectionNotReady
     case unsupportedProvider
     case unsupportedModelProtocol
+    case unsupportedModelCapability
     case modelConnectionMismatch
 }
 
@@ -55,6 +56,7 @@ enum AppCompositionRoot {
         resources: any ResourceMonitoring,
         transport: any OpenAIStreamingTransport = URLSessionOpenAIStreamingTransport(),
         approvalCoordinator: (any ToolApprovalRequesting)? = nil,
+        toolCallingApproved: Bool = false,
         webSearchConfiguration: WebSearchConfiguration? = nil,
         webSearchToolExecutor: (any ToolExecuting)? = nil
     ) throws -> AppDependencies {
@@ -63,6 +65,9 @@ enum AppCompositionRoot {
         }
         guard model.apiProtocol == .openAIChatCompletions else {
             throw AppCompositionRootError.unsupportedModelProtocol
+        }
+        guard model.inferenceCapabilities.streaming.isSupported else {
+            throw AppCompositionRootError.unsupportedModelCapability
         }
         guard connection.provider == .openAI || connection.provider == .openAICompatible else {
             throw AppCompositionRootError.unsupportedProvider
@@ -79,7 +84,8 @@ enum AppCompositionRoot {
         )
         // Tool calling is enabled only when the selected model has positive
         // capability evidence and the user explicitly supplied a search configuration.
-        let webSearchEnabled = webSearchConfiguration != nil
+        let webSearchEnabled = toolCallingApproved
+            && webSearchConfiguration != nil
             && model.inferenceCapabilities.toolCalling.isSupported
             && webSearchToolExecutor != nil
         let registeredTools = webSearchEnabled ? [WebSearchToolContract.definition] : []

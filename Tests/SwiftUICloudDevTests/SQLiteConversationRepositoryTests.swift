@@ -45,7 +45,119 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         XCTAssertEqual(loadedFirst, first)
         XCTAssertEqual(summaries.map(\.id), [second.id, first.id])
         XCTAssertEqual(summaries.map(\.messageCount), [0, 2])
-        XCTAssertEqual(version, 3)
+        XCTAssertEqual(version, 4)
+    }
+
+    func testAttachmentBlobsPersistAcrossReopenArchiveAndCascadeDelete() async throws {
+        let sourceURL = temporaryDatabaseURL()
+        let destinationURL = temporaryDatabaseURL()
+        defer {
+            removeTemporaryDirectory(for: sourceURL)
+            removeTemporaryDirectory(for: destinationURL)
+        }
+
+        let payload = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let attachment = ChatAttachment(
+            fileName: "evidence.png",
+            mimeType: "image/png",
+            kind: .image,
+            data: payload
+        )
+        let message = ConversationMessage(
+            role: .user,
+            content: "Inspect this image",
+            attachments: [attachment]
+        )
+        let conversation = Conversation(
+            title: "Attachment persistence",
+            messages: [message]
+        )
+
+        let source = SQLiteConversationRepository(databaseURL: sourceURL)
+        try await source.save(conversation)
+
+        let reopened = SQLiteConversationRepository(databaseURL: sourceURL)
+        let restoredValue = try await reopened.conversation(id: conversation.id)
+        let restored = try XCTUnwrap(restoredValue)
+        XCTAssertEqual(restored, conversation)
+        XCTAssertEqual(restored.messages.first?.attachments.first?.data, payload)
+
+        let archive = try await reopened.exportArchive()
+        let destination = SQLiteConversationRepository(databaseURL: destinationURL)
+        try await destination.importArchive(archive)
+        let importedValue = try await destination.conversation(id: conversation.id)
+        let imported = try XCTUnwrap(importedValue)
+        XCTAssertEqual(imported, conversation)
+        let importedArchive = try await destination.exportArchive()
+        XCTAssertEqual(importedArchive, archive)
+
+        try await destination.deleteConversation(id: conversation.id)
+        let deleted = try await destination.conversation(id: conversation.id)
+        XCTAssertNil(deleted)
+        XCTAssertEqual(try sqliteAttachmentRowCount(at: destinationURL), 0)
+    }
+
+    func testVersionThreeMigrationAddsAttachmentBlobTable() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+        try FileManager.default.createDirectory(
+            at: databaseURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+
+        var database: OpaquePointer?
+        guard sqlite3_open(databaseURL.path, &database) == SQLITE_OK, let database else {
+            throw SQLiteConversationRepositoryError.storeUnavailable
+        }
+        let schema = """
+        CREATE TABLE conversations (
+            id TEXT PRIMARY KEY NOT NULL,
+            title TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL,
+            message_count INTEGER NOT NULL
+        );
+        CREATE TABLE messages (
+            id TEXT PRIMARY KEY NOT NULL,
+            conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            ordinal INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX idx_messages_conversation_ordinal ON messages(conversation_id, ordinal, id);
+        CREATE INDEX idx_conversations_updated_at ON conversations(updated_at DESC, id ASC);
+        CREATE TABLE repository_metadata (
+            key TEXT PRIMARY KEY NOT NULL,
+            value TEXT NOT NULL
+        );
+        PRAGMA user_version = 3;
+        """
+        var errorMessage: UnsafeMutablePointer<CChar>?
+        let result = schema.withCString { sqlite3_exec(database, $0, nil, nil, &errorMessage) }
+        if let errorMessage {
+            let message = String(cString: errorMessage)
+            sqlite3_free(errorMessage)
+            if result != SQLITE_OK {
+                sqlite3_close_v2(database)
+                throw NSError(
+                    domain: "SQLiteConversationRepositoryTests",
+                    code: Int(result),
+                    userInfo: [NSLocalizedDescriptionKey: message]
+                )
+            }
+        }
+        sqlite3_close_v2(database)
+        guard result == SQLITE_OK else {
+            throw SQLiteConversationRepositoryError.invalidStoredConversation
+        }
+
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        let migratedVersion = try await repository.schemaVersion()
+        let integrity = try await repository.integrityCheck()
+        XCTAssertEqual(migratedVersion, 4)
+        XCTAssertTrue(integrity)
+        XCTAssertEqual(try sqliteAttachmentRowCount(at: databaseURL), 0)
     }
 
     func testArchiveImportIsDeterministicAndInvalidReplacementDoesNotMutateStore() async throws {
@@ -182,7 +294,7 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         )
 
         XCTAssertEqual(migrated, expected)
-        XCTAssertEqual(version, 3)
+        XCTAssertEqual(version, 4)
         let integrity = try await repository.integrityCheck()
         XCTAssertTrue(integrity)
     }
@@ -219,7 +331,7 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         )
 
         XCTAssertEqual(migrated, expected)
-        XCTAssertEqual(version, 3)
+        XCTAssertEqual(version, 4)
         let integrity = try await repository.integrityCheck()
         XCTAssertTrue(integrity)
     }
@@ -251,7 +363,7 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         XCTAssertEqual(migratedFirst, first)
         XCTAssertEqual(migratedSecond, second)
         XCTAssertEqual(migratedArchive, legacyArchive)
-        XCTAssertEqual(version, 3)
+        XCTAssertEqual(version, 4)
         XCTAssertFalse(FileManager.default.fileExists(atPath: legacyURL.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: legacyBackupURL.path))
 
@@ -456,6 +568,24 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
             content: content,
             createdAt: Date(timeIntervalSince1970: seconds)
         )
+    }
+
+    private func sqliteAttachmentRowCount(at url: URL) throws -> Int {
+        var database: OpaquePointer?
+        guard sqlite3_open(url.path, &database) == SQLITE_OK, let database else {
+            throw SQLiteConversationRepositoryError.storeUnavailable
+        }
+        defer { sqlite3_close_v2(database) }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(database, "SELECT COUNT(*) FROM message_attachments", -1, &statement, nil) == SQLITE_OK,
+              let statement else {
+            throw SQLiteConversationRepositoryError.invalidStoredConversation
+        }
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_step(statement) == SQLITE_ROW else {
+            throw SQLiteConversationRepositoryError.invalidStoredConversation
+        }
+        return Int(sqlite3_column_int64(statement, 0))
     }
 
     private func temporaryDatabaseURL() -> URL {

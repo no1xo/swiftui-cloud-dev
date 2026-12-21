@@ -69,6 +69,8 @@ final class ProviderModelCatalogTests: XCTestCase {
         XCTAssertEqual(models.map(\.modelID), ["gpt-test"])
         XCTAssertEqual(models.first?.apiProtocol, .openAIChatCompletions)
         XCTAssertEqual(models.first?.connectionID, connection.id)
+        XCTAssertFalse(try XCTUnwrap(models.first).supportsStreaming)
+        XCTAssertEqual(models.first?.modalityCapabilities, .unknown)
     }
 
     func testGeminiDiscoveryUsesAPIKeyHeaderAndNormalizesModelName() async throws {

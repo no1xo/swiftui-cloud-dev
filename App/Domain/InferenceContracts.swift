@@ -26,22 +26,30 @@ struct InferenceMessage: Equatable, Sendable {
     let content: String
     let toolCallID: String?
     let toolCalls: [ToolCall]
+    let attachments: [ChatAttachment]
 
     init(
         role: ConversationMessageRole,
         content: String,
         toolCallID: String? = nil,
-        toolCalls: [ToolCall] = []
+        toolCalls: [ToolCall] = [],
+        attachments: [ChatAttachment] = []
     ) {
         self.role = role
         self.content = content
         self.toolCallID = toolCallID
         self.toolCalls = toolCalls
+        self.attachments = attachments
     }
 
     var validationError: String? {
         guard content.utf8.count <= ConversationMessage.maximumContentBytes else {
             return "Inference message exceeds the maximum supported size."
+        }
+        do {
+            try AttachmentCompatibility.validatePayloads(attachments)
+        } catch {
+            return error.localizedDescription
         }
         if role == .tool {
             guard let toolCallID, !toolCallID.isEmpty, toolCallID.utf8.count <= 256 else {
@@ -71,6 +79,7 @@ struct InferenceRequest: Equatable, Sendable {
     let messages: [InferenceMessage]
     let configuration: InferenceConfiguration
     let tools: [ToolDefinition]
+    let modalityCapabilities: ModelModalityCapabilities
 
     init(
         id: UUID = UUID(),
@@ -78,7 +87,8 @@ struct InferenceRequest: Equatable, Sendable {
         model: InferenceModelReference,
         messages: [InferenceMessage],
         configuration: InferenceConfiguration,
-        tools: [ToolDefinition] = []
+        tools: [ToolDefinition] = [],
+        modalityCapabilities: ModelModalityCapabilities = .unknown
     ) {
         self.id = id
         self.conversationID = conversationID
@@ -86,6 +96,7 @@ struct InferenceRequest: Equatable, Sendable {
         self.messages = messages
         self.configuration = configuration
         self.tools = tools
+        self.modalityCapabilities = modalityCapabilities
     }
 
     var validationError: String? {
@@ -98,6 +109,14 @@ struct InferenceRequest: Equatable, Sendable {
         }
         if let invalidMessage = messages.first(where: { $0.validationError != nil }) {
             return invalidMessage.validationError
+        }
+        do {
+            try AttachmentCompatibility.validate(
+                messages.flatMap(\.attachments),
+                for: modalityCapabilities
+            )
+        } catch {
+            return error.localizedDescription
         }
         guard tools.count <= Self.maximumTools else {
             return "Inference request contains too many tool definitions."

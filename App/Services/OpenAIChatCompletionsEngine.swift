@@ -357,11 +357,27 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
     }
 
     private func makeRequestBody(_ request: InferenceRequest, modelID: String) throws -> Data {
-        let messages: [[String: Any]] = request.messages.map { message in
-            var value: [String: Any] = [
-                "role": message.role.rawValue,
-                "content": message.content
-            ]
+        let messages: [[String: Any]] = try request.messages.map { message in
+            var value: [String: Any] = ["role": message.role.rawValue]
+            if message.attachments.isEmpty {
+                value["content"] = message.content
+            } else {
+                guard message.attachments.allSatisfy({ $0.kind == .image }) else {
+                    throw InferenceEngineError.unsupportedRequest
+                }
+                var parts: [[String: Any]] = []
+                if !message.content.isEmpty {
+                    parts.append(["type": "text", "text": message.content])
+                }
+                for attachment in message.attachments {
+                    let dataURL = "data:\(attachment.mimeType);base64,\(attachment.data.base64EncodedString())"
+                    parts.append([
+                        "type": "image_url",
+                        "image_url": ["url": dataURL]
+                    ])
+                }
+                value["content"] = parts
+            }
             if let callID = message.toolCallID {
                 value["tool_call_id"] = callID
             }
@@ -397,7 +413,7 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
             body["tool_choice"] = "auto"
         }
         let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
-        guard data.count <= OpenAIChatToolAdapter.maximumRequestBytes else {
+        guard data.count <= Self.maximumRequestBytes else {
             throw InferenceEngineError.unsupportedRequest
         }
         return data
@@ -468,6 +484,7 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
         }
     }
 
+    private static let maximumRequestBytes = 36 * 1_024 * 1_024
     private static let maximumProviderErrorBodyBytes = 64 * 1_024
 
     private static func mapHTTPError(

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProviderConnectionsView: View {
     @ObservedObject var repository: ProviderConnectionRepository
+    @StateObject private var endpointMetadata = ModelEndpointMetadataRepository()
     @State private var isPresentingAddConnection = false
     @State private var errorMessage: String?
 
@@ -18,6 +19,7 @@ struct ProviderConnectionsView: View {
                     ForEach(repository.connections) { connection in
                         ProviderConnectionRow(
                             connection: connection,
+                            endpointMetadata: endpointMetadata,
                             onToggle: { isEnabled in
                                 try repository.setEnabled(isEnabled, for: connection.id)
                             }
@@ -73,6 +75,7 @@ struct ProviderConnectionsView: View {
 
 private struct ProviderConnectionRow: View {
     let connection: ProviderConnection
+    let endpointMetadata: ModelEndpointMetadataRepository
     let onToggle: (Bool) throws -> Void
 
     @State private var models: [ModelEndpoint] = []
@@ -141,9 +144,19 @@ private struct ProviderConnectionRow: View {
                     Text("Erişilebilir modeller (\(models.count))")
                         .font(.subheadline.weight(.semibold))
                     ForEach(models) { model in
-                        Text(model.displayName)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        DisclosureGroup(model.displayName) {
+                            Toggle("Akış desteği", isOn: boolBinding(for: model, keyPath: \\.supportsStreaming))
+                            Toggle("Araç çağırma desteği", isOn: boolBinding(for: model, keyPath: \\.supportsTools))
+                            Picker("Görseller", selection: modalityBinding(for: model, keyPath: \\.images)) {
+                                ForEach(ModalitySupport.allCases, id: \\.self) { Text($0.localizedTitle).tag($0) }
+                            }
+                            Text("Bu Chat Completions adaptörü video ve belge aktarımını desteklemiyor.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Text("API protokolü: \\(model.apiProtocol.rawValue)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -156,12 +169,57 @@ private struct ProviderConnectionRow: View {
         }
     }
 
+    private func currentModel(_ model: ModelEndpoint) -> ModelEndpoint {
+        models.first(where: { $0.id == model.id }) ?? model
+    }
+
+    private func boolBinding(
+        for model: ModelEndpoint,
+        keyPath: WritableKeyPath<ModelEndpoint, Bool>
+    ) -> Binding<Bool> {
+        Binding(
+            get: { currentModel(model)[keyPath: keyPath] },
+            set: { value in
+                updateModel(model) { $0[keyPath: keyPath] = value }
+            }
+        )
+    }
+
+    private func modalityBinding(
+        for model: ModelEndpoint,
+        keyPath: WritableKeyPath<ModelModalityCapabilities, ModalitySupport>
+    ) -> Binding<ModalitySupport> {
+        Binding(
+            get: { currentModel(model).modalityCapabilities[keyPath: keyPath] },
+            set: { value in
+                updateModel(model) { $0.modalityCapabilities[keyPath: keyPath] = value }
+            }
+        )
+    }
+
+    private func updateModel(
+        _ model: ModelEndpoint,
+        mutation: (inout ModelEndpoint) -> Void
+    ) {
+        guard let index = models.firstIndex(where: { $0.id == model.id }) else { return }
+        var updated = models[index]
+        mutation(&updated)
+        do {
+            try endpointMetadata.update(updated)
+            models[index] = updated
+        } catch {
+            errorMessage = error.localizedDescription
+            isShowingError = true
+        }
+    }
+
     @MainActor
     private func refreshModels() async {
         isLoading = true
         defer { isLoading = false }
         do {
-            models = try await catalog.fetchModels(for: connection)
+            let discovered = try await catalog.fetchModels(for: connection)
+            models = try endpointMetadata.mergeDiscovered(discovered)
         } catch {
             errorMessage = error.localizedDescription
             isShowingError = true
@@ -254,6 +312,16 @@ private struct AddProviderConnectionView: View {
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private extension ModalitySupport {
+    var localizedTitle: String {
+        switch self {
+        case .unknown: return "Bilinmiyor (kapalı)"
+        case .unsupported: return "Desteklenmiyor"
+        case .supported: return "Destekleniyor"
         }
     }
 }

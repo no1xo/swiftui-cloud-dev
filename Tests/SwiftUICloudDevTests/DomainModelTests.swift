@@ -2,6 +2,14 @@ import XCTest
 @testable import SwiftUICloudDev
 
 final class DomainModelTests: XCTestCase {
+    func testLegacyConversationMessageDecodesWithoutAttachmentField() throws {
+        let data = Data(#"{"id":"00000000-0000-4000-8000-000000000001","role":"user","content":"Legacy message","createdAt":0}"#.utf8)
+        let message = try JSONDecoder().decode(ConversationMessage.self, from: data)
+
+        XCTAssertEqual(message.content, "Legacy message")
+        XCTAssertTrue(message.attachments.isEmpty)
+    }
+
     func testConversationSummaryCanBeBuiltFromRepositoryMetadata() {
         let id = UUID()
         let updatedAt = Date(timeIntervalSince1970: 1_700_000_000)

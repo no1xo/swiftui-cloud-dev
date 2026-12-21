@@ -187,10 +187,10 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 throw ChatApplicationError.persistenceFailed
             }
 
-            conversation.append(ConversationMessage(role: .user, content: command.prompt))
+            conversation.append(ConversationMessage(role: .user, content: command.prompt, attachments: command.attachments))
 
             var inferenceMessages = conversation.messages.map {
-                InferenceMessage(role: $0.role, content: $0.content)
+                InferenceMessage(role: $0.role, content: $0.content, attachments: $0.attachments)
             }
 
             // Validate the initial request before committing the user's message.
@@ -199,7 +199,8 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 model: command.model,
                 messages: inferenceMessages,
                 configuration: command.configuration,
-                tools: toolUseEnabled ? registeredTools : []
+                tools: toolUseEnabled ? registeredTools : [],
+                modalityCapabilities: command.modalityCapabilities
             )
             guard initialRequest.validationError == nil else {
                 throw ChatApplicationError.invalidCommand(
@@ -225,7 +226,8 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                     model: command.model,
                     messages: inferenceMessages,
                     configuration: command.configuration,
-                    tools: toolUseEnabled ? registeredTools : []
+                    tools: toolUseEnabled ? registeredTools : [],
+                    modalityCapabilities: command.modalityCapabilities
                 )
                 guard request.validationError == nil else {
                     throw ChatApplicationError.inferenceFailed

@@ -138,6 +138,132 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         XCTAssertFalse(String(decoding: body, as: UTF8.self).contains("secret-do-not-log"))
     }
 
+    func testSupportedImageAttachmentIsEncodedAsBase64DataURL() async throws {
+        let selectedConnection = connection()
+        let attachment = ChatAttachment(
+            fileName: "photo.png",
+            mimeType: "image/png",
+            kind: .image,
+            data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        )
+        let inferenceRequest = InferenceRequest(
+            conversationID: UUID(),
+            model: .remote(
+                connectionID: selectedConnection.id,
+                provider: .openAI,
+                modelID: "gpt-vision-test"
+            ),
+            messages: [
+                InferenceMessage(
+                    role: .user,
+                    content: "Describe this image.",
+                    attachments: [attachment]
+                )
+            ],
+            configuration: .defaults,
+            modalityCapabilities: ModelModalityCapabilities(
+                images: .supported,
+                videos: .unknown,
+                documents: .unknown
+            )
+        )
+        let transport = StubOpenAIStreamingTransport([
+            .response(statusCode: 200, headers: ["content-type": "text/event-stream"]),
+            .line(#"data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"#),
+            .line(""),
+            .line("data: [DONE]"),
+            .line("")
+        ])
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: transport
+        )
+
+        for try await _ in engine.stream(for: inferenceRequest) {}
+        let body = try XCTUnwrap(transport.request()?.httpBody)
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let messages = try XCTUnwrap(root["messages"] as? [[String: Any]])
+        let parts = try XCTUnwrap(messages.first?["content"] as? [[String: Any]])
+        XCTAssertEqual(parts.first?["type"] as? String, "text")
+        XCTAssertEqual(parts.last?["type"] as? String, "image_url")
+        let image = try XCTUnwrap(parts.last?["image_url"] as? [String: Any])
+        XCTAssertEqual(image["url"] as? String, "data:image/png;base64,AQID")
+    }
+
+    func testUnknownImageCapabilityFailsClosedBeforeTransport() async {
+        let selectedConnection = connection()
+        let attachment = ChatAttachment(
+            fileName: "photo.png",
+            mimeType: "image/png",
+            kind: .image,
+            data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        )
+        let inferenceRequest = InferenceRequest(
+            conversationID: UUID(),
+            model: .remote(
+                connectionID: selectedConnection.id,
+                provider: .openAI,
+                modelID: "gpt-unknown-vision"
+            ),
+            messages: [InferenceMessage(role: .user, content: "Describe this.", attachments: [attachment])],
+            configuration: .defaults
+        )
+        let transport = StubOpenAIStreamingTransport([])
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: transport
+        )
+
+        do {
+            for try await _ in engine.stream(for: inferenceRequest) {}
+            XCTFail("Unknown image capability must be rejected.")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .unsupportedRequest)
+        }
+        XCTAssertNil(transport.request())
+    }
+
+    func testOpenAIChatCompletionsRejectsDocumentsEvenIfModelClaimsSupport() async {
+        let selectedConnection = connection()
+        let attachment = ChatAttachment(
+            fileName: "notes.txt",
+            mimeType: "text/plain",
+            kind: .document,
+            data: Data("notes".utf8)
+        )
+        let inferenceRequest = InferenceRequest(
+            conversationID: UUID(),
+            model: .remote(
+                connectionID: selectedConnection.id,
+                provider: .openAI,
+                modelID: "gpt-document-test"
+            ),
+            messages: [InferenceMessage(role: .user, content: "Summarize.", attachments: [attachment])],
+            configuration: .defaults,
+            modalityCapabilities: ModelModalityCapabilities(
+                images: .unsupported,
+                videos: .unsupported,
+                documents: .supported
+            )
+        )
+        let transport = StubOpenAIStreamingTransport([])
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: transport
+        )
+
+        do {
+            for try await _ in engine.stream(for: inferenceRequest) {}
+            XCTFail("The current adapter does not implement document encoding.")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .unsupportedRequest)
+        }
+        XCTAssertNil(transport.request())
+    }
+
     func testMapsProviderContextLimitErrorSeparatelyFromGenericBadRequest() async {
         let selectedConnection = connection()
         let body = #"{"error":{"message":"This model's maximum context length is 8192 tokens. You requested 9000 tokens.","type":"invalid_request_error","param":"messages","code":"context_length_exceeded"}}"#

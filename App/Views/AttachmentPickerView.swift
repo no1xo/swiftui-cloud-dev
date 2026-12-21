@@ -62,6 +62,10 @@ struct AttachmentPickerView: View {
     }
 
     private func importFiles(_ result: Result<[URL], Error>) {
+        if case .failure(let error) = result,
+           (error as NSError).code == NSUserCancelledError {
+            return
+        }
         do {
             let urls = try result.get()
             guard attachments.count + urls.count <= AttachmentLimits.maximumAttachmentsPerMessage else {
@@ -116,7 +120,10 @@ struct AttachmentPickerView: View {
                 totalBytes = newTotal
                 imported.append(attachment)
             }
-            attachments.append(contentsOf: imported)
+            attachments = try AttachmentCompatibility.validatedDraft(
+                existing: attachments,
+                adding: imported
+            )
         } catch {
             errorMessage = error.localizedDescription
             isShowingError = true

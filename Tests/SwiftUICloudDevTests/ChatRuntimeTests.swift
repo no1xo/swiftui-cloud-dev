@@ -75,6 +75,41 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(stored?.messages.count, 302)
     }
 
+    func testRuntimePersistsAndForwardsValidatedImageAttachments() async throws {
+        let conversationID = UUID()
+        let repository = InMemoryConversationRepository()
+        let attachment = ChatAttachment(
+            fileName: "runtime-image.png",
+            mimeType: "image/png",
+            kind: .image,
+            data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        )
+        let engine = HistoryCapturingInferenceEngine()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: repository,
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+        let command = SendMessageCommand(
+            conversationID: conversationID,
+            prompt: "Describe the image.",
+            model: .remote(connectionID: UUID(), provider: .openAI, modelID: "vision-model"),
+            configuration: .defaults,
+            attachments: [attachment],
+            modalityCapabilities: ModelModalityCapabilities(
+                images: .supported,
+                videos: .unknown,
+                documents: .unknown
+            )
+        )
+
+        for try await _ in runtime.send(command) {}
+
+        let stored = try await repository.conversation(id: conversationID)
+        XCTAssertEqual(stored?.messages.first?.attachments, [attachment])
+        XCTAssertEqual(engine.capturedMessages?.last?.attachments, [attachment])
+    }
+
     func testRuntimeDoesNotPersistAssistantWhenEngineOmitsCompletion() async throws {
         let conversationID = UUID()
         let repository = InMemoryConversationRepository()

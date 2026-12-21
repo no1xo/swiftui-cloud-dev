@@ -65,12 +65,34 @@ final class MultimodalAttachmentTests: XCTestCase {
         XCTAssertEqual(oversized.validationError, .invalidFileName)
     }
 
+    func testDecodedAttachmentFilenameIsNormalizedAtDomainBoundary() throws {
+        struct RawAttachment: Encodable {
+            let id: UUID
+            let fileName: String
+            let mimeType: String
+            let kind: AttachmentKind
+            let data: Data
+        }
+        let raw = RawAttachment(
+            id: UUID(),
+            fileName: "  cafe\u{301}.png  ",
+            mimeType: "image/png",
+            kind: .image,
+            data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        )
+        let encoded = try JSONEncoder().encode(raw)
+        let decoded = try JSONDecoder().decode(ChatAttachment.self, from: encoded)
+
+        XCTAssertEqual(decoded.fileName, "café.png")
+        XCTAssertNil(decoded.validationError)
+    }
+
     func testFilenameIsNormalizedToNFCAndTrimmed() {
         let attachment = ChatAttachment(
             fileName: "  cafe\u{301}.pdf \n",
             mimeType: "application/pdf",
             kind: .document,
-            data: Data([0x01])
+            data: Data("%PDF-1.7".utf8)
         )
 
         XCTAssertEqual(attachment.fileName, "café.pdf")
@@ -155,6 +177,46 @@ final class MultimodalAttachmentTests: XCTestCase {
         }
     }
 
+    func testMIMETypeMustMatchActualFileSignature() {
+        let mislabeledPNG = ChatAttachment(
+            fileName: "photo.png",
+            mimeType: "image/png",
+            kind: .image,
+            data: Data("not an image".utf8)
+        )
+        XCTAssertEqual(mislabeledPNG.validationError, .contentTypeMismatch)
+    }
+
+    func testDuplicateAttachmentPayloadsAreRejected() {
+        let payload = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let attachments = [
+            ChatAttachment(fileName: "first.png", mimeType: "image/png", kind: .image, data: payload),
+            ChatAttachment(fileName: "renamed-copy.png", mimeType: "image/png", kind: .image, data: payload)
+        ]
+
+        XCTAssertThrowsError(
+            try AttachmentCompatibility.validatePayloads(attachments)
+        ) { error in
+            XCTAssertEqual(error as? AttachmentValidationError, .duplicateAttachment)
+        }
+    }
+
+    func testFailedBatchValidationLeavesExistingDraftUnchanged() {
+        let existing = [attachment(kind: .image, mimeType: "image/jpeg")]
+        let invalid = ChatAttachment(
+            fileName: "empty.pdf",
+            mimeType: "application/pdf",
+            kind: .document,
+            data: Data()
+        )
+
+        XCTAssertThrowsError(
+            try AttachmentCompatibility.validatedDraft(existing: existing, adding: [invalid])
+        )
+        XCTAssertEqual(existing.count, 1)
+        XCTAssertEqual(existing.first?.fileName, "sample.image")
+    }
+
     func testMaximumAttachmentCountIsEnforced() {
         let attachments = (0...AttachmentLimits.maximumAttachmentsPerMessage).map { _ in
             attachment(kind: .image, mimeType: "image/jpeg")
@@ -229,11 +291,28 @@ final class MultimodalAttachmentTests: XCTestCase {
     }
 
     private func attachment(kind: AttachmentKind, mimeType: String) -> ChatAttachment {
-        ChatAttachment(
+        let data: Data
+        switch mimeType {
+        case "image/jpeg": data = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        case "image/png": data = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        case "image/gif": data = Data("GIF89a".utf8)
+        case "image/webp": data = Data("RIFF0000WEBP".utf8)
+        case "video/mp4": data = Data([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0, 0, 0, 0])
+        case "video/webm": data = Data([0x1A, 0x45, 0xDF, 0xA3])
+        case "video/mpeg": data = Data([0, 0, 1, 0xB3])
+        case "application/pdf": data = Data("%PDF-1.7".utf8)
+        case "text/plain", "text/markdown", "text/csv": data = Data("sample text".utf8)
+        case "application/json": data = Data(#"{"ok":true}"#.utf8)
+        case "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+            data = Data([0x50, 0x4B, 0x03, 0x04, 0x00])
+        default: data = Data([0x01, 0x02, 0x03])
+        }
+        return ChatAttachment(
             fileName: "sample.\(kind.rawValue)",
             mimeType: mimeType,
             kind: kind,
-            data: Data([0x01, 0x02, 0x03])
+            data: data
         )
     }
 }
