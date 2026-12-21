@@ -2,6 +2,8 @@ import SwiftUI
 
 struct WebSearchSettingsView: View {
     @ObservedObject var repository: WebSearchSettingsRepository
+    @State private var isTestingEndpoint = false
+    @State private var endpointTestMessage: String?
 
     var body: some View {
         Form {
@@ -22,6 +24,25 @@ struct WebSearchSettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(.red)
                 }
+
+                Button {
+                    testEndpoint()
+                } label: {
+                    HStack {
+                        if isTestingEndpoint {
+                            ProgressView()
+                        }
+                        Text("Uç noktayı test et")
+                    }
+                }
+                .disabled(isTestingEndpoint || repository.validationMessage != nil || repository.configuration == nil)
+
+                if let endpointTestMessage {
+                    Text(endpointTestMessage)
+                        .font(.footnote)
+                        .foregroundStyle(endpointTestMessage.hasPrefix("Başarılı") ? .green : .secondary)
+                        .accessibilityIdentifier("webSearchEndpointTestResult")
+                }
             }
 
             Section("Uç nokta sözleşmesi") {
@@ -34,5 +55,25 @@ struct WebSearchSettingsView: View {
         }
         .navigationTitle("Web araması")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @MainActor
+    private func testEndpoint() {
+        guard let configuration = repository.configuration else { return }
+        isTestingEndpoint = true
+        endpointTestMessage = nil
+
+        Task {
+            defer { isTestingEndpoint = false }
+            do {
+                let results = try await HTTPJSONSearchAdapter(configuration: configuration)
+                    .search("swift")
+                endpointTestMessage = "Başarılı: uç nokta geçerli JSON yanıtı verdi; \(results.count) sonuç ayrıştırıldı."
+            } catch is CancellationError {
+                endpointTestMessage = "Test iptal edildi."
+            } catch {
+                endpointTestMessage = "Test başarısız: uç nokta yanıtı doğrulanamadı (\(error.localizedDescription))."
+            }
+        }
     }
 }
