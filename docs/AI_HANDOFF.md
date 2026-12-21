@@ -4,8 +4,8 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
-> **Current source implementation HEAD:** `c45d84d094c1df707604bbd480e4847cf4e96cc1`  
-> **Handoff update:** P2 archive import/export is verified; P3 context-window error classification on source commit `c45d84d094c1df707604bbd480e4847cf4e96cc1` passed exact-commit Linux Core (`50795303908`), isim (`50795303851``), and macOS/Xcode (`50795303877`) workflows, including Simulator install/launch.  
+> **Current source implementation HEAD:** `38e7b79d6b57978fbd092862776f264855cfbfab`  
+> **Handoff update:** P2 archive import/export and P3 context-window classification are verified. Current source commit `38e7b79d6b57978fbd092862776f264855cfbfab` adds focused HTTP status/Retry-After regression tests; exact-commit Linux Core (`50797246029`), isim (`50797246181`), and macOS/Xcode (`50797246076`) validation is running.  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -544,10 +544,10 @@ Acceptance: migration matrix, interrupted-write safety, export/import round-trip
 
 ### P3 — V1 remote inference and provider capability correctness
 
-**Status: Open; first bounded hardening objective VERIFIED on `c45d84d094c1df707604bbd480e4847cf4e96cc1` (2026-12-21).** OpenAI-compatible HTTP error bodies are bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits. Exact-commit Linux Core `50795303908`, isim `50795303851`, and macOS/Xcode `50795303877` all concluded success; macOS static analysis, XCTest, and Simulator install/launch passed.
+**Status: Open; context-window classification VERIFIED on `c45d84d094c1df707604bbd480e4847cf4e96cc1`; HTTP status/Retry-After regression expansion IMPLEMENTED — AWAITING VERIFICATION on `38e7b79d6b57978fbd092862776f264855cfbfab` (2026-12-21).** OpenAI-compatible HTTP error bodies are bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits. Exact-commit Linux Core `50795303908`, isim `50795303851`, and macOS/Xcode `50795303877` all concluded success; macOS static analysis, XCTest, and Simulator install/launch passed.
 
-- [ ] Complete and harden the currently implemented OpenAI-compatible Chat Completions adapter. First bounded objective (provider context-window classification) is verified on `c45d84d`.
-- [ ] Test streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and provider context errors. Context-window classification is covered by `testMapsProviderContextLimitErrorSeparatelyFromGenericBadRequest`; generic 400 remains `unsupportedRequest`. Exact `c45d84d` Linux Core (`50795303908`), isim (`50795303851`), and macOS/Xcode (`50795303877`) workflows all passed.
+- [ ] Complete and harden the currently implemented OpenAI-compatible Chat Completions adapter. Context-window classification is verified on `c45d84d`; the current test expansion is on `38e7b79`.
+- [ ] Test streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and provider context errors. Context-window classification and generic 400 behavior are covered on `c45d84d`. Commit `38e7b79` adds 404, 429 with bounded `Retry-After`, out-of-range `Retry-After`, and 503 mapping tests; exact-commit CI is running (Linux Core `50797246029`, isim `50797246181`, macOS/Xcode `50797246076`).
 - [ ] Keep model capabilities explicit and conservative. Unknown means disabled; do not infer from provider/model names.
 - [ ] Ensure endpoint protocol and feature support are stored per model endpoint/connection.
 - [ ] Implement transparent provider/model selection behavior within the approved V1 scope.
@@ -771,3 +771,6 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | P3 context-limit classification | Added bounded (64 KiB) HTTP error-body inspection for OpenAI-compatible 400/413/422 responses, a provider-neutral context-window error, runtime mapping, explicit user-facing guidance that preserves full history, and regression tests for recognized versus generic 400 errors. Awaiting exact-commit CI; not yet verified. |
 
 | 2026-12-21 | `c45d84d094c1df707604bbd480e4847cf4e96cc1` | P3 context-window classification verified: Linux Core `50795303908`, isim `50795303851`, and macOS/Xcode `50795303877` all concluded success. macOS static analysis, XCTest, and iOS Simulator install/launch passed. No physical-device or real-provider credential smoke test is claimed. |
+
+| 2026-12-21 | `504ceafec6d887582b17e23cbabb599ea8dae3db` | Recorded exact-commit success for P3 context-window classification: Linux Core (`50795303908`), isim (`50795303851`), and macOS/Xcode (`50795303877`) all passed, including Simulator install/launch. |
+| 2026-12-21 | `38e7b79d6b57978fbd092862776f264855cfbfab` | Added OpenAI-compatible HTTP error mapping regressions for 404 model-not-found, 429 rate limiting with bounded `Retry-After`, rejection of out-of-range retry hints, and 503 service-unavailable retry hints. Exact-commit CI `50797246029` / `50797246181` / `50797246076` is running; acceptance remains pending. |
