@@ -5,6 +5,12 @@ struct WebSearchSettingsView: View {
     @State private var isTestingEndpoint = false
     @State private var endpointTestMessage: String?
     @State private var endpointTestTask: Task<Void, Never>?
+    @FocusState private var focusedField: InputField?
+
+    private enum InputField: Hashable {
+        case endpoint
+        case queryParameter
+    }
 
     var body: some View {
         Form {
@@ -13,6 +19,9 @@ struct WebSearchSettingsView: View {
                     .accessibilityIdentifier("webSearch.enabled")
 
                 TextField("HTTPS arama uç noktası", text: $repository.endpointURL)
+                    .focused($focusedField, equals: .endpoint)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .queryParameter }
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -21,6 +30,9 @@ struct WebSearchSettingsView: View {
                     .accessibilityIdentifier("webSearch.endpointURL")
 
                 TextField("Sorgu parametresi", text: $repository.queryParameterName)
+                    .focused($focusedField, equals: .queryParameter)
+                    .submitLabel(.done)
+                    .onSubmit { focusedField = nil }
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityLabel("Sorgu parametresi")
@@ -68,6 +80,15 @@ struct WebSearchSettingsView: View {
         }
         .navigationTitle("Web araması")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Bitti") {
+                    focusedField = nil
+                }
+                .accessibilityIdentifier("webSearch.dismissKeyboard")
+            }
+        }
         .onDisappear {
             endpointTestTask?.cancel()
             endpointTestTask = nil

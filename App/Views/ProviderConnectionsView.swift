@@ -277,6 +277,13 @@ private struct AddProviderConnectionView: View {
     @State private var baseURL = AIProvider.openAI.defaultBaseURL ?? ""
     @State private var apiKey = ""
     @State private var errorMessage: String?
+    @FocusState private var focusedField: InputField?
+
+    private enum InputField: Hashable {
+        case name
+        case baseURL
+        case apiKey
+    }
 
     private let supportedProviders: [AIProvider] = [
         .openAI, .gemini, .claude, .openAICompatible
@@ -299,12 +306,18 @@ private struct AddProviderConnectionView: View {
                 .accessibilityIdentifier("providers.providerPicker")
 
                 TextField("Bağlantı adı", text: $name)
+                    .focused($focusedField, equals: .name)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = provider == .openAICompatible ? .baseURL : .apiKey }
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
                     .accessibilityLabel("Bağlantı adı")
                     .accessibilityIdentifier("providers.connectionName")
 
                 TextField("Base URL", text: $baseURL)
+                    .focused($focusedField, equals: .baseURL)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .apiKey }
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -316,6 +329,9 @@ private struct AddProviderConnectionView: View {
 
             Section("Kimlik doğrulama") {
                 SecureField("API anahtarı", text: $apiKey)
+                    .focused($focusedField, equals: .apiKey)
+                    .submitLabel(.done)
+                    .onSubmit(save)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityLabel("API anahtarı")
@@ -341,6 +357,13 @@ private struct AddProviderConnectionView: View {
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Bitti") {
+                    focusedField = nil
+                }
+                .accessibilityIdentifier("providers.dismissKeyboard")
+            }
         }
         .alert("Bağlantı eklenemedi", isPresented: Binding(
             get: { errorMessage != nil },
@@ -353,6 +376,10 @@ private struct AddProviderConnectionView: View {
     }
 
     private func save() {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
+        }
         do {
             try repository.addConnection(
                 name: name,
