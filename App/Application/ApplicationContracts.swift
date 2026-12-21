@@ -148,7 +148,7 @@ enum ChatApplicationError: Error, Equatable, LocalizedError {
         case .modelUnavailable: return "Seçilen model sağlayıcıda bulunamadı."
         case .authenticationRequired: return "Sağlayıcı kimlik doğrulaması başarısız. API anahtarını kontrol edin."
         case .rateLimited(let seconds):
-            return seconds.map { "Sağlayıcı hız sınırı uyguladı. ($0) saniye sonra yeniden deneyin." }
+            return seconds.map { "Sağlayıcı hız sınırı uyguladı. (\\($0)) saniye sonra yeniden deneyin." }
                 ?? "Sağlayıcı hız sınırı uyguladı. Daha sonra yeniden deneyin."
         case .networkUnavailable: return "Ağ bağlantısı kurulamadı."
         case .providerUnavailable: return "Yapay zekâ sağlayıcısı şu anda kullanılamıyor."
