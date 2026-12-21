@@ -66,7 +66,6 @@ private struct CompositionResourceMonitor: ResourceMonitoring {
     func snapshot() async -> ResourceSnapshot {
         ResourceSnapshot(
             availableMemoryBytes: 1_000_000_000,
-            availableStorageBytes: 1_000_000_000,
             thermalCondition: .nominal
         )
     }

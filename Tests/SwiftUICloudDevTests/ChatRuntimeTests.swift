@@ -977,7 +977,6 @@ private struct FixedResourceMonitor: ResourceMonitoring {
     func snapshot() async -> ResourceSnapshot {
         ResourceSnapshot(
             availableMemoryBytes: 1_000_000_000,
-            availableStorageBytes: 10_000_000_000,
             thermalCondition: condition
         )
     }
@@ -996,7 +995,6 @@ private final class MutableThermalResourceMonitor: ResourceMonitoring, @unchecke
     func snapshot() async -> ResourceSnapshot {
         ResourceSnapshot(
             availableMemoryBytes: 1_000_000_000,
-            availableStorageBytes: 10_000_000_000,
             thermalCondition: .nominal
         )
     }
