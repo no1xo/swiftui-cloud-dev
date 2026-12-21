@@ -259,8 +259,7 @@ final class CompositionRootApprovalTests: XCTestCase {
             conversations: CompositionConversationStore(),
             resources: CompositionResourceMonitor(),
             transport: FactoryOpenAITransport(capture: unknownCapture),
-            webSearchConfiguration: searchConfiguration,
-            webSearchToolExecutor: CompositionToolExecutor()
+            webSearchConfiguration: searchConfiguration
         )
         let unknownCommand = SendMessageCommand(
             conversationID: UUID(),
@@ -288,7 +287,8 @@ final class CompositionRootApprovalTests: XCTestCase {
             conversations: CompositionConversationStore(),
             resources: CompositionResourceMonitor(),
             transport: FactoryOpenAITransport(capture: supportedCapture),
-            webSearchConfiguration: searchConfiguration
+            webSearchConfiguration: searchConfiguration,
+            webSearchToolExecutor: CompositionToolExecutor()
         )
         let supportedCommand = SendMessageCommand(
             conversationID: UUID(),
