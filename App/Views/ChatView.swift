@@ -114,20 +114,24 @@ struct ChatView: View {
                         prepareArchiveExport()
                     } label: {
                         Label("Konuşmaları dışa aktar", systemImage: "square.and.arrow.up")
+                            .accessibilityIdentifier("chat.exportArchive")
                     }
                     Button {
                         isImportingArchive = true
                     } label: {
                         Label("Arşivden içe aktar", systemImage: "square.and.arrow.down")
+                            .accessibilityIdentifier("chat.importArchive")
                     }
                     Button(role: .destructive) {
                         isConfirmingConversationDeletion = true
                     } label: {
                         Label("Bu konuşmayı ve eklerini sil", systemImage: "trash")
+                            .accessibilityIdentifier("chat.deleteConversation")
                     }
                     .disabled(isSending || pendingCloudSend != nil || isImportingArchive || isExportingArchive)
                 } label: {
                     Label("Arşiv", systemImage: "archivebox")
+                        .accessibilityIdentifier("chat.archiveMenu")
                 }
                 .disabled(isSending || isExportingArchive || isImportingArchive)
             }
@@ -136,6 +140,7 @@ struct ChatView: View {
                     startNewConversation()
                 } label: {
                     Label("Yeni sohbet", systemImage: "square.and.pencil")
+                        .accessibilityIdentifier("chat.newConversation")
                 }
                 .disabled(isSending)
             }
@@ -366,16 +371,17 @@ struct ChatView: View {
                 Button(action: sendMessage) {
                     if isSending {
                         ProgressView()
-                            .frame(width: 34, height: 34)
+                            .frame(minWidth: 44, minHeight: 44)
                     } else {
                         Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 30))
+                            .font(.title2)
                     }
                 }
                 .disabled(isSending || pendingCloudSend != nil
                           || (draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draftAttachments.isEmpty)
                           || selectedConnection?.isReadyForRequests != true || selectedModel?.inferenceCapabilities.streaming.isSupported != true)
                 .accessibilityLabel("Mesajı gönder")
+                .accessibilityHint("Gönderimden önce bulut sağlayıcısına aktarılacak içerik için onay istenir.")
                 .accessibilityIdentifier("chat.sendMessage")
             }
         }

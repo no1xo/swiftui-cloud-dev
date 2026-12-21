@@ -151,7 +151,9 @@ private struct ProviderConnectionRow: View {
                     ForEach(models) { model in
                         DisclosureGroup(model.displayName) {
                             Toggle("Akış desteği", isOn: boolBinding(for: model, keyPath: \.supportsStreaming))
+                                .accessibilityIdentifier("providers.modelStreaming.\(model.modelID)")
                             Toggle("Araç çağırma desteği", isOn: boolBinding(for: model, keyPath: \.supportsTools))
+                                .accessibilityIdentifier("providers.modelTools.\(model.modelID)")
                             Picker("Görseller", selection: modalityBinding(for: model, keyPath: \.images)) {
                                 ForEach(ModalitySupport.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
                             }
@@ -260,6 +262,7 @@ private struct AddProviderConnectionView: View {
                         name = newValue.displayName
                     }
                 }
+                .accessibilityIdentifier("providers.providerPicker")
 
                 TextField("Bağlantı adı", text: $name)
                     .textInputAutocapitalization(.words)
@@ -273,6 +276,7 @@ private struct AddProviderConnectionView: View {
                     .autocorrectionDisabled()
                     .disabled(provider != .openAICompatible)
                     .accessibilityLabel("Sağlayıcı Base URL")
+                    .accessibilityHint("Yalnızca OpenAI uyumlu sağlayıcılar için düzenlenebilir.")
                     .accessibilityIdentifier("providers.baseURL")
             }
 
