@@ -48,24 +48,32 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     private func tapIdentifier(_ identifier: String, label: String) {
-        let identifiedElement = app.descendants(matching: .any)
-            .matching(identifier: identifier)
-            .firstMatch
-        if identifiedElement.waitForExistence(timeout: 2) {
-            identifiedElement.tap()
-            return
+        // The dashboard is a vertically scrolling List. Its AI navigation
+        // links are below the app-level screen-lock section and are not
+        // present in the accessibility tree until the list is scrolled.
+        for _ in 0..<5 {
+            let identifiedElement = app.descendants(matching: .any)
+                .matching(identifier: identifier)
+                .firstMatch
+            if identifiedElement.exists && identifiedElement.isHittable {
+                identifiedElement.tap()
+                return
+            }
+
+            let visibleElement = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", label))
+                .firstMatch
+            if visibleElement.exists && visibleElement.isHittable {
+                visibleElement.tap()
+                return
+            }
+
+            app.swipeUp()
         }
 
-        // SwiftUI NavigationLink may expose its visible title but not a
-        // descendant Label's accessibility identifier to XCTest.
-        let visibleElement = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", label))
-            .firstMatch
-        XCTAssertTrue(
-            visibleElement.waitForExistence(timeout: 8),
-            "Neither accessibility identifier \(identifier) nor visible label \(label) was found.\n\(app.debugDescription)"
+        XCTFail(
+            "Could not find a hittable control with accessibility identifier \(identifier) or visible label \(label) after scrolling.\n\(app.debugDescription)"
         )
-        visibleElement.tap()
     }
 
     private func captureDashboardScreenshot() {
