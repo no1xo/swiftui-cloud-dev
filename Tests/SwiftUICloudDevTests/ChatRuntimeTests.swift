@@ -499,7 +499,8 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertTrue(secondRequest.messages.contains {
             $0.role == .tool && $0.toolCallID == call.callID && $0.content == "Weather: sunny."
         })
-        XCTAssertEqual(await executor.recordedCalls(), [call])
+        let executedCalls = await executor.recordedCalls()
+        XCTAssertEqual(executedCalls, [call])
 
         guard case .completed(let completedMessage)? = events.last else {
             return XCTFail("Expected the assistant to continue after tool execution.")
