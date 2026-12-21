@@ -65,6 +65,8 @@ final class ProviderConfigurationTests: XCTestCase {
 
         XCTAssertEqual(gateway.endpointOrigin, "https://gateway.example:8443")
         XCTAssertEqual(localIPv6.endpointOrigin, "http://[::1]:8080")
+        XCTAssertNil(localIPv6.validationError)
+        XCTAssertTrue(localIPv6.isReadyForRequests)
         XCTAssertEqual(openAI.endpointOrigin, "https://api.openai.com")
     }
 

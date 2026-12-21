@@ -120,7 +120,8 @@ struct ProviderConnection: Identifiable, Codable, Equatable, Sendable {
               let host = components.host, !host.isEmpty else {
             return "A valid base URL is required."
         }
-        let isLoopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
+        let normalizedHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
+        let isLoopback = normalizedHost == "localhost" || normalizedHost == "127.0.0.1" || normalizedHost == "::1"
         guard scheme == "https" || (scheme == "http" && isLoopback) else {
             return "Remote providers require HTTPS. HTTP is allowed only for loopback hosts."
         }

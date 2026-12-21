@@ -120,7 +120,8 @@ private struct ProviderConnectionRow: View {
                 Text(baseURL)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .textSelection(.enabled)
+                    .accessibilityLabel("Sağlayıcı adresi: \(baseURL)")
             }
 
             Label("API anahtarı Keychain'de", systemImage: "lock.fill")

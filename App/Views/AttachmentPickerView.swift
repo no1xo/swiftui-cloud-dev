@@ -35,7 +35,7 @@ struct AttachmentPickerView: View {
                             .foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(attachment.fileName)
-                                .lineLimit(1)
+                                .accessibilityLabel("Ek dosya: \(attachment.fileName)")
                             Text(ByteCountFormatter.string(fromByteCount: Int64(attachment.byteCount), countStyle: .file))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
