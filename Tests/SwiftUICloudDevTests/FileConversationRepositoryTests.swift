@@ -222,3 +222,56 @@ extension FileConversationRepositoryTests {
         XCTAssertEqual(restoredNew, newConversation)
     }
 }
+
+extension FileConversationRepositoryTests {
+    func testExplicitBackupRecoveryRestoresLastKnownGoodArchive() async throws {
+        let fileURL = temporaryArchiveURL()
+        defer { removeTemporaryDirectory(for: fileURL) }
+
+        let first = Conversation(title: "Last known good")
+        let second = Conversation(title: "Latest write")
+        let repository = FileConversationRepository(fileURL: fileURL)
+        try await repository.save(first)
+        try await repository.save(second)
+
+        // The second successful write rotates the first valid archive to backup.
+        try Data("corrupt-primary".utf8).write(to: fileURL)
+        let reopenedRepository = FileConversationRepository(fileURL: fileURL)
+
+        do {
+            _ = try await reopenedRepository.summaries()
+            XCTFail("Corrupt primary data must fail closed before explicit recovery.")
+        } catch let error as FileConversationRepository.PersistenceError {
+            XCTAssertEqual(error, .corruptedArchive)
+        }
+
+        try await reopenedRepository.restoreLastKnownGoodBackup()
+        let restoredFirst = try await reopenedRepository.conversation(id: first.id)
+        let missingSecond = try await reopenedRepository.conversation(id: second.id)
+        XCTAssertEqual(restoredFirst, first)
+        XCTAssertNil(missingSecond)
+    }
+
+    func testInvalidBackupDoesNotReplaceCorruptedPrimary() async throws {
+        let fileURL = temporaryArchiveURL()
+        defer { removeTemporaryDirectory(for: fileURL) }
+        let backupURL = fileURL.appendingPathExtension("backup")
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let primaryData = Data("corrupt-primary".utf8)
+        try primaryData.write(to: fileURL)
+        try Data("corrupt-backup".utf8).write(to: backupURL)
+
+        let repository = FileConversationRepository(fileURL: fileURL)
+        do {
+            try await repository.restoreLastKnownGoodBackup()
+            XCTFail("An invalid backup must not be restored.")
+        } catch let error as FileConversationRepository.PersistenceError {
+            XCTAssertEqual(error, .corruptedArchive)
+        }
+
+        XCTAssertEqual(try Data(contentsOf: fileURL), primaryData)
+    }
+}
