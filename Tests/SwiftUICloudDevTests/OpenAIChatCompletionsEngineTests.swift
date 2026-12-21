@@ -53,6 +53,8 @@ private final class RequestCapture: @unchecked Sendable {
 private final class CancellationAwareOpenAIStreamingTransport: OpenAIStreamingTransport, @unchecked Sendable {
     let started = XCTestExpectation(description: "OpenAI transport stream started")
     let terminated = XCTestExpectation(description: "OpenAI transport stream terminated")
+    let consumerFinished = XCTestExpectation(description: "OpenAI stream consumer finished")
+    let consumerCancelled = XCTestExpectation(description: "OpenAI stream consumer observed cancellation")
 
     func events(for request: URLRequest) -> AsyncThrowingStream<OpenAIStreamingTransportEvent, Error> {
         AsyncThrowingStream { continuation in
@@ -198,6 +200,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
     }
     func testCancellingEngineStreamTerminatesUnderlyingTransportStream() async {
         let selectedConnection = connection()
+        let inferenceRequest = request(selectedConnection)
         let transport = CancellationAwareOpenAIStreamingTransport()
         let engine = OpenAIChatCompletionsEngine(
             connection: selectedConnection,
@@ -206,19 +209,23 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
 
         let consumer = Task {
+            defer { transport.consumerFinished.fulfill() }
             do {
-                for try await _ in engine.stream(for: request(selectedConnection)) {}
+                for try await _ in engine.stream(for: inferenceRequest) {}
             } catch {
-                // Stream cancellation may end iteration normally or throw.
+                // AsyncThrowingStream may finish normally or throw on consumer cancellation.
+            }
+            if Task.isCancelled {
+                transport.consumerCancelled.fulfill()
             }
         }
 
         await fulfillment(of: [transport.started], timeout: 2)
         consumer.cancel()
-        await consumer.value
-        await fulfillment(of: [transport.terminated], timeout: 2)
-
-        XCTAssertTrue(consumer.isCancelled)
+        await fulfillment(
+            of: [transport.terminated, transport.consumerFinished, transport.consumerCancelled],
+            timeout: 2
+        )
     }
 
 }

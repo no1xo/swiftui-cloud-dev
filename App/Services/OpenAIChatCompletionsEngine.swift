@@ -22,9 +22,9 @@ struct URLSessionOpenAIStreamingTransport: OpenAIStreamingTransport {
             configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
             configuration.httpCookieStorage = nil
             configuration.httpShouldSetCookies = false
-            let delegate = OpenAIStreamingSessionDelegate(continuation: continuation)
             let queue = OperationQueue()
             queue.maxConcurrentOperationCount = 1
+            let delegate = OpenAIStreamingSessionDelegate(continuation: continuation, delegateQueue: queue)
             let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: queue)
             let task = session.dataTask(with: request)
             delegate.attach(session: session, task: task)
@@ -36,14 +36,19 @@ struct URLSessionOpenAIStreamingTransport: OpenAIStreamingTransport {
 
 private final class OpenAIStreamingSessionDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let continuation: AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.Continuation
+    private let delegateQueue: OperationQueue
     private var session: URLSession?
     private var task: URLSessionTask?
     private var buffer = Data()
     private var receivedBytes = 0
     private var finished = false
 
-    init(continuation: AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.Continuation) {
+    init(
+        continuation: AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.Continuation,
+        delegateQueue: OperationQueue
+    ) {
         self.continuation = continuation
+        self.delegateQueue = delegateQueue
     }
 
     func attach(session: URLSession, task: URLSessionTask) {
@@ -52,6 +57,12 @@ private final class OpenAIStreamingSessionDelegate: NSObject, URLSessionDataDele
     }
 
     func cancel() {
+        delegateQueue.addOperation { [weak self] in
+            self?.cancelOnDelegateQueue()
+        }
+    }
+
+    private func cancelOnDelegateQueue() {
         guard !finished else { return }
         finished = true
         let activeTask = task

@@ -502,7 +502,7 @@ Evidence boundary: GitHub-hosted macOS simulator validation is not physical-devi
 
 ### P1 — Finish ChatRuntime and tool lifecycle
 
-**Status: VERIFIED on `6d57c64ad52f7948b6425c298db9d26ef4092ffe` (2026-12-21).**
+**Status: VERIFIED on `6d57c64ad52f7948b6425c298db9d26ef4092ffe` (2026-12-21); one post-verification cancellation thread-safety hardening fix is in progress.**
 
 - [x] Review `ChatRuntime` state machine and enforce one active request per conversation under races. Eight-way synchronized race test: `19371134fc182b07a110b9f656d5781b32de0a27`; cancellation-before-worker-registration correction: `1c769a6c5f3cc30c9f68d6400607569766764463`.
 - [x] Define request deadline behavior and bounded retry policy; retries do not occur after user-visible output and are limited to transient failures before any event. Coverage: deadline cancellation, bounded Retry-After validation, retry-before-first-event, no-retry-after-emission, and no-retry for authentication/unclassified failures.
@@ -522,9 +522,11 @@ Acceptance evidence on exact implementation commit `6d57c64ad52f7948b6425c298db9
 
 Evidence boundary: simulator and hosted Linux/isim validation do not prove physical-device behavior. No physical-device or App Store readiness claim is made. Earlier cancelled runs and the initial flawed cancellation-test assumption remain historical evidence; they are not relabeled as successes.
 
+**Post-verification source-review finding (2026-12-21):** `OpenAIStreamingSessionDelegate.cancel()` is invoked from the AsyncThrowingStream consumer's termination callback, while URLSession delegate callbacks run on a serial `OperationQueue`. The delegate currently reads/writes `finished`, `task`, and `session` from both execution contexts. This creates an avoidable data race in the existing cancellation path. The bounded correction in the current commit serializes `cancel()` onto the same delegate queue and makes the cancellation regression test use bounded expectations rather than an unbounded task-value wait. This is a correctness hardening within P1, not a new feature. P2 backend implementation remains gated on this correction's exact-commit CI.
+
 ### P2 — Complete conversation persistence and context behavior
 
-**Status: file archive foundation exists; architecture acceptance open.**
+**Status: file archive foundation exists; architecture acceptance open.** P2 schema/atomic-write/backup/recovery review is complete; next is the bounded SwiftData-versus-system-SQLite prototype.
 
 - [x] Review current file archive schema, atomic writes, backup rotation, and explicit recovery behavior. Reviewed `FileConversationRepository`; current tests cover schema rejection, deterministic export/import, atomic primary writes, backup rotation, explicit recovery, invalid backup safety, and backup-write failure preserving the primary archive. Exact current-commit macOS CI `50719842428` and isim CI `50719842308` both passed.
 - [ ] Prototype SwiftData versus system SQLite using the same migration, export/import, interrupted-write, corruption-recovery, and deletion test cases.
@@ -737,4 +739,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `493f3cdeb8be786b26b912e37481c0d25c49c7fb` | Corrected the cancellation-test diagnostic interpolation. Exact Linux Core run (`50719427249`) passed: 46 tests, zero failures. The exact isim and macOS runs were superseded by subsequent commits. |
 | 2026-12-21 | `9d441aa002648d67ccf57ff79716e824a8095285` | Updated ChatView cancellation terminal handling to remove the incomplete assistant placeholder without showing cancellation as an operational error; `defer` continues to reset `isSending`. Its iOS/isim runs were superseded by the next test-only correction. |
 | 2026-12-21 | `6d57c64ad52f7948b6425c298db9d26ef4092ffe` | Prevented the typed-error mapping test from waiting through retry delays by setting `maximumRetryAttempts: 0`; retry behavior remains independently tested. Exact macOS iOS CI (`50719842428`) and isim compatibility CI (`50719842308`) both passed with 174 tests, zero failures; macOS static analysis and simulator install/launch passed. P1 verified. P2 archive schema/atomic-write/backup/recovery review also verified on these exact runs. |
+| 2026-12-21 | `710e21a5e6f886a71cc870f98a4bc9219c95ca0d` | Documentation-only handoff update marked P1 verified on `6d57c64` and recorded P2 archive schema/atomic-write/backup/recovery review. A subsequent source review found a cancellation delegate thread-safety race; a narrow hardening follow-up is now in progress before P2 implementation. |
 
