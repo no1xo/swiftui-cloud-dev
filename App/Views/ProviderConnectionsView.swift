@@ -149,12 +149,12 @@ private struct ProviderConnectionRow: View {
                 .accessibilityIdentifier("providers.connectionEnabled.\(connection.id.uuidString)")
             }
 
-            if let baseURL = connection.baseURL {
-                Text(baseURL)
+            if connection.baseURL != nil || connection.provider.defaultBaseURL != nil {
+                Text(connection.endpointOrigin)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
-                    .accessibilityLabel("Sağlayıcı adresi: \(baseURL)")
+                    .accessibilityLabel("Sağlayıcı adresi: \(connection.endpointOrigin)")
             }
 
             Label("API anahtarı Keychain'de", systemImage: "lock.fill")
