@@ -54,16 +54,16 @@ jobs:
               content = source.read_text()
               if source.suffix == ".sources":
                   # Deb822 source files can contain multiple independent stanzas.
-                  stanzas = [part for part in content.split("\\n\\n") if part.strip()]
+                  stanzas = [part for part in content.split("\n\n") if part.strip()]
                   kept = [part for part in stanzas if "packages.microsoft.com" not in part.lower()]
-                  content = "\\n\\n".join(kept)
+                  content = "\n\n".join(kept)
               else:
-                  content = "\\n".join(
+                  content = "\n".join(
                       line for line in content.splitlines()
                       if "packages.microsoft.com" not in line.lower()
                   )
               if content.strip():
-                  (destination / source.name).write_text(content + "\\n")
+                  (destination / source.name).write_text(content + "\n")
                   copied += 1
 
           if copied == 0:
