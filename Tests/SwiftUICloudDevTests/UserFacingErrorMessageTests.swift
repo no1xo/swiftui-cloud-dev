@@ -20,6 +20,13 @@ final class UserFacingErrorMessageTests: XCTestCase {
                        "Sağlayıcı isteği HTTP 429 hatasıyla reddetti.")
     }
 
+    func testAttachmentValidationErrorsRetainSafeDiagnostics() {
+        XCTAssertEqual(
+            UserFacingErrorMessage.message(for: AttachmentValidationError.fileTooLarge, fallback: "fallback"),
+            "Dosya uygulamanın 25 MB sınırını aşıyor."
+        )
+    }
+
     func testNetworkErrorsUseStableSanitizedMessages() {
         XCTAssertEqual(UserFacingErrorMessage.message(for: URLError(.timedOut), fallback: "fallback"),
                        "İstek zaman aşımına uğradı.")

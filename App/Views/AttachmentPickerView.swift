@@ -24,6 +24,9 @@ struct AttachmentPickerView: View {
                 Label("Dosya, görsel veya video ekle", systemImage: "paperclip")
             }
             .disabled(isDisabled || attachments.count >= AttachmentLimits.maximumAttachmentsPerMessage)
+            .accessibilityLabel("Dosya, görsel veya video ekle")
+            .accessibilityHint("Mesaja en fazla \\(AttachmentLimits.maximumAttachmentsPerMessage) dosya ekleyebilirsiniz.")
+            .accessibilityIdentifier("chat.addAttachment")
 
             if !attachments.isEmpty {
                 ForEach(attachments) { attachment in
@@ -125,7 +128,10 @@ struct AttachmentPickerView: View {
                 adding: imported
             )
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingErrorMessage.message(
+                for: error,
+                fallback: "Dosya eklenemedi. Ayrıntılar gizlilik nedeniyle gösterilmedi."
+            )
             isShowingError = true
         }
     }
