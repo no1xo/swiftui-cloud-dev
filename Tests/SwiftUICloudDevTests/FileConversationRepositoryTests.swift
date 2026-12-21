@@ -275,3 +275,38 @@ extension FileConversationRepositoryTests {
         XCTAssertEqual(try Data(contentsOf: fileURL), primaryData)
     }
 }
+
+extension FileConversationRepositoryTests {
+    func testBackupWriteFailurePreservesPrimaryArchiveAndLoadedRecords() async throws {
+        let fileURL = temporaryArchiveURL()
+        defer { removeTemporaryDirectory(for: fileURL) }
+
+        let original = Conversation(title: "Primary remains authoritative")
+        let attempted = Conversation(title: "Must not be committed")
+        let repository = FileConversationRepository(fileURL: fileURL)
+        try await repository.save(original)
+
+        let primaryBeforeFailure = try Data(contentsOf: fileURL)
+        let backupURL = fileURL.appendingPathExtension("backup")
+        try FileManager.default.createDirectory(
+            at: backupURL,
+            withIntermediateDirectories: true
+        )
+
+        do {
+            try await repository.save(attempted)
+            XCTFail("A failed backup rotation must abort the primary write.")
+        } catch let error as FileConversationRepository.PersistenceError {
+            XCTAssertEqual(error, .writeFailed)
+        }
+
+        XCTAssertEqual(try Data(contentsOf: fileURL), primaryBeforeFailure)
+        XCTAssertEqual(try await repository.conversation(id: original.id), original)
+        XCTAssertNil(try await repository.conversation(id: attempted.id))
+
+        let reopenedRepository = FileConversationRepository(fileURL: fileURL)
+        XCTAssertEqual(try await reopenedRepository.conversation(id: original.id), original)
+        XCTAssertNil(try await reopenedRepository.conversation(id: attempted.id))
+    }
+}
+
