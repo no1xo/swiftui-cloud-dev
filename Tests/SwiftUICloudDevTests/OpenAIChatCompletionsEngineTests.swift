@@ -484,6 +484,111 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
     }
 
+    private func streamingDelegateHarness() -> (
+        AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>,
+        URLSession,
+        URLSessionDataTask,
+        OpenAIStreamingSessionDelegate
+    ) {
+        let (stream, continuation) = AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.makeStream()
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        let delegate = OpenAIStreamingSessionDelegate(
+            continuation: continuation,
+            delegateQueue: queue
+        )
+        let session = URLSession(configuration: .ephemeral)
+        let task = session.dataTask(with: URL(string: "https://example.invalid/chat/completions")!)
+        delegate.attach(session: session, task: task)
+        return (stream, session, task, delegate)
+    }
+
+    private func deliverSuccessfulHTTPResponse(
+        session: URLSession,
+        task: URLSessionDataTask,
+        delegate: OpenAIStreamingSessionDelegate
+    ) {
+        let response = HTTPURLResponse(
+            url: task.originalRequest?.url ?? URL(string: "https://example.invalid")!,
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "text/event-stream"]
+        )!
+        delegate.urlSession(session, dataTask: task, didReceive: response) { _ in }
+    }
+
+    func testStreamingDelegateRejectsLineExceeding256KiB() async {
+        let (stream, session, task, delegate) = streamingDelegateHarness()
+        deliverSuccessfulHTTPResponse(session: session, task: task, delegate: delegate)
+        delegate.urlSession(
+            session,
+            dataTask: task,
+            didReceive: Data(repeating: 0x61, count: 256 * 1_024 + 1)
+        )
+
+        do {
+            for try await _ in stream {}
+            XCTFail("Expected an oversized SSE line to be rejected.")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
+        }
+    }
+
+    func testStreamingDelegateRejectsResponseExceeding2MiB() async {
+        let (stream, session, task, delegate) = streamingDelegateHarness()
+        deliverSuccessfulHTTPResponse(session: session, task: task, delegate: delegate)
+        delegate.urlSession(
+            session,
+            dataTask: task,
+            didReceive: Data(repeating: 0x61, count: 2 * 1_024 * 1_024 + 1)
+        )
+
+        do {
+            for try await _ in stream {}
+            XCTFail("Expected an oversized provider response to be rejected.")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
+        }
+    }
+
+    func testStreamingDelegateRejectsInvalidUTF8Line() async {
+        let (stream, session, task, delegate) = streamingDelegateHarness()
+        deliverSuccessfulHTTPResponse(session: session, task: task, delegate: delegate)
+        delegate.urlSession(session, dataTask: task, didReceive: Data([0xFF, 0x0A]))
+
+        do {
+            for try await _ in stream {}
+            XCTFail("Expected invalid UTF-8 in an SSE line to be rejected.")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
+        }
+    }
+
+    func testStreamingDelegateFramesSSEAcrossNetworkChunks() async throws {
+        let (stream, session, task, delegate) = streamingDelegateHarness()
+        deliverSuccessfulHTTPResponse(session: session, task: task, delegate: delegate)
+        delegate.urlSession(
+            session,
+            dataTask: task,
+            didReceive: Data(#"data: {"choices":[{"index":0,"delta":{"content":"hello""#.utf8)
+        )
+        var finalChunk = Data("\"}}]}".utf8)
+        finalChunk.append(0x0A)
+        delegate.urlSession(session, dataTask: task, didReceive: finalChunk)
+        delegate.urlSession(session, task: task, didCompleteWithError: nil)
+
+        var events: [OpenAIStreamingTransportEvent] = []
+        for try await event in stream { events.append(event) }
+        guard case .response(let statusCode, _) = events.first else {
+            return XCTFail("Expected the HTTP response event first.")
+        }
+        XCTAssertEqual(statusCode, 200)
+        guard case .line(let line) = events.dropFirst().first else {
+            return XCTFail("Expected one complete SSE line.")
+        }
+        XCTAssertEqual(line, #"data: {"choices":[{"index":0,"delta":{"content":"hello"}}]}"#)
+    }
+
     private struct LlamaCppTestSettings {
         let baseURL: String
         let modelID: String
