@@ -65,6 +65,42 @@ final class MultimodalAttachmentTests: XCTestCase {
         XCTAssertEqual(oversized.validationError, .invalidFileName)
     }
 
+    func testFilenameIsNormalizedToNFCAndTrimmed() {
+        let attachment = ChatAttachment(
+            fileName: "  cafe\u{301}.pdf \n",
+            mimeType: "application/pdf",
+            kind: .document,
+            data: Data([0x01])
+        )
+
+        XCTAssertEqual(attachment.fileName, "café.pdf")
+        XCTAssertNil(attachment.validationError)
+    }
+
+    func testFilenameRejectsPathSeparatorsAndDotDirectoryNames() {
+        for fileName in ["../payload.pdf", "folder\\payload.pdf", ".", ".."] {
+            let attachment = ChatAttachment(
+                fileName: fileName,
+                mimeType: "application/pdf",
+                kind: .document,
+                data: Data([0x01])
+            )
+            XCTAssertEqual(attachment.validationError, .invalidFileName, "Expected rejection for: \(fileName)")
+        }
+    }
+
+    func testFilenameRejectsBidirectionalOverrideAndIsolationControls() {
+        for fileName in ["photo\u{202E}fdp.exe", "report\u{2066}.pdf"] {
+            let attachment = ChatAttachment(
+                fileName: fileName,
+                mimeType: "application/pdf",
+                kind: .document,
+                data: Data([0x01])
+            )
+            XCTAssertEqual(attachment.validationError, .invalidFileName, "Expected rejection for bidi control in: \(fileName)")
+        }
+    }
+
     func testMIMETypeStressSetRejectsUntrustedTypes() {
         let hostileTypes = (0..<1_000).map { "image/x-\($0);\r\nheader=value" }
         for mimeType in hostileTypes {

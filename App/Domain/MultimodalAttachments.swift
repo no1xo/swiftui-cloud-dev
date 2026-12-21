@@ -47,7 +47,8 @@ struct ChatAttachment: Identifiable, Equatable, Sendable {
         data: Data
     ) {
         self.id = id
-        self.fileName = fileName
+        self.fileName = fileName.precomposedStringWithCanonicalMapping
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         self.mimeType = mimeType
         self.kind = kind
         self.data = data
@@ -59,8 +60,18 @@ struct ChatAttachment: Identifiable, Equatable, Sendable {
         guard !fileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .emptyFileName
         }
-        guard fileName.utf8.count <= AttachmentLimits.maximumFileNameBytes,
-              fileName.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
+        let bidiControlScalars: Set<UInt32> = [
+            0x061C, 0x200E, 0x200F,
+            0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+            0x2066, 0x2067, 0x2068, 0x2069
+        ]
+        guard fileName != ".", fileName != "..",
+              !fileName.contains("/"), !fileName.contains("\\\\"),
+              fileName.utf8.count <= AttachmentLimits.maximumFileNameBytes,
+              fileName.unicodeScalars.allSatisfy({
+                  !CharacterSet.controlCharacters.contains($0)
+                      && !bidiControlScalars.contains($0.value)
+              }) else {
             return .invalidFileName
         }
         guard !data.isEmpty else {
