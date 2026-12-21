@@ -422,6 +422,34 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         }
     }
 
+    func testOversizedProviderErrorBodyIsDiscardedBeforeClassification() async throws {
+        let selectedConnection = connection()
+        let secret = "https://user:secret@example.test/private?token=hidden"
+        let providerBody = try JSONSerialization.data(withJSONObject: [
+            "error": [
+                "message": String(repeating: "x", count: 66_000) + secret,
+                "type": "invalid_request_error",
+                "code": "context_length_exceeded"
+            ]
+        ]).withUTF8String()
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: StubOpenAIStreamingTransport([
+                .response(statusCode: 400, headers: ["content-type": "application/json"]),
+                .line(providerBody)
+            ])
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(selectedConnection)) {}
+            XCTFail("Expected an oversized provider error to use the generic mapping")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .unsupportedRequest)
+            XCTAssertFalse(String(describing: error).contains(secret))
+        }
+    }
+
     func testResponseHeaderAllowlistDropsSensitiveAndUnneededMetadata() {
         let secret = "https://user:secret@example.test/private?token=hidden"
         let filtered = OpenAIChatCompletionsEngine.relevantResponseHeaders([
