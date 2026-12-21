@@ -18,6 +18,7 @@ This document is a product and engineering acceptance baseline. Compliance work 
 - Never write API keys, authorization headers, prompt bodies, or provider responses to diagnostic logs.
 - Provide controls to remove provider connections and their Keychain credentials, clear chat history, and delete locally stored imported models.
 - Document what remains on-device and what is transmitted to each external AI provider.
+- Provide an in-app data-flow summary covering cloud endpoint origin, local SQLite storage, Keychain credentials, configured search endpoints, archive export contents, and app-level retention behavior.
 - Publish an accessible privacy policy and accurately complete App Store Connect privacy disclosures.
 - Add and validate PrivacyInfo.xcprivacy; declare required-reason API use and any data collection accurately.
 - Audit all third-party packages and SDKs, including privacy manifests and SDK signature requirements.
