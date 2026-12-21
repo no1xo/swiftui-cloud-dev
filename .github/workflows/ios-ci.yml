@@ -217,3 +217,16 @@ jobs:
             echo "Simulator did not report a successful app launch."
             exit 1
           fi
+
+          SCREENSHOT_PATH="$RUNNER_TEMP/SwiftUICloudDev-Simulator.png"
+          xcrun simctl io "$SIMULATOR_UDID" screenshot "$SCREENSHOT_PATH"
+          test -s "$SCREENSHOT_PATH"
+          echo "Captured simulator screenshot: $SCREENSHOT_PATH"
+
+      - name: Upload iOS Simulator screenshot
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-simulator-screenshot
+          path: ${{ runner.temp }}/SwiftUICloudDev-Simulator.png
+          if-no-files-found: error
+          retention-days: 7
