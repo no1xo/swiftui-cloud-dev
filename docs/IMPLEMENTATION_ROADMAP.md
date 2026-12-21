@@ -5,7 +5,10 @@ Status: staged delivery plan. A roadmap item is not implemented until its code, 
 ## Working rules
 
 - Work only on `scaffold/ios-app` until explicit release/merge approval.
-- One bounded stage at a time; report evidence and obtain user review before moving to the next stage.
+- Execute the already-authorized roadmap continuously through P11 in dependency order; do not pause for routine approval or progress reports.
+- Keep each implementation slice bounded and reviewable; batch related source, focused tests, and necessary handoff/roadmap updates into coherent commits.
+- Run targeted validation before each commit and wait for its applicable GitHub-hosted CI to finish before creating the next commit.
+- Stop only for a genuine blocker, security/scope change, missing required external/legal input, or paid/irreversible action.
 - No PR or merge without explicit approval.
 - Keep each change independently testable; do not add a dependency without a Dependency Policy decision record.
 - CI must finish green before a stage is called successful.
@@ -49,7 +52,7 @@ Open acceptance items:
 - Simulator selection remains first available iPhone; a fixed simulator model/device matrix is deferred until a supported model is selected and validated.
 - Independent legal review of license obligations remains open.
 
-Stage 1 is not declared fully closed until the mutable runner, simulator-matrix, and legal-review limitations are resolved or explicitly accepted as scoped limitations. Do not begin Stage 2 implementation before the user reviews this evidence and explicitly authorizes the next stage.
+Stage 1 remains not fully closed until the mutable-runner, simulator-matrix, and legal-review limitations are resolved or explicitly accepted as scoped limitations. Stage 2 and subsequent implementation are already represented below; the historical approval gate is superseded by the user's standing authorization to continue the approved roadmap through P11. This does not waive stage acceptance evidence, security gates, or the prohibition on merge/release without explicit approval.
 
 ## Stage 2 — Domain and application contracts
 

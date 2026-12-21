@@ -51,6 +51,7 @@ struct PrivacyDataFlowView: View {
                     ProviderConnectionsView(repository: providerRepository)
                 } label: {
                     Label("Sağlayıcı bağlantılarını yönet", systemImage: "point.3.connected.trianglepath.dotted")
+                        .frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityIdentifier("privacy.manageProviders")
 
@@ -58,6 +59,7 @@ struct PrivacyDataFlowView: View {
                     WebSearchSettingsView(repository: webSearchSettings)
                 } label: {
                     Label("Web araması ayarlarını yönet", systemImage: "magnifyingglass")
+                        .frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityIdentifier("privacy.manageWebSearch")
 

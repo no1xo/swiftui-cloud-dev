@@ -132,6 +132,7 @@ struct ChatView: View {
                     .disabled(isSending || pendingCloudSend != nil || isImportingArchive || isExportingArchive)
                 } label: {
                     Label("Arşiv", systemImage: "archivebox")
+                        .frame(minWidth: 44, minHeight: 44)
                         .accessibilityIdentifier("chat.archiveMenu")
                 }
                 .disabled(isSending || isExportingArchive || isImportingArchive)
@@ -141,6 +142,7 @@ struct ChatView: View {
                     startNewConversation()
                 } label: {
                     Label("Yeni sohbet", systemImage: "square.and.pencil")
+                        .frame(minWidth: 44, minHeight: 44)
                         .accessibilityIdentifier("chat.newConversation")
                 }
                 .disabled(isSending)

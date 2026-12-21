@@ -42,6 +42,7 @@ struct ProviderConnectionsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 EditButton()
+                    .frame(minWidth: 44, minHeight: 44)
                     .accessibilityIdentifier("providers.editConnections")
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -49,6 +50,7 @@ struct ProviderConnectionsView: View {
                     isPresentingAddConnection = true
                 } label: {
                     Label("Bağlantı ekle", systemImage: "plus")
+                        .frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityIdentifier("providers.addConnection")
             }
