@@ -220,20 +220,23 @@ jobs:
           retention-days: 7
 
       - name: Build and validate unsigned arm64 iOS device app
+        timeout-minutes: 12
         shell: bash
         run: |
           set -euo pipefail
           DERIVED_DATA="$RUNNER_TEMP/DeviceDerivedData"
           DEVICE_PRODUCTS="$DERIVED_DATA/Build/Products/Release-iphoneos"
+          BUILD_LOG="$RUNNER_TEMP/ios-device-build.log"
           xcodebuild build \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDev \
             -configuration Release \
             -destination "generic/platform=iOS" \
             -derivedDataPath "$DERIVED_DATA" \
+            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" 2>&1 | tee "$BUILD_LOG"
           APP_PATH="$DEVICE_PRODUCTS/SwiftUICloudDev.app"
           test -d "$APP_PATH"
           INFO_PLIST="$APP_PATH/Info.plist"
@@ -253,6 +256,15 @@ jobs:
             exit 1
           fi
           echo "Validated $BUNDLE_ID; iOS $MINIMUM_IOS; $PLATFORM; $ARCHS"
+
+      - name: Upload unsigned device build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-device-build-diagnostics
+          path: ${{ runner.temp }}/ios-device-build.log
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Package and verify unsigned IPA
         shell: bash
