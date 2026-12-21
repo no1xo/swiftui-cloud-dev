@@ -459,11 +459,7 @@ struct ChatView: View {
 
     private func confirmCloudTransmission() {
         guard let pending = pendingCloudSend,
-              providerRepository.connections.contains(where: {
-                  $0.id == pending.connection.id && $0.isReadyForRequests
-              }),
-              selectedConnectionID == pending.connection.id,
-              selectedModelID == pending.model.modelID else {
+              pending.matches(currentConnection: selectedConnection, currentModel: selectedModel) else {
             pendingCloudSend = nil
             errorMessage = "Bulut bağlantısı artık kullanılabilir değil. Yeniden seçip deneyin."
             return
@@ -714,9 +710,16 @@ private struct ConversationArchiveDocument: FileDocument {
     }
 }
 
-private struct PendingCloudSend: Equatable {
+struct PendingCloudSend: Equatable {
     let prompt: String
     let attachments: [ChatAttachment]
     let connection: ProviderConnection
     let model: ModelEndpoint
+
+    func matches(currentConnection: ProviderConnection?, currentModel: ModelEndpoint?) -> Bool {
+        guard let currentConnection, let currentModel else { return false }
+        return currentConnection == connection
+            && currentConnection.isReadyForRequests
+            && currentModel == model
+    }
 }

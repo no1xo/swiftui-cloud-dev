@@ -123,6 +123,72 @@ final class ProviderConfigurationTests: XCTestCase {
         XCTAssertFalse(serialized.contains("secret"))
     }
 
+    func testPendingCloudConsentInvalidatesChangedDestinationAndCapabilities() {
+        let connectionID = UUID()
+        let connection = ProviderConnection(
+            id: connectionID,
+            name: "Gateway",
+            provider: .openAICompatible,
+            baseURL: "https://one.example/v1",
+            credentialReference: "gateway-key"
+        )
+        let model = ModelEndpoint(
+            connectionID: connectionID,
+            modelID: "model-v1",
+            displayName: "Model",
+            apiProtocol: .openAIChatCompletions,
+            supportsStreaming: true
+        )
+        let pending = PendingCloudSend(
+            prompt: "hello",
+            attachments: [],
+            connection: connection,
+            model: model
+        )
+
+        XCTAssertTrue(pending.matches(currentConnection: connection, currentModel: model))
+
+        let changedDestination = ProviderConnection(
+            id: connectionID,
+            name: "Gateway",
+            provider: .openAICompatible,
+            baseURL: "https://two.example/v1",
+            credentialReference: "gateway-key"
+        )
+        XCTAssertFalse(pending.matches(currentConnection: changedDestination, currentModel: model))
+
+        let changedCredential = ProviderConnection(
+            id: connectionID,
+            name: "Gateway",
+            provider: .openAICompatible,
+            baseURL: "https://one.example/v1",
+            credentialReference: "rotated-key"
+        )
+        XCTAssertFalse(pending.matches(currentConnection: changedCredential, currentModel: model))
+
+        let changedCapabilities = ModelEndpoint(
+            id: model.id,
+            connectionID: connectionID,
+            modelID: "model-v1",
+            displayName: "Model",
+            apiProtocol: .openAIChatCompletions,
+            supportsStreaming: false
+        )
+        XCTAssertFalse(pending.matches(currentConnection: connection, currentModel: changedCapabilities))
+
+        let disabledConnection = ProviderConnection(
+            id: connectionID,
+            name: "Gateway",
+            provider: .openAICompatible,
+            baseURL: "https://one.example/v1",
+            credentialReference: "gateway-key",
+            isEnabled: false
+        )
+        XCTAssertFalse(pending.matches(currentConnection: disabledConnection, currentModel: model))
+        XCTAssertFalse(pending.matches(currentConnection: nil, currentModel: model))
+        XCTAssertFalse(pending.matches(currentConnection: connection, currentModel: nil))
+    }
+
     func testModelEndpointValidatesModelIdentityAndContext() {
         let valid = ModelEndpoint(
             connectionID: UUID(),
