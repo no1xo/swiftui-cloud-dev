@@ -117,3 +117,103 @@ final class FileConversationRepositoryTests: XCTestCase {
         try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent())
     }
 }
+
+
+extension FileConversationRepositoryTests {
+    func testExportImportRoundTripPreservesConversationData() async throws {
+        let sourceURL = temporaryArchiveURL()
+        let destinationURL = temporaryArchiveURL()
+        defer {
+            removeTemporaryDirectory(for: sourceURL)
+            removeTemporaryDirectory(for: destinationURL)
+        }
+
+        let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
+        var conversation = Conversation(
+            title: "Transfer round trip",
+            createdAt: timestamp
+        )
+        conversation.append(
+            ConversationMessage(
+                role: .user,
+                content: "Preserve Unicode: こんにちは — merhaba",
+                createdAt: timestamp.addingTimeInterval(5)
+            )
+        )
+        let source = FileConversationRepository(fileURL: sourceURL)
+        try await source.save(conversation)
+        let exported = try await source.exportArchive()
+
+        let destination = FileConversationRepository(fileURL: destinationURL)
+        try await destination.importArchive(exported)
+        let restored = try await destination.conversation(id: conversation.id)
+        XCTAssertEqual(restored, conversation)
+    }
+
+    func testImportDoesNotOverwriteExistingDataWithoutExplicitConsent() async throws {
+        let fileURL = temporaryArchiveURL()
+        let exportURL = temporaryArchiveURL()
+        defer {
+            removeTemporaryDirectory(for: fileURL)
+            removeTemporaryDirectory(for: exportURL)
+        }
+
+        let existing = Conversation(title: "Keep existing")
+        let incoming = Conversation(title: "Incoming")
+        let incomingRepository = FileConversationRepository(fileURL: exportURL)
+        try await incomingRepository.save(incoming)
+        let archive = try await incomingRepository.exportArchive()
+
+        let repository = FileConversationRepository(fileURL: fileURL)
+        try await repository.save(existing)
+
+        do {
+            try await repository.importArchive(archive)
+            XCTFail("Import must not silently replace existing conversations.")
+        } catch let error as FileConversationRepository.PersistenceError {
+            XCTAssertEqual(error, .importWouldOverwriteExistingData)
+        }
+
+        XCTAssertEqual(try await repository.conversation(id: existing.id), existing)
+        XCTAssertNil(try await repository.conversation(id: incoming.id))
+    }
+
+    func testInvalidImportLeavesExistingArchiveUntouched() async throws {
+        let fileURL = temporaryArchiveURL()
+        defer { removeTemporaryDirectory(for: fileURL) }
+        let repository = FileConversationRepository(fileURL: fileURL)
+        let existing = Conversation(title: "Survives invalid import")
+        try await repository.save(existing)
+
+        do {
+            try await repository.importArchive(Data("invalid".utf8), replacingExisting: true)
+            XCTFail("Malformed imports must be rejected.")
+        } catch let error as FileConversationRepository.PersistenceError {
+            XCTAssertEqual(error, .corruptedArchive)
+        }
+
+        XCTAssertEqual(try await repository.conversation(id: existing.id), existing)
+    }
+
+    func testExplicitImportReplacementReplacesEntireArchive() async throws {
+        let destinationURL = temporaryArchiveURL()
+        let sourceURL = temporaryArchiveURL()
+        defer {
+            removeTemporaryDirectory(for: destinationURL)
+            removeTemporaryDirectory(for: sourceURL)
+        }
+
+        let oldConversation = Conversation(title: "Old")
+        let newConversation = Conversation(title: "New")
+        let source = FileConversationRepository(fileURL: sourceURL)
+        try await source.save(newConversation)
+        let archive = try await source.exportArchive()
+
+        let destination = FileConversationRepository(fileURL: destinationURL)
+        try await destination.save(oldConversation)
+        try await destination.importArchive(archive, replacingExisting: true)
+
+        XCTAssertNil(try await destination.conversation(id: oldConversation.id))
+        XCTAssertEqual(try await destination.conversation(id: newConversation.id), newConversation)
+    }
+}
