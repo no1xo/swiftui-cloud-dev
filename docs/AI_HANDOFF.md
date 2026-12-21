@@ -2,15 +2,15 @@
 
 > **Purpose:** This is the operational handoff for a new AI coding agent. Read this file before changing code. It records the repository state observed on 2026-12-21 and separates verified implementation from target architecture and future work.
 >
-> **Repository:** \`no1xo/swiftui-cloud-dev\`  
-> **Active development branch:** \`scaffold/ios-app\`  
-> **Observed HEAD when written:** \`afb4902b4c2df3eff6a6fb5c95ef90882d99333c\`  
+> **Repository:** `no1xo/swiftui-cloud-dev`  
+> **Active development branch:** `scaffold/ios-app`  
+> **Observed HEAD when written:** `afb4902b4c2df3eff6a6fb5c95ef90882d99333c`  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## 0. Start here — instructions for the next AI agent
 
 1. Read this document, then inspect the live branch and current GitHub Actions state. This document is a snapshot, not a substitute for checking the repository.
-2. Work only on \`scaffold/ios-app\`. Do not commit to \`main\`, force-push, merge, or open/merge a PR without explicit user approval.
+2. Work only on `scaffold/ios-app`. Do not commit to `main`, force-push, merge, or open/merge a PR without explicit user approval.
 3. The user has authorized continued development. Do not repeatedly ask for permission to continue ordinary, already-scoped work. Ask only when a product decision, irreversible action, new dependency, scope expansion, or release/merge approval is genuinely needed.
 4. Work in one bounded phase at a time. State the phase objective and measurable acceptance criteria. Implement, run focused tests, inspect the exact diff, push one cohesive commit, and wait for the relevant CI to finish before calling the phase complete.
 5. Never report a feature as complete merely because source code exists. Require tests and applicable CI/device evidence. Do not claim physical-device, App Store, security-review, or production readiness without evidence.
@@ -59,13 +59,13 @@ The target architecture is a **modular monolith**, not a distributed microservic
 
 ### 1.4 Repository and license policy
 
-The repository is public to support GitHub/macOS CI workflows, but the project is proprietary, All Rights Reserved. The current \`LICENSE\` and README contain a proprietary notice. A public repository can be viewed and forked; a license restricts permitted use but cannot technically prevent copying or forking. Do not claim otherwise. Third-party packages, model weights, and external assets retain their own licenses. Confirm the rights holder and obtain legal review before release.
+The repository is public to support GitHub/macOS CI workflows, but the project is proprietary, All Rights Reserved. The current `LICENSE` and README contain a proprietary notice. A public repository can be viewed and forked; a license restricts permitted use but cannot technically prevent copying or forking. Do not claim otherwise. Third-party packages, model weights, and external assets retain their own licenses. Confirm the rights holder and obtain legal review before release.
 
 ## 2. Architecture at a glance
 
 ### 2.1 Dependency direction
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     UI["Presentation: SwiftUI Views"] --> APP["Application: Use Cases / ChatRuntime"]
     APP --> DOMAIN["Domain: Value Types + Protocols"]
@@ -83,7 +83,7 @@ flowchart TD
     INFRA --> OS
     INFRA --> SEARCH
     INFRA --> DEVICE
-\`\`\`
+```
 
 Rules:
 - Presentation renders state and collects user intent; it must not implement networking, persistence, or inference protocols.
@@ -94,7 +94,7 @@ Rules:
 
 ### 2.2 Chat request lifecycle
 
-\`\`\`mermaid
+```mermaid
 sequenceDiagram
     actor User
     participant View as ChatView
@@ -120,7 +120,7 @@ sequenceDiagram
     Runtime->>Repo: Persist terminal assistant result
     Runtime-->>View: Events / terminal state
     View-->>User: Render response or explicit error
-\`\`\`
+```
 
 Operational requirements:
 - One active request per conversation.
@@ -134,38 +134,38 @@ Operational requirements:
 
 | Layer / area | Current code anchors | Responsibility |
 |---|---|---|
-| App entry and composition | \`App/SwiftUICloudDevApp.swift\`, \`App/ContentView.swift\`, \`App/Application/AppCompositionRoot.swift\` | App lifecycle, dependency assembly, root navigation |
-| Presentation | \`App/Views/ChatView.swift\`, \`ProviderConnectionsView.swift\`, \`WebSearchSettingsView.swift\`, \`ToolApprovalPromptView.swift\` | UI state, chat, connection/settings forms, user confirmation |
-| Domain contracts | \`App/Domain/ConversationContracts.swift\`, \`InferenceContracts.swift\`, \`ProviderConfiguration.swift\`, \`ToolContracts.swift\`, \`WebSearchConfiguration.swift\` | Immutable values, validation rules, protocol/capability contracts |
-| Application runtime | \`App/Application/ChatRuntime.swift\`, \`ApplicationContracts.swift\`, \`AppCompositionRoot.swift\` | Request lifecycle, orchestration, error mapping, dependency composition |
-| Provider and inference | \`App/Services/OpenAIChatCompletionsEngine.swift\`, \`OpenAIChatToolAdapter.swift\`, \`OpenAIChatToolClient.swift\`, \`ProviderModelCatalog.swift\` | Remote API transport, response normalization, model catalog |
-| Persistence and credentials | \`FileConversationRepository.swift\`, \`ProviderConnectionRepository.swift\`, \`KeychainCredentialStore.swift\`, \`WebSearchSettingsRepository.swift\`, \`ModelToolCallingApprovalRepository.swift\` | Conversation archive, connection metadata, Keychain references, settings |
-| Tools | \`ToolCallGate.swift\`, \`ToolOrchestrator.swift\`, \`HTTPJSONSearchAdapter.swift\` | Capability/approval gate, bounded tool execution, generic web search |
-| Device resources | \`IOSResourceMonitor.swift\`, \`ModelResourceAssessment.swift\` | System resource and thermal-state signals; policy still needs completion |
-| Privacy/legal | \`App/Privacy/LegalAcknowledgement.swift\`, \`docs/PRIVACY_AND_TERMS_ANALYSIS.md\` | First-run notice/terms acknowledgement and release legal requirements |
+| App entry and composition | `App/SwiftUICloudDevApp.swift`, `App/ContentView.swift`, `App/Application/AppCompositionRoot.swift` | App lifecycle, dependency assembly, root navigation |
+| Presentation | `App/Views/ChatView.swift`, `ProviderConnectionsView.swift`, `WebSearchSettingsView.swift`, `ToolApprovalPromptView.swift` | UI state, chat, connection/settings forms, user confirmation |
+| Domain contracts | `App/Domain/ConversationContracts.swift`, `InferenceContracts.swift`, `ProviderConfiguration.swift`, `ToolContracts.swift`, `WebSearchConfiguration.swift` | Immutable values, validation rules, protocol/capability contracts |
+| Application runtime | `App/Application/ChatRuntime.swift`, `ApplicationContracts.swift`, `AppCompositionRoot.swift` | Request lifecycle, orchestration, error mapping, dependency composition |
+| Provider and inference | `App/Services/OpenAIChatCompletionsEngine.swift`, `OpenAIChatToolAdapter.swift`, `OpenAIChatToolClient.swift`, `ProviderModelCatalog.swift` | Remote API transport, response normalization, model catalog |
+| Persistence and credentials | `FileConversationRepository.swift`, `ProviderConnectionRepository.swift`, `KeychainCredentialStore.swift`, `WebSearchSettingsRepository.swift`, `ModelToolCallingApprovalRepository.swift` | Conversation archive, connection metadata, Keychain references, settings |
+| Tools | `ToolCallGate.swift`, `ToolOrchestrator.swift`, `HTTPJSONSearchAdapter.swift` | Capability/approval gate, bounded tool execution, generic web search |
+| Device resources | `IOSResourceMonitor.swift`, `ModelResourceAssessment.swift` | System resource and thermal-state signals; policy still needs completion |
+| Privacy/legal | `App/Privacy/LegalAcknowledgement.swift`, `docs/PRIVACY_AND_TERMS_ANALYSIS.md` | First-run notice/terms acknowledgement and release legal requirements |
 
 The file list above is an orientation map, not a claim that every target feature is production-complete. Inspect the current source before modifying a module.
 
 ### 2.4 Important domain concepts
 
-- \`Conversation\`, \`Message\`, \`AttachmentReference\`: persisted chat data and references to attachments.
-- \`ModelDescriptor\`, \`ModelEndpoint\`, \`InferenceCapabilities\`: model identity, provider endpoint, and positively established capabilities.
-- \`InferenceRequest\`, \`InferenceEvent\`, \`InferenceEngine\`: app-owned inference boundary and typed streaming.
-- \`ProviderConnection\`: non-secret provider metadata plus Keychain credential reference.
-- \`ToolDefinition\`, \`ToolCall\`, \`ToolResult\`, \`ToolCapability\`: schema, invocation, output, and risk classification.
-- \`ConversationRepository\`, \`CredentialStoring\`, \`ToolExecuting\`, settings repositories: injected infrastructure boundaries.
+- `Conversation`, `Message`, `AttachmentReference`: persisted chat data and references to attachments.
+- `ModelDescriptor`, `ModelEndpoint`, `InferenceCapabilities`: model identity, provider endpoint, and positively established capabilities.
+- `InferenceRequest`, `InferenceEvent`, `InferenceEngine`: app-owned inference boundary and typed streaming.
+- `ProviderConnection`: non-secret provider metadata plus Keychain credential reference.
+- `ToolDefinition`, `ToolCall`, `ToolResult`, `ToolCapability`: schema, invocation, output, and risk classification.
+- `ConversationRepository`, `CredentialStoring`, `ToolExecuting`, settings repositories: injected infrastructure boundaries.
 
 ## 3. Current implementation — evidence-based snapshot
 
-Snapshot is based on branch \`scaffold/ios-app\`, HEAD \`afb4902b4c2df3eff6a6fb5c95ef90882d99333c\`. Re-check before relying on it.
+Snapshot is based on branch `scaffold/ios-app`, HEAD `afb4902b4c2df3eff6a6fb5c95ef90882d99333c`. Re-check before relying on it.
 
 ### 3.1 Implemented foundations
 
-- SwiftUI iOS application scaffold and XcodeGen project definition (\`project.yml\`).
+- SwiftUI iOS application scaffold and XcodeGen project definition (`project.yml`).
 - iOS deployment target 17.0.
-- Swift Package core target for cross-platform Domain/Application and selected service code (\`Package.swift\`).
+- Swift Package core target for cross-platform Domain/Application and selected service code (`Package.swift`).
 - Domain contracts and application composition root.
-- Initial \`ChatRuntime\`: streaming lifecycle, one active request per conversation, cancellation handling, terminal response persistence, and fail-closed tool-call handling. It is **not production-complete**.
+- Initial `ChatRuntime`: streaming lifecycle, one active request per conversation, cancellation handling, terminal response persistence, and fail-closed tool-call handling. It is **not production-complete**.
 - File-backed conversation archive: schema version 1, bounded archive size, validation before mutation, deterministic export, explicit import replacement consent, atomic primary writes, and explicit last-known-good backup recovery. Persistence backend selection/migration acceptance remains open.
 - Provider connection metadata and Keychain credential storage.
 - Provider model catalog and explicit model capability declarations. Unknown capabilities remain disabled.
@@ -203,25 +203,25 @@ Snapshot is based on branch \`scaffold/ios-app\`, HEAD \`afb4902b4c2df3eff6a6fb5
 
 ### 3.3 Latest CI state at snapshot
 
-Commit: \`afb4902b4c2df3eff6a6fb5c95ef90882d99333c\`.
+Commit: `afb4902b4c2df3eff6a6fb5c95ef90882d99333c`.
 
 | Workflow | Run ID | Observed result | Notes |
 |---|---:|---|---|
-| Linux iOS Compatibility CI (isim) | \`50709445453\` | **Failed** | App build passed; test compilation failed in \`WebSearchSettingsRepositoryTests.swift:69\`: Linux isim's \`UserDefaults\` has no \`removePersistentDomain(forName:)\`. Fix the test fixture cleanup portably, then rerun. |
-| iOS CI (macOS 26 / Xcode 26.6) | \`50709445397\` | In progress at snapshot | Static analysis and XCTest build/test step completed successfully; simulator install/launch step was still running. Do not record full CI success until run conclusion is green. |
+| Linux iOS Compatibility CI (isim) | `50709445453` | **Failed** | App build passed; test compilation failed in `WebSearchSettingsRepositoryTests.swift:69`: Linux isim's `UserDefaults` has no `removePersistentDomain(forName:)`. Fix the test fixture cleanup portably, then rerun. |
+| iOS CI (macOS 26 / Xcode 26.6) | `50709445397` | In progress at snapshot | Static analysis and XCTest build/test step completed successfully; simulator install/launch step was still running. Do not record full CI success until run conclusion is green. |
 
 Failure details:
 - Linux failure is a **test helper API compatibility issue**, not an app compile failure. The app target built successfully.
-- A warning exists in \`App/Views/AttachmentPickerView.swift:130\`: \`FileHandle.read(upToCount:)\` is non-optional under the Linux compatibility implementation, making \`?? Data()\` redundant there.
+- A warning exists in `App/Views/AttachmentPickerView.swift:130`: `FileHandle.read(upToCount:)` is non-optional under the Linux compatibility implementation, making `?? Data()` redundant there.
 - Test warnings include mutable state in Sendable test doubles and URLProtocol Sendable conformance.
 - isim build emitted privacy-manifest warnings for DiskSpace and UserDefaults required-reason APIs. Resolve with the correct Apple privacy manifest declarations and verified reason codes before App Store submission; do not guess reason codes.
 - The macOS workflow had passed static analysis and the unit-test step at snapshot, but simulator launch was not yet complete.
 
-**Immediate next engineering task:** fix the portable cleanup in \`Tests/SwiftUICloudDevTests/WebSearchSettingsRepositoryTests.swift\` (currently calls \`defaults.removePersistentDomain(forName: suite)\`; use a supported cleanup strategy such as removing only known keys or an appropriate platform-conditional test helper), add/adjust a focused regression test if needed, and rerun Linux iOS compatibility CI. Do not change unrelated app behavior in that fix.
+**Immediate next engineering task:** fix the portable cleanup in `Tests/SwiftUICloudDevTests/WebSearchSettingsRepositoryTests.swift` (currently calls `defaults.removePersistentDomain(forName: suite)`; use a supported cleanup strategy such as removing only known keys or an appropriate platform-conditional test helper), add/adjust a focused regression test if needed, and rerun Linux iOS compatibility CI. Do not change unrelated app behavior in that fix.
 
 ## 4. Repository map
 
-\`\`\`text
+```text
 .
 ├── .github/workflows/
 │   ├── ios-ci.yml
@@ -254,13 +254,13 @@ Failure details:
 ├── project.yml
 ├── README.md
 └── LICENSE
-\`\`\`
+```
 
 Build/project facts:
-- \`project.yml\` defines the iOS app and XCTest target; XcodeGen generates the Xcode project.
-- \`Package.swift\` defines \`SwiftUICloudDevCore\` and a selected subset of core/tool tests for Linux-compatible SwiftPM/isim builds. Not all iOS-specific files/tests are included in that subset.
-- The XcodeGen iOS test target sources \`Tests/SwiftUICloudDevTests\`; therefore iOS CI covers more files than the Linux core subset.
-- The app's package dependency graph is intentionally minimal. Do not add packages without updating \`docs/DEPENDENCY_POLICY.md\` and the dependency inventory.
+- `project.yml` defines the iOS app and XCTest target; XcodeGen generates the Xcode project.
+- `Package.swift` defines `SwiftUICloudDevCore` and a selected subset of core/tool tests for Linux-compatible SwiftPM/isim builds. Not all iOS-specific files/tests are included in that subset.
+- The XcodeGen iOS test target sources `Tests/SwiftUICloudDevTests`; therefore iOS CI covers more files than the Linux core subset.
+- The app's package dependency graph is intentionally minimal. Do not add packages without updating `docs/DEPENDENCY_POLICY.md` and the dependency inventory.
 
 ## 5. Development and validation process
 
@@ -274,7 +274,7 @@ For each phase:
 5. Add focused tests for success, invalid input, bounds, failure, and cancellation where relevant.
 6. Run the smallest relevant local/CI test subset available.
 7. Inspect the complete diff for scope creep, secret leakage, unsafe defaults, and unbounded work.
-8. Create one commit on \`scaffold/ios-app\` with expected-HEAD protection; push only after checking branch head has not moved.
+8. Create one commit on `scaffold/ios-app` with expected-HEAD protection; push only after checking branch head has not moved.
 9. Wait for exact-commit CI. Inspect logs for failures; fix only evidence-backed issues.
 10. Report changed files, commit SHA, tests, workflow run IDs/conclusions, known limitations, and the next bounded phase.
 11. Update this handoff and roadmap after verified completion.
@@ -283,10 +283,10 @@ For each phase:
 
 | Workflow file | Purpose | Expected use |
 |---|---|---|
-| \`.github/workflows/ios-ci.yml\` | XcodeGen, Xcode static analysis, XCTest, simulator install/launch | Main iOS validation on macOS |
-| \`.github/workflows/linux-core-ci.yml\` | Cross-platform Swift core build/tests | Fast core regression |
-| \`.github/workflows/linux-ios-compat-ci.yml\` | isim compatibility build and selected tests for iOS-targeted code | Catch Foundation/platform portability issues |
-| \`.github/workflows/supply-chain.yml\` | SBOM, vulnerability scanning, workflow security audit | Dependency/supply-chain validation |
+| `.github/workflows/ios-ci.yml` | XcodeGen, Xcode static analysis, XCTest, simulator install/launch | Main iOS validation on macOS |
+| `.github/workflows/linux-core-ci.yml` | Cross-platform Swift core build/tests | Fast core regression |
+| `.github/workflows/linux-ios-compat-ci.yml` | isim compatibility build and selected tests for iOS-targeted code | Catch Foundation/platform portability issues |
+| `.github/workflows/supply-chain.yml` | SBOM, vulnerability scanning, workflow security audit | Dependency/supply-chain validation |
 
 Rules:
 - A passing SwiftPM core run does not prove the complete iOS app builds.
@@ -315,8 +315,8 @@ Final validation only (do not run early unless asked):
 
 ### 5.4 Git discipline
 
-- Active branch: \`scaffold/ios-app\`.
-- \`main\` must remain untouched during development.
+- Active branch: `scaffold/ios-app`.
+- `main` must remain untouched during development.
 - Use non-force fast-forward updates and expected-SHA/lease checks.
 - Do not push a second commit merely to “try something” while prior CI is running if it will cancel a useful run.
 - Avoid mixing documentation-only changes with an unrelated application bugfix unless there is a strong reason.
@@ -330,9 +330,9 @@ The roadmap below is ordered by dependencies and release value. It is not permis
 
 **Status: open; immediate next task.**
 
-- [ ] Fix Linux isim test compilation in \`WebSearchSettingsRepositoryTests.swift\` caused by unavailable \`UserDefaults.removePersistentDomain(forName:)\`.
+- [ ] Fix Linux isim test compilation in `WebSearchSettingsRepositoryTests.swift` caused by unavailable `UserDefaults.removePersistentDomain(forName:)`.
 - [ ] Re-run Linux iOS Compatibility CI and confirm the test suite executes.
-- [ ] Confirm macOS iOS CI simulator install/launch for commit \`afb4902...\` completes.
+- [ ] Confirm macOS iOS CI simulator install/launch for commit `afb4902...` completes.
 - [ ] Resolve any additional failures only from logs.
 - [ ] Record exact green run IDs for the resulting commit.
 - [ ] Decide whether to clean compiler warnings now or record them for a dedicated quality phase; do not combine unrelated warning cleanup with the portability fix.
@@ -343,7 +343,7 @@ Acceptance: exact latest commit has green Linux iOS compatibility and iOS CI; no
 
 **Status: partially implemented; production acceptance open.**
 
-- [ ] Review \`ChatRuntime\` state machine and enforce one active request per conversation under races.
+- [ ] Review `ChatRuntime` state machine and enforce one active request per conversation under races.
 - [ ] Define request deadline behavior and bounded retry policy; retries must not duplicate user-visible or external side effects.
 - [ ] Normalize provider errors into app-owned error types without leaking secrets or raw response bodies.
 - [ ] Complete tool-call approval, sequential execution, tool-result insertion, and assistant continuation.
@@ -362,7 +362,7 @@ Acceptance: deterministic end-to-end mock conversation covers normal response, t
 
 - [ ] Review current file archive schema, atomic writes, backup rotation, and explicit recovery behavior.
 - [ ] Prototype SwiftData versus system SQLite using the same migration, export/import, interrupted-write, corruption-recovery, and deletion test cases.
-- [ ] Select backend based on measured results; document decision in \`docs/TOOLING_ARCHITECTURE_DECISION.md\` or a focused ADR.
+- [ ] Select backend based on measured results; document decision in `docs/TOOLING_ARCHITECTURE_DECISION.md` or a focused ADR.
 - [ ] Implement schema migrations and backward-compatibility tests.
 - [ ] Define explicit retention and deletion semantics for conversations and attachments.
 - [ ] Ensure export/import is deterministic, validated before mutation, and replacement requires explicit user confirmation.
@@ -405,7 +405,7 @@ Acceptance: deterministic file lifecycle tests plus supported-device file import
 **Status: resource assessment/monitor foundations exist; policy and device evidence open.**
 
 - [ ] Centralize RAM, storage, thermal, model residency, and inference scheduling policy.
-- [ ] Observe \`ProcessInfo.thermalState\` and \`thermalStateDidChangeNotification\`; do not claim access to reliable CPU/GPU/battery Celsius temperature through public APIs.
+- [ ] Observe `ProcessInfo.thermalState` and `thermalStateDidChangeNotification`; do not claim access to reliable CPU/GPU/battery Celsius temperature through public APIs.
 - [ ] Define actions for nominal, fair, serious, and critical thermal states.
 - [ ] At serious, defer new heavy local model loads; at critical, safely cancel/stop active local inference and block new heavy work until verified recovery.
 - [ ] Serialize heavy local inference where necessary; coordinate tool work with device pressure.
@@ -421,7 +421,7 @@ Acceptance: deterministic tests for every policy transition and cancellation/rec
 
 - [ ] Define a backend decision record for GGUF engine (candidate: llama.cpp) and MLX Swift.
 - [ ] Review license compatibility, binary size, iOS support, build reproducibility, maintenance, and transitive dependencies before adoption.
-- [ ] Keep GGUF and MLX as independent adapters behind the app-owned \`InferenceEngine\` contract.
+- [ ] Keep GGUF and MLX as independent adapters behind the app-owned `InferenceEngine` contract.
 - [ ] Build a minimal vertical slice for one backend at a time: model import, metadata validation, load, prompt, streaming, cancellation, unload.
 - [ ] Keep optional backend disabled/excluded without breaking cloud-only build/tests.
 - [ ] Validate quantization/tokenizer/model compatibility; do not promise support from file extension alone.
@@ -502,7 +502,7 @@ Do not start P10 implementation during ordinary V1 engineering.
 - [ ] Release candidate rollback and incident plan.
 - [ ] User explicitly approves release/merge.
 
-Acceptance: all release gates in \`docs/APP_STORE_READINESS.md\` are satisfied or explicitly documented as accepted limitations; exact release commit has green CI and physical-device evidence.
+Acceptance: all release gates in `docs/APP_STORE_READINESS.md` are satisfied or explicitly documented as accepted limitations; exact release commit has green CI and physical-device evidence.
 
 ## 7. Security, privacy, and dependency rules
 
@@ -521,14 +521,14 @@ Acceptance: all release gates in \`docs/APP_STORE_READINESS.md\` are satisfied o
 ## 8. Existing documentation and authority
 
 Read these documents as supporting detail:
-- \`docs/FINAL_ARCHITECTURE.md\` — target architecture and core contracts.
-- \`docs/IMPLEMENTATION_ROADMAP.md\` — historical staged roadmap and previous acceptance evidence.
-- \`docs/DEPENDENCY_POLICY.md\` — runtime/build dependency policy.
-- \`docs/BUILD_DEPENDENCY_INVENTORY.md\` — toolchain and dependency inventory.
-- \`docs/TOOLING_ARCHITECTURE_DECISION.md\` — tooling and persistence decisions.
-- \`docs/SECURITY_AND_STRESS_TEST_PLAN.md\` — security and final stress-test planning.
-- \`docs/PRIVACY_AND_TERMS_ANALYSIS.md\` — KVKK, privacy and terms analysis.
-- \`docs/APP_STORE_READINESS.md\` — release checklist.
+- `docs/FINAL_ARCHITECTURE.md` — target architecture and core contracts.
+- `docs/IMPLEMENTATION_ROADMAP.md` — historical staged roadmap and previous acceptance evidence.
+- `docs/DEPENDENCY_POLICY.md` — runtime/build dependency policy.
+- `docs/BUILD_DEPENDENCY_INVENTORY.md` — toolchain and dependency inventory.
+- `docs/TOOLING_ARCHITECTURE_DECISION.md` — tooling and persistence decisions.
+- `docs/SECURITY_AND_STRESS_TEST_PLAN.md` — security and final stress-test planning.
+- `docs/PRIVACY_AND_TERMS_ANALYSIS.md` — KVKK, privacy and terms analysis.
+- `docs/APP_STORE_READINESS.md` — release checklist.
 
 **Important documentation drift:** Some older documents describe the app as an early scaffold or say ChatRuntime/persistence are absent. Those statements predate implementation. Use current source + tests + CI as the truth; update older documents when a dedicated documentation synchronization phase is approved. This handoff is the current consolidated snapshot, not proof of release readiness.
 
@@ -549,5 +549,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 
 | Date | Commit | Update |
 |---|---|---|
-| 2026-12-21 | \`afb4902b4c2df3eff6a6fb5c95ef90882d99333c\` | Initial consolidated handoff. Captures architecture, current implementation, roadmap, explicit constraints, and current CI failure/in-progress status. |
+| 2026-12-21 | `afb4902b4c2df3eff6a6fb5c95ef90882d99333c` | Initial consolidated handoff. Captures architecture, current implementation, roadmap, explicit constraints, and current CI failure/in-progress status. |
 
