@@ -455,18 +455,24 @@ The roadmap below is ordered by dependencies and release value. It is not permis
 
 **Status: IMPLEMENTED — AWAITING VERIFICATION on `scaffold/ios-app`.**
 
-Implementation commit: `a40077de09aeb04ff00a790c7c189b2461aad506`.
-- [x] Add Ubuntu `llvm-21` and expose its symbol-inspection binary as `llvm-nm` in an isolated runner-temp PATH directory.
-- [x] Remove the unsupported `UserDefaults.removePersistentDomain(forName:)` call from the test fixture. Each test already creates a unique UUID suite, so persistent-domain cleanup was redundant.
-- Linux Core CI run `50712500525`: in progress at this update.
-- Supply Chain Security run `50712500518`: in progress at this update.
-- Linux iOS Compatibility CI run `50712500519`: queued at this update.
-- iOS CI run `50712500507`: pending at this update.
-- Previous hosted-only evidence remains historical: Supply Chain `50711937993` and Linux Core `50711938012` succeeded on `36a379f`; isim run `50711937948` failed before XCTest because `llvm-nm` was absent. Its diagnostic artifact is retained. macOS run `50711938029` was still active at the last check, with static analysis passed and XCTest running; it is not evidence for the new commit.
+Implementation commits:
+- `a40077de09aeb04ff00a790c7c189b2461aad506`: added `llvm-21` and initial isolated LLVM command alias; removed the unsupported UserDefaults cleanup call from the UUID-isolated test fixture.
+- `59c57292125558e9a212b53178196a85f26877d8`: changed LLVM discovery to explicit Ubuntu package paths.
+- `dc9a0dac69a5f3beb11752d057e5bc3e347f673e`: completed failure diagnostics and guards.
+- `22866b16e66f4d5ad09f316227db3b630d4b156f`: exported the isolated LLVM directory into the current shell PATH as well as subsequent workflow steps.
+- The fixture change is source-implemented but has not yet been verified by the isim XCTest job.
+
+Latest exact-commit CI snapshot for `22866b1`:
+- Supply Chain Security run `50712758869`: **success**.
+- Linux Core CI run `50712758709`: in progress.
+- iOS CI run `50712758823`: in progress; toolchain selection running.
+- Linux iOS Compatibility CI run `50712757197`: failed immediately with no job records exposed by the Jobs API. Root cause is not established; do not attribute it to the LLVM command until a real job log is available.
+- Historical failures are retained: `50711937948` reached app linking and failed because `llvm-nm` was absent; `50712500519` failed during preflight because the newly created PATH entry was not exported into the current shell. These are distinct verified causes.
 
 Remaining P0 actions:
-- [ ] Verify that Ubuntu's `llvm-21` package exposes a usable `llvm-nm`, then confirm isim app build and targeted XCTest execute on the exact implementation commit.
-- [ ] Confirm macOS iOS CI static analysis, XCTest, simulator install, and launch for the exact implementation commit.
+- [ ] Establish why run `50712757197` produced no job record and ensure the workflow starts a hosted Ubuntu job.
+- [ ] Verify LLVM executable resolution and isim app build; then confirm targeted XCTest executes on the exact latest commit.
+- [ ] Confirm macOS iOS CI static analysis, XCTest, simulator install, and launch for the exact latest commit.
 - [ ] Resolve further failures only from exact job logs and retain all historical failures.
 - [ ] Record exact green run IDs for the resulting commit.
 
@@ -691,3 +697,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `36a379f2365215c5985f290199bb850f61a8c17f` | Refreshed P0 evidence from hosted-only CI; identified missing `llvm-nm` as the isim linker blocker and reconciled G2/G7 language with autonomous execution and the no-routine-approval rule. |
 
 | 2026-12-21 | `a40077de09aeb04ff00a790c7c189b2461aad506` | P0 implementation: installed LLVM 21 tooling in the hosted isim workflow and removed a Linux-incompatible UserDefaults cleanup call from a UUID-isolated test fixture. Exact-commit CI pending. |
+
+| 2026-12-21 | `22866b16e66f4d5ad09f316227db3b630d4b156f` | Corrected the current-shell PATH for the isolated LLVM alias. Supply Chain CI passed; Linux Core and macOS iOS CI are running; the isim workflow produced a failure without exposed job records and remains under investigation. |
