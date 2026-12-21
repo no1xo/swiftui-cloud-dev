@@ -166,6 +166,10 @@ jobs:
         timeout-minutes: 12
         run: |
           set -euo pipefail
+          # Self-hosted runners can retain RUNNER_TEMP contents after an
+          # interrupted job. Remove only this pinned checkout destination so
+          # git clone remains deterministic across consecutive workflow runs.
+          rm -rf "$RUNNER_TEMP/XcodeGen"
           git clone --depth 1 --branch 2.49.1 \
             https://github.com/yonaskolb/XcodeGen.git "$RUNNER_TEMP/XcodeGen"
           SWIFT_BIN="$HOME/.local/share/swiftly/bin/swift"
