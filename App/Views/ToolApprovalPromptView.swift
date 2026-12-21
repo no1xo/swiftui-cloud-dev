@@ -60,12 +60,14 @@ struct ToolApprovalPromptView: View {
             HStack {
                 Button("Reddet", role: .cancel, action: onDeny)
                     .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
                     .accessibilityIdentifier("toolApproval.deny")
 
                 Spacer()
 
                 Button("Onayla", action: onApprove)
                     .buttonStyle(.borderedProminent)
+                    .frame(minHeight: 44)
                     .accessibilityIdentifier("toolApproval.approve")
             }
         }
