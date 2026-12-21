@@ -172,9 +172,10 @@ jobs:
           rm -rf "$RUNNER_TEMP/XcodeGen"
           git clone --depth 1 --branch 2.49.1 \
             https://github.com/yonaskolb/XcodeGen.git "$RUNNER_TEMP/XcodeGen"
-          SWIFT_BIN="$HOME/.local/share/swiftly/bin/swift"
+          SWIFT_BIN="$ISIM_SWIFT_TOOLCHAIN/usr/bin/swift"
           test -x "$SWIFT_BIN"
           "$SWIFT_BIN" --version
+          "$SWIFT_BIN" --version | grep -F "Swift version 6.2.4"
           "$SWIFT_BIN" build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen \
             -Xlinker "-L$LIBXML_LINKER_DIR" \
             -Xlinker -lxml2
