@@ -40,6 +40,10 @@ struct ProviderConnectionsView: View {
         }
         .navigationTitle("Sağlayıcılar")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                EditButton()
+                    .accessibilityIdentifier("providers.editConnections")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     isPresentingAddConnection = true
