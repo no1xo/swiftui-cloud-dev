@@ -130,24 +130,29 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(stored?.messages.map(\.role), [.user])
     }
 
-    func testRuntimeRejectsCriticalThermalConditionBeforePersistence() async throws {
+    func testRuntimeAllowsRemoteInferenceWhenDeviceThermalConditionIsCritical() async throws {
         let conversationID = UUID()
         let repository = InMemoryConversationRepository()
         let dependencies = AppCompositionRoot.makeDependencies(
-            engine: DeterministicInferenceEngine(events: [.completed(.stop)]),
+            engine: DeterministicInferenceEngine(events: [
+                .textDelta("Remote inference remains available."),
+                .completed(.stop)
+            ]),
             conversations: repository,
             resources: FixedResourceMonitor(condition: .critical)
         )
 
-        do {
-            for try await _ in dependencies.sendMessage.send(validCommand(conversationID: conversationID)) {}
-            XCTFail("Expected critical thermal condition to block inference.")
-        } catch let error as ChatApplicationError {
-            XCTAssertEqual(error, .resourcesUnavailable)
+        var received: [ChatEvent] = []
+        for try await event in dependencies.sendMessage.send(validCommand(conversationID: conversationID)) {
+            received.append(event)
         }
 
+        guard case .completed(let message)? = received.last else {
+            return XCTFail("Expected remote inference to complete.")
+        }
+        XCTAssertEqual(message.content, "Remote inference remains available.")
         let stored = try await repository.conversation(id: conversationID)
-        XCTAssertNil(stored)
+        XCTAssertEqual(stored?.messages.map(\.role), [.user, .assistant])
     }
 
     func testRuntimeExecutesApprovedToolAndContinuesInferenceWithToolResult() async throws {
