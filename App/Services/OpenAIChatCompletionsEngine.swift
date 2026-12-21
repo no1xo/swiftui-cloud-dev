@@ -34,7 +34,7 @@ struct URLSessionOpenAIStreamingTransport: OpenAIStreamingTransport {
     }
 }
 
-private final class OpenAIStreamingSessionDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+final class OpenAIStreamingSessionDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let continuation: AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.Continuation
     private let delegateQueue: OperationQueue
     private var session: URLSession?

@@ -264,6 +264,46 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         XCTAssertNil(transport.request())
     }
 
+    func testStreamingSessionDelegateRejectsCrossHostRedirects() {
+        let sourceURL = URL(string: "https://api.example.test/v1/chat/completions")!
+        let destinationURL = URL(string: "https://attacker.example.test/collect")!
+        let sourceRequest = URLRequest(url: sourceURL)
+        let destinationRequest = URLRequest(url: destinationURL)
+        let response = HTTPURLResponse(
+            url: sourceURL,
+            statusCode: 302,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Location": destinationURL.absoluteString]
+        )!
+
+        var continuation: AsyncThrowingStream<OpenAIStreamingTransportEvent, Error>.Continuation!
+        let stream = AsyncThrowingStream<OpenAIStreamingTransportEvent, Error> {
+            continuation = $0
+        }
+        let session = URLSession(configuration: .ephemeral)
+        let task = session.dataTask(with: sourceRequest)
+        let delegate = OpenAIStreamingSessionDelegate(
+            continuation: continuation,
+            delegateQueue: OperationQueue()
+        )
+        var redirectedRequest: URLRequest? = destinationRequest
+        defer {
+            continuation.finish()
+            task.cancel()
+            session.invalidateAndCancel()
+            _ = stream
+        }
+
+        delegate.urlSession(
+            session,
+            task: task,
+            willPerformHTTPRedirection: response,
+            newRequest: destinationRequest
+        ) { redirectedRequest = $0 }
+
+        XCTAssertNil(redirectedRequest)
+    }
+
     func testMapsProviderContextLimitErrorSeparatelyFromGenericBadRequest() async {
         let selectedConnection = connection()
         let body = #"{"error":{"message":"This model's maximum context length is 8192 tokens. You requested 9000 tokens.","type":"invalid_request_error","param":"messages","code":"context_length_exceeded"}}"#
