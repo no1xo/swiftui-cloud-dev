@@ -502,26 +502,31 @@ Evidence boundary: GitHub-hosted macOS simulator validation is not physical-devi
 
 ### P1 — Finish ChatRuntime and tool lifecycle
 
-**Status: partially implemented; production acceptance open.**
+**Status: VERIFIED on `6d57c64ad52f7948b6425c298db9d26ef4092ffe` (2026-12-21).**
 
-- [x] Review `ChatRuntime` state machine and enforce one active request per conversation under races. Eight-way synchronized test: commit `19371134fc182b07a110b9f656d5781b32de0a27`; registration cancellation correction: `1c769a6c5f3cc30c9f68d6400607569766764463`; exact-commit CI for the correction: Linux Core `50717455064`, isim `50717455087`, macOS iOS CI `50717455109` all passed.
-- [ ] Define request deadline behavior and bounded retry policy; retries must not duplicate user-visible or external side effects.
-- [ ] Normalize provider errors into app-owned error types without leaking secrets or raw response bodies.
-- [ ] Complete tool-call approval, sequential execution, tool-result insertion, and assistant continuation.
-- [ ] Ensure read-only tools and side-effecting tools have distinct policies; side-effecting/destructive operations require explicit confirmation.
-- [x] Enforce maximum tool calls/rounds, output bytes, per-tool timeout, and loop detection. Per-tool timeout evidence: commits `498a4b2dbe3d7d389d29d06529597c29d5dcbd23` and `429443f85fa799246f2a982039210e3ac6b42f39`; exact-commit runs `50714919224`, `50714919236`, and `50714919214` passed.
-- [ ] Verify cancellation reaches the network task/tool executor and all terminal paths reset UI/session state. Next bounded P1 objective; inspect transport `onTermination`, executor cancellation, and ChatView terminal-state cleanup.
-- [ ] Ensure incomplete/length-limited provider output is not persisted as a successful final assistant message.
-- [ ] Preserve full message history; no silent context trimming or app-owned token quota.
-- [ ] Add deterministic tests for concurrency races, timeout, cancellation, malformed tool calls, provider failures, and continuation.
+- [x] Review `ChatRuntime` state machine and enforce one active request per conversation under races. Eight-way synchronized race test: `19371134fc182b07a110b9f656d5781b32de0a27`; cancellation-before-worker-registration correction: `1c769a6c5f3cc30c9f68d6400607569766764463`.
+- [x] Define request deadline behavior and bounded retry policy; retries do not occur after user-visible output and are limited to transient failures before any event. Coverage: deadline cancellation, bounded Retry-After validation, retry-before-first-event, no-retry-after-emission, and no-retry for authentication/unclassified failures.
+- [x] Normalize typed provider errors into app-owned error types without leaking raw provider errors or response bodies. The mapping test explicitly sets `maximumRetryAttempts: 0` so it tests error mapping without sleeping for provider Retry-After values; retry behavior is covered independently.
+- [x] Complete tool-call approval, sequential execution, tool-result insertion, and assistant continuation. Coverage includes composition-root approval routing, denied/approved side effects, read-only tools, tool result insertion, and continuation inference.
+- [x] Ensure read-only tools and side-effecting tools have distinct policies; external/destructive actions require explicit confirmation.
+- [x] Enforce maximum tool calls/rounds, output bytes, per-tool timeout, and loop detection. Per-tool timeout evidence: `498a4b2dbe3d7d389d29d06529597c29d5dcbd23` and `429443f85fa799246f2a982039210e3ac6b42f39`; exact-commit runs `50714919224`, `50714919236`, and `50714919214` passed.
+- [x] Verify cancellation propagation and terminal cleanup: inference-stream cancellation reaches the transport stream termination callback; active tool cancellation reaches the executor; runtime cancellation releases the conversation slot; ChatView removes the incomplete assistant placeholder and resets `isSending` on all terminal paths without showing a cancellation as an operational error.
+- [x] Ensure incomplete/length-limited provider output is not persisted as a successful final assistant message.
+- [x] Preserve full message history; no silent context trimming or app-owned token quota. Regression test includes 300 prior messages.
+- [x] Add deterministic tests for concurrency races, timeout, cancellation, malformed tool calls, provider failures, approval, continuation, truncation, and full-history preservation.
 
-Acceptance: deterministic end-to-end mock conversation covers normal response, tool cycle, assistant continuation, failure, cancellation, timeout, and full-history preservation; exact CI green.
+Acceptance evidence on exact implementation commit `6d57c64ad52f7948b6425c298db9d26ef4092ffe`:
+- macOS iOS CI `50719842428`: successful; Xcode static analysis passed; 174 XCTest tests, zero failures; app installed and launched in iOS Simulator.
+- isim compatibility CI `50719842308`: successful; iOS app build and 174 XCTest tests, zero failures.
+- Linux Core CI `50719427249`: successful; 46 tests, zero failures, on parent implementation commit `493f3cdeb8be786b26b912e37481c0d25c49c7fb`. The exact current commit is independently covered by the macOS and isim runs above.
+
+Evidence boundary: simulator and hosted Linux/isim validation do not prove physical-device behavior. No physical-device or App Store readiness claim is made. Earlier cancelled runs and the initial flawed cancellation-test assumption remain historical evidence; they are not relabeled as successes.
 
 ### P2 — Complete conversation persistence and context behavior
 
 **Status: file archive foundation exists; architecture acceptance open.**
 
-- [ ] Review current file archive schema, atomic writes, backup rotation, and explicit recovery behavior.
+- [x] Review current file archive schema, atomic writes, backup rotation, and explicit recovery behavior. Reviewed `FileConversationRepository`; current tests cover schema rejection, deterministic export/import, atomic primary writes, backup rotation, explicit recovery, invalid backup safety, and backup-write failure preserving the primary archive. Exact current-commit macOS CI `50719842428` and isim CI `50719842308` both passed.
 - [ ] Prototype SwiftData versus system SQLite using the same migration, export/import, interrupted-write, corruption-recovery, and deletion test cases.
 - [ ] Select backend based on measured results; document decision in `docs/TOOLING_ARCHITECTURE_DECISION.md` or a focused ADR.
 - [ ] Implement schema migrations and backward-compatibility tests.
@@ -727,3 +732,9 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `19371134fc182b07a110b9f656d5781b32de0a27` | Replaced sequential duplicate-send coverage with a synchronized eight-way same-conversation request race test. Exact-commit isim (`50716392599`) and macOS iOS CI (`50716392598`) both passed; each ran 172 tests with zero failures, and macOS Simulator install/launch passed. Early cancellation during worker-task registration identified for the next bounded correction. |
 
 | 2026-12-21 | `1c769a6c5f3cc30c9f68d6400607569766764463` | Closed the ChatRuntime cancellation-before-worker-registration race by checking the termination reason before installing the worker task. Exact-commit Linux Core (`50717455064`), isim (`50717455087`), and macOS iOS CI (`50717455109`) passed; Xcode XCTest and simulator install/launch passed. Next P1 objective is end-to-end cancellation propagation and terminal UI/session cleanup. |
+| 2026-12-21 | `c15da14bd0e359e53aabc148f1062ee136fae87b` | Added transport-stream cancellation termination coverage. Exact Linux Core (`50718642533`) and isim (`50718642527`) passed; the macOS run (`50718642532`) was superseded/cancelled before completion. The earlier flawed assertion that cancellation must throw was preserved as failed history (`50718526234`) and corrected in this test. |
+| 2026-12-21 | `b49e0d32045bfbf9775069de1c738634dfed9db7` | Added direct active-tool-executor cancellation coverage. Its initial Linux/isim/macOS runs were superseded by subsequent commits; no success is claimed for those cancelled runs. |
+| 2026-12-21 | `493f3cdeb8be786b26b912e37481c0d25c49c7fb` | Corrected the cancellation-test diagnostic interpolation. Exact Linux Core run (`50719427249`) passed: 46 tests, zero failures. The exact isim and macOS runs were superseded by subsequent commits. |
+| 2026-12-21 | `9d441aa002648d67ccf57ff79716e824a8095285` | Updated ChatView cancellation terminal handling to remove the incomplete assistant placeholder without showing cancellation as an operational error; `defer` continues to reset `isSending`. Its iOS/isim runs were superseded by the next test-only correction. |
+| 2026-12-21 | `6d57c64ad52f7948b6425c298db9d26ef4092ffe` | Prevented the typed-error mapping test from waiting through retry delays by setting `maximumRetryAttempts: 0`; retry behavior remains independently tested. Exact macOS iOS CI (`50719842428`) and isim compatibility CI (`50719842308`) both passed with 174 tests, zero failures; macOS static analysis and simulator install/launch passed. P1 verified. P2 archive schema/atomic-write/backup/recovery review also verified on these exact runs. |
+
