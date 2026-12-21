@@ -65,7 +65,6 @@ private struct ToolLoopResourceMonitor: ResourceMonitoring {
     func snapshot() async -> ResourceSnapshot {
         ResourceSnapshot(
             availableMemoryBytes: 1_000_000_000,
-            availableStorageBytes: 10_000_000_000,
             thermalCondition: condition
         )
     }
