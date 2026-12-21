@@ -451,6 +451,30 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(stored?.messages.map(\.role), [.user, .assistant])
     }
 
+    func testRuntimeTreatsLengthFinishAsTruncatedAndDoesNotPersistAssistantMessage() async throws {
+        let conversationID = UUID()
+        let repository = InMemoryConversationRepository()
+        let runtime = ChatRuntime(
+            engine: DeterministicInferenceEngine(events: [
+                .textDelta("partial answer"),
+                .completed(.length)
+            ]),
+            conversations: repository,
+            resources: FixedResourceMonitor(condition: .nominal)
+        )
+
+        do {
+            for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+            XCTFail("A length-finished response must not be treated as complete.")
+        } catch let error as ChatApplicationError {
+            XCTAssertEqual(error, .responseTruncated)
+        }
+
+        let stored = try await repository.conversation(id: conversationID)
+        XCTAssertEqual(stored?.messages.map(\\.role), [.user])
+        XCTAssertEqual(stored?.messages.first?.content, "What is dependency injection?")
+    }
+
     private func validCommand(conversationID: UUID) -> SendMessageCommand {
         SendMessageCommand(
             conversationID: conversationID,
