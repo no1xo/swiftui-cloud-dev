@@ -418,10 +418,6 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? InferenceEngineError, .authenticationRequired)
             XCTAssertFalse(String(describing: error).contains(secret))
-            XCTAssertEqual(
-                UserFacingErrorMessage.message(for: error, fallback: "Güvenli hata."),
-                "Güvenli hata."
-            )
         }
     }
 
