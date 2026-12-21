@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 **Active development branch:** `scaffold/ios-app`  
-**Current source implementation HEAD:** `776c6aa1feb8e2553fc2b6934d3c79075167a9ab` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
+**Current source implementation HEAD:** `21b5d130753eb2e7d45818a39d2cd9a603af92d1` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
 **Handoff update:** User explicitly directed uninterrupted development until both P3 and P4 are fully complete; P3 is active. P3/P4 integrated implementation is at `776c6aa`. Exact-commit Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis and is running XCTest, with Simulator install/launch pending.  
 **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
@@ -808,9 +808,11 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 
 | 2026-12-21 | `b35f464fb65d6035e8978bb0a34685a761cc133f` | CI progress: exact-commit isim run `50806524481` passed pinned XcodeGen build, project generation, and iOS app build; targeted XCTest is running. macOS/Xcode `50806524367` remains queued. |
 
-| 2026-12-21 | `776c6aa1feb8e2553fc2b6934d3c79075167a9ab` | Fixed attachment batch validation ordering after isim `50806524481` found aggregate-size errors were masked by content-signature errors. Per-file limit is checked first, aggregate size second, then content signatures and duplicate IDs/payloads. ConversationMessage now delegates to the shared validator and only user messages may own attachments. Added recovery-backup attachment restoration, duplicate attachment ID, and assistant-message ownership regression tests. Exact CI: Linux Core `50807506157` passed, isim `50807506134` passed, macOS/Xcode `50807506324` XCTest in progress. |
+| 2026-12-21 | `776c6aa1feb8e2553fc2b6934d3c79075167a9ab` | Fixed attachment batch validation ordering after isim `50806524481` found aggregate-size errors were masked by content-signature errors. Per-file limit is checked first, aggregate size second, then content signatures and duplicate IDs/payloads. ConversationMessage now delegates to the shared validator and only user messages may own attachments. Added recovery-backup attachment restoration, duplicate attachment ID, and assistant-message ownership regression tests. Exact CI: Linux Core `50807506157` passed, isim `50807506134` passed, macOS/Xcode `50807506324` failed only two timestamp-sensitive whole-object equality assertions in the new attachment persistence test; corrected in `21b5d13`. |
 
 | 2026-12-21 | `776c6aa1feb8e2553fc2b6934d3c79075167a9ab` | CI progress: exact-commit Linux Core `50807506157` passed; isim `50807506134` passed XcodeGen, iOS app build, and targeted XCTest; macOS/Xcode `50807506324` passed static analysis and is running the complete XCTest suite, with Simulator install/launch pending. |
 
 
 | 2026-12-21 | `776c6aa1feb8e2553fc2b6934d3c79075167a9ab` | Corrected attachment validation ordering: per-file and aggregate limits are checked before signature parsing; attachment identifiers and payloads must be unique; only user messages may own attachments. Added recovery-backup BLOB restoration and focused regressions. Exact Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis, with XCTest in progress and Simulator install/launch pending. No full macOS workflow success is claimed yet. |
+
+| 2026-12-21 | `21b5d130753eb2e7d45818a39d2cd9a603af92d1` | Corrected SQLite attachment persistence/recovery tests to avoid strict whole-`Conversation` equality across SQLite REAL timestamp round-trips. The prior macOS run `50807506324` showed attachment BLOB values and IDs restored but failed whole-object equality due timestamp precision; tests now assert stable IDs, titles, message content, attachment identity and bytes. Current exact CI: iOS `50809055730` in progress, isim `50809055802` queued. |
