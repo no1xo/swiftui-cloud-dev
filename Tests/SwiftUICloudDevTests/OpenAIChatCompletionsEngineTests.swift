@@ -421,6 +421,23 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         }
     }
 
+    func testResponseHeaderAllowlistDropsSensitiveAndUnneededMetadata() {
+        let secret = "https://user:secret@example.test/private?token=hidden"
+        let filtered = OpenAIChatCompletionsEngine.relevantResponseHeaders([
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Retry-After": "30",
+            "WWW-Authenticate": "Bearer realm=\\\"\\(secret)\\\"",
+            "Location": secret,
+            "Set-Cookie": "session=\\(secret)"
+        ])
+
+        XCTAssertEqual(filtered, [
+            "content-type": "text/event-stream; charset=utf-8",
+            "retry-after": "30"
+        ])
+        XCTAssertFalse(filtered.values.contains { $0.contains(secret) })
+    }
+
     func testMapsAuthenticationFailureToProviderNeutralError() async {
         let selectedConnection = connection()
         let transport = StubOpenAIStreamingTransport([
