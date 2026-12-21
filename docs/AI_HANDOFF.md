@@ -5,7 +5,7 @@
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
 > **Current source implementation HEAD:** `38e7b79d6b57978fbd092862776f264855cfbfab`  
-> **Handoff update:** P2 archive import/export and P3 context-window classification are verified. Current source commit `38e7b79d6b57978fbd092862776f264855cfbfab` adds focused HTTP status/Retry-After regression tests; exact-commit Linux Core (`50797246029`), isim (`50797246181`), and macOS/Xcode (`50797246076`) validation is running.  
+> **Handoff update:** User explicitly directed to defer remaining P3 work and advance to P4 to accelerate delivery. P3 context-window classification is verified; HTTP status/Retry-After tests are implemented on `38e7b79d6b57978fbd092862776f264855cfbfab` and exact-commit Linux Core (`50797246029`) passed; isim (`50797246181`) and macOS/Xcode (`50797246076`) remain in progress. P4 independent attachment file-lifecycle work is now active; provider/model attachment capability validation remains deferred because it depends on P3.  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -544,7 +544,7 @@ Acceptance: migration matrix, interrupted-write safety, export/import round-trip
 
 ### P3 — V1 remote inference and provider capability correctness
 
-**Status: Open; context-window classification VERIFIED on `c45d84d094c1df707604bbd480e4847cf4e96cc1`; HTTP status/Retry-After regression expansion IMPLEMENTED — AWAITING VERIFICATION on `38e7b79d6b57978fbd092862776f264855cfbfab` (2026-12-21).** OpenAI-compatible HTTP error bodies are bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits. Exact-commit Linux Core `50795303908`, isim `50795303851`, and macOS/Xcode `50795303877` all concluded success; macOS static analysis, XCTest, and Simulator install/launch passed.
+**Status: DEFERRED BY EXPLICIT USER DIRECTION (2026-12-21) to accelerate delivery; resume after independent P4 work.** Context-window classification is verified on `c45d84d`; HTTP status/Retry-After regression expansion is implemented on `38e7b79d6b57978fbd092862776f264855cfbfab` (Linux Core `50797246029` passed; isim `50797246181` and macOS/Xcode `50797246076` remain in progress). Do not mark the whole P3 complete. P4 provider/model attachment capability validation remains gated on P3. OpenAI-compatible HTTP error bodies are bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits. Exact-commit Linux Core `50795303908`, isim `50795303851`, and macOS/Xcode `50795303877` all concluded success; macOS static analysis, XCTest, and Simulator install/launch passed.
 
 - [ ] Complete and harden the currently implemented OpenAI-compatible Chat Completions adapter. Context-window classification is verified on `c45d84d`; the current test expansion is on `38e7b79`.
 - [ ] Test streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and provider context errors. Context-window classification and generic 400 behavior are covered on `c45d84d`. Commit `38e7b79` adds 404, 429 with bounded `Retry-After`, out-of-range `Retry-After`, and 503 mapping tests; exact-commit CI is running (Linux Core `50797246029`, isim `50797246181`, macOS/Xcode `50797246076`).
@@ -559,7 +559,7 @@ Acceptance: provider adapter conformance tests and real API smoke tests with use
 
 ### P4 — Attachments and file lifecycle
 
-**Status: foundations exist; complete end-to-end acceptance is open.**
+**Status: ACTIVE by explicit user direction to advance past remaining P3 work. Execute independent attachment lifecycle items first; provider/model capability validation remains deferred until P3 is resumed.**
 
 - [ ] Audit file picker security-scoped access and copy/import behavior.
 - [ ] Enforce byte limits, MIME/type validation, filename normalization, and safe decoding.
@@ -774,3 +774,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 
 | 2026-12-21 | `504ceafec6d887582b17e23cbabb599ea8dae3db` | Recorded exact-commit success for P3 context-window classification: Linux Core (`50795303908`), isim (`50795303851`), and macOS/Xcode (`50795303877`) all passed, including Simulator install/launch. |
 | 2026-12-21 | `38e7b79d6b57978fbd092862776f264855cfbfab` | Added OpenAI-compatible HTTP error mapping regressions for 404 model-not-found, 429 rate limiting with bounded `Retry-After`, rejection of out-of-range retry hints, and 503 service-unavailable retry hints. Exact-commit CI `50797246029` / `50797246181` / `50797246076` is running; acceptance remains pending. |
+
+| 2026-12-21 | User direction | Explicitly defer remaining P3 work and advance to independent P4 attachment/file-lifecycle work to accelerate development. P3 is not marked complete; attachment capability validation remains gated on P3. Existing `38e7b79` exact-commit CI remains in progress on isim (`50797246181`) and macOS/Xcode (`50797246076`); Linux Core (`50797246029`) passed. |
