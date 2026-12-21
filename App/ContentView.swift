@@ -105,7 +105,7 @@ struct ContentView: View {
                     }
 
                     NavigationLink {
-                        PrivacyDataFlowView()
+                        PrivacyDataFlowView(providerRepository: providerRepository)
                     } label: {
                         Label("Veri ve gizlilik", systemImage: "hand.raised")
                     }

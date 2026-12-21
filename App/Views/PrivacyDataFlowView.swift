@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct PrivacyDataFlowView: View {
+    @ObservedObject var providerRepository: ProviderConnectionRepository
+
     var body: some View {
         List {
             Section {
@@ -36,7 +38,7 @@ struct PrivacyDataFlowView: View {
 
             Section("Veri akışını yönet") {
                 NavigationLink {
-                    ProviderConnectionsView(repository: ProviderConnectionRepository())
+                    ProviderConnectionsView(repository: providerRepository)
                 } label: {
                     Label("Sağlayıcı bağlantılarını yönet", systemImage: "point.3.connected.trianglepath.dotted")
                 }
