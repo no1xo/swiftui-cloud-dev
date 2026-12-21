@@ -631,7 +631,7 @@ Acceptance: backend conformance suite plus physical-device load/generate/cancel/
 
 ### P7 — Search and tools hardening
 
-**Status: generic HTTP JSON search UX, endpoint contract, and core security controls implemented; exact-commit CI verification pending. MCP Streamable HTTP remains explicitly post-V1.**
+**Status: generic HTTP JSON search UX, endpoint contract, and core security controls implemented. Linux Core and isim validation passed on the relevant source commits; macOS/Xcode validation for the latest source commit is queued. MCP Streamable HTTP remains explicitly post-V1.**
 
 - [x] Add a user-triggered endpoint connection/test flow with safe diagnostics. The settings screen supports opt-in, endpoint validation, an explicit test request, cancellation, and stable diagnostics that do not expose arbitrary transport error descriptions.
 - [x] Document exact JSON response contract and robust parsing behavior in [WEB_SEARCH_ENDPOINT.md](WEB_SEARCH_ENDPOINT.md).
@@ -659,7 +659,7 @@ Acceptance: threat model signed off, security tests and physical LAN validation 
 
 ### P9 — V1 UI, privacy, and product hardening
 
-**Status: partial UI exists; release acceptance open.**
+**Status: partial UI exists; release acceptance open. A bounded diagnostics-hardening task now sanitizes provider/chat UI errors; the broader privacy and journey audit remains open.**
 
 - [ ] Complete critical journeys: onboarding/legal acknowledgement, provider setup, credential save/delete, model selection, chat, attachments, search settings, conversation export/import/delete, error recovery.
 - [ ] Make local-versus-cloud mode and destination explicit at point of use.
@@ -668,7 +668,7 @@ Acceptance: threat model signed off, security tests and physical LAN validation 
 - [ ] Add PrivacyInfo.xcprivacy with accurate required-reason API declarations and verified Apple reason codes.
 - [ ] Ensure KVKK notice acknowledgement and Terms acceptance are separate, versioned actions; do not represent notice acknowledgement as consent.
 - [ ] Complete privacy policy, retention, data flow, international transfer and legal review.
-- [ ] Audit diagnostics for prompts, credentials, headers, files, and provider responses.
+- [ ] Complete diagnostics audit for prompts, credentials, headers, files, and provider responses. Provider/chat UI error surfaces now use a typed allowlist and sanitized fallbacks; full app-wide logging/data-flow review remains open.
 - [ ] Run crash, offline, permission-denial, IPv6-only, accessibility, and physical-device smoke tests.
 - [ ] Update App Store metadata, screenshots, support/privacy URLs, reviewer demo path, and review notes.
 
@@ -744,7 +744,7 @@ For each bounded phase, report:
 
 Never say “done”, “fully working”, “production-ready”, or “CI passed” without matching evidence. Distinguish source implementation, unit-test coverage, CI validation, simulator validation, and physical-device validation.
 
-## 10. Handoff update log
+| 2026-12-21 | `be425736f0d01c0bc534a6f63e88d53e708165e4` | P9 diagnostics hardening: replaced raw `localizedDescription` presentation in provider connection and chat views with a typed safe-message allowlist; unknown errors and potentially dynamic configuration messages use static fallbacks. Added regression tests for secret-bearing NSError descriptions, stable network diagnostics, and preserved safe application errors. Exact isim CI `50846642107` passed; exact iOS/Xcode CI `50846642311` remains queued. This is a bounded UI diagnostics improvement, not completion of the full P9 diagnostics audit. |\n## 10. Handoff update log
 
 | Date | Commit | Update |
 |---|---|---|
