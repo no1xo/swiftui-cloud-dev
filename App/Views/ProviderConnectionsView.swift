@@ -179,6 +179,7 @@ private struct ProviderConnectionRow: View {
                 }
             }
             .disabled(isLoading || !connection.isReadyForRequests)
+            .frame(minHeight: 44, alignment: .leading)
             .accessibilityLabel("Modelleri yenile: \(connection.name)")
             .accessibilityIdentifier("providers.refreshModels.\(connection.id.uuidString)")
 
