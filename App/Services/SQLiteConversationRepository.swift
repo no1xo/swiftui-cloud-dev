@@ -12,6 +12,9 @@ enum SQLiteConversationRepositoryError: Error, Equatable {
     case archiveTooLarge
     case backupUnavailable
     case recoveryFailed
+    case legacyMigrationConflict
+    case legacyMigrationVerificationFailed
+    case legacyCleanupFailed
 }
 
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -255,12 +258,15 @@ private final class SQLiteConnection {
 actor SQLiteConversationRepository: ConversationRepository {
     private let storeURL: URL
     private let backupURL: URL
+    private let legacyArchiveURL: URL?
     private var connection: SQLiteConnection?
     private var initialized = false
+    private var legacyCleanupPending = false
 
-    init(databaseURL: URL) {
+    init(databaseURL: URL, legacyArchiveURL: URL? = nil) {
         self.storeURL = databaseURL
         self.backupURL = databaseURL.appendingPathExtension("backup")
+        self.legacyArchiveURL = legacyArchiveURL
     }
 
     func conversation(id: UUID) async throws -> Conversation? {
@@ -483,19 +489,162 @@ actor SQLiteConversationRepository: ConversationRepository {
     }
 
     private func ensureInitialized() throws {
-        guard !initialized else { return }
-        try FileManager.default.createDirectory(
+        if initialized {
+            if legacyCleanupPending {
+                try cleanupLegacyArchiveFiles()
+                legacyCleanupPending = false
+            }
+            return
+        }
+
+        let fileManager = FileManager.default
+        let databaseAlreadyExists = fileManager.fileExists(atPath: storeURL.path)
+        var prevalidatedLegacyData: Data?
+        if !databaseAlreadyExists,
+           let legacyArchiveURL,
+           fileManager.fileExists(atPath: legacyArchiveURL.path) {
+            let data = try Data(contentsOf: legacyArchiveURL)
+            do {
+                _ = try ConversationArchiveCodec.decode(data)
+            } catch let error as ConversationArchiveCodecError {
+                throw Self.mapArchiveError(error)
+            }
+            prevalidatedLegacyData = data
+        }
+
+        try fileManager.createDirectory(
             at: storeURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
         let newConnection = try SQLiteConnection(url: storeURL)
         do {
             try Self.migrate(newConnection)
+            let migrationState = try metadataValue(
+                "legacy_archive_migration",
+                using: newConnection
+            )
+            if migrationState != "complete" {
+                let legacyData: Data?
+                if let prevalidatedLegacyData {
+                    legacyData = prevalidatedLegacyData
+                } else if let legacyArchiveURL,
+                          fileManager.fileExists(atPath: legacyArchiveURL.path) {
+                    legacyData = try Data(contentsOf: legacyArchiveURL)
+                } else {
+                    legacyData = nil
+                }
+
+                if let legacyData {
+                    let imported: [Conversation]
+                    do {
+                        imported = try ConversationArchiveCodec.decode(legacyData)
+                    } catch let error as ConversationArchiveCodecError {
+                        throw Self.mapArchiveError(error)
+                    }
+                    let existing = try allConversations(using: newConnection)
+                    let expected = imported.sorted {
+                        $0.id.uuidString < $1.id.uuidString
+                    }
+                    if existing.isEmpty {
+                        try newConnection.withTransaction {
+                            for conversation in expected {
+                                try insertConversationRow(conversation, into: newConnection)
+                                for (ordinal, message) in conversation.messages.enumerated() {
+                                    try insertMessage(
+                                        message,
+                                        conversationID: conversation.id,
+                                        ordinal: ordinal,
+                                        into: newConnection
+                                    )
+                                }
+                            }
+                            let migrated = try allConversations(using: newConnection)
+                            guard migrated == expected else {
+                                throw SQLiteConversationRepositoryError.legacyMigrationVerificationFailed
+                            }
+                            try setMetadata(
+                                "legacy_archive_migration",
+                                value: "complete",
+                                using: newConnection
+                            )
+                        }
+                    } else {
+                        guard existing == expected else {
+                            throw SQLiteConversationRepositoryError.legacyMigrationConflict
+                        }
+                        try newConnection.withTransaction {
+                            try setMetadata(
+                                "legacy_archive_migration",
+                                value: "complete",
+                                using: newConnection
+                            )
+                        }
+                    }
+                } else {
+                    try newConnection.withTransaction {
+                        try setMetadata(
+                            "legacy_archive_migration",
+                            value: "complete",
+                            using: newConnection
+                        )
+                    }
+                }
+            }
+
             connection = newConnection
             initialized = true
+            legacyCleanupPending = legacyArchiveURL != nil
+            if legacyCleanupPending {
+                try cleanupLegacyArchiveFiles()
+                legacyCleanupPending = false
+            }
         } catch {
-            try? newConnection.close()
+            if !initialized {
+                try? newConnection.close()
+            }
             throw error
+        }
+    }
+
+    private func metadataValue(
+        _ key: String,
+        using connection: SQLiteConnection
+    ) throws -> String? {
+        let statement = try connection.prepare(
+            "SELECT value FROM repository_metadata WHERE key = ?"
+        )
+        try statement.bind(key, at: 1)
+        guard try statement.step() == SQLITE_ROW else { return nil }
+        return statement.string(at: 0)
+    }
+
+    private func setMetadata(
+        _ key: String,
+        value: String,
+        using connection: SQLiteConnection
+    ) throws {
+        let statement = try connection.prepare(
+            """
+            INSERT INTO repository_metadata(key, value)
+            VALUES(?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """
+        )
+        try statement.bind(key, at: 1)
+        try statement.bind(value, at: 2)
+        _ = try statement.step()
+    }
+
+    private func cleanupLegacyArchiveFiles() throws {
+        guard let legacyArchiveURL else { return }
+        let legacyBackupURL = legacyArchiveURL.appendingPathExtension("backup")
+        for url in [legacyArchiveURL, legacyBackupURL] {
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            do {
+                try FileManager.default.removeItem(at: url)
+            } catch {
+                throw SQLiteConversationRepositoryError.legacyCleanupFailed
+            }
         }
     }
 
@@ -588,7 +737,21 @@ actor SQLiteConversationRepository: ConversationRepository {
             }
             version = 2
         }
-        guard version == 2 else {
+        if version == 2 {
+            try connection.withTransaction {
+                try connection.execute(
+                    """
+                    CREATE TABLE repository_metadata (
+                        key TEXT PRIMARY KEY NOT NULL,
+                        value TEXT NOT NULL
+                    )
+                    """
+                )
+                try connection.execute("PRAGMA user_version = 3")
+            }
+            version = 3
+        }
+        guard version == 3 else {
             throw SQLiteConversationRepositoryError.unsupportedSchemaVersion(version)
         }
     }

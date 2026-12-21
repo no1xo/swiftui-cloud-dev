@@ -45,7 +45,7 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         XCTAssertEqual(loadedFirst, first)
         XCTAssertEqual(summaries.map(\.id), [second.id, first.id])
         XCTAssertEqual(summaries.map(\.messageCount), [0, 2])
-        XCTAssertEqual(version, 2)
+        XCTAssertEqual(version, 3)
     }
 
     func testArchiveImportIsDeterministicAndInvalidReplacementDoesNotMutateStore() async throws {
@@ -182,9 +182,122 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         )
 
         XCTAssertEqual(migrated, expected)
-        XCTAssertEqual(version, 2)
+        XCTAssertEqual(version, 3)
         let integrity = try await repository.integrityCheck()
         XCTAssertTrue(integrity)
+    }
+
+    func testLegacyJSONArchiveMigratesOnceAndRemovesLegacyCopiesAfterVerification() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+        let legacyURL = databaseURL.deletingLastPathComponent()
+            .appendingPathComponent("conversations.json")
+        let legacyBackupURL = legacyURL.appendingPathExtension("backup")
+
+        let legacyRepository = FileConversationRepository(fileURL: legacyURL)
+        let first = makeConversation(title: "Legacy first", seconds: 10)
+        let second = makeConversation(title: "Legacy second", seconds: 20)
+        try await legacyRepository.save(first)
+        try await legacyRepository.save(second)
+        let legacyArchive = try await legacyRepository.exportArchive()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: legacyBackupURL.path))
+
+        let repository = SQLiteConversationRepository(
+            databaseURL: databaseURL,
+            legacyArchiveURL: legacyURL
+        )
+        let migratedFirst = try await repository.conversation(id: first.id)
+        let migratedSecond = try await repository.conversation(id: second.id)
+        let migratedArchive = try await repository.exportArchive()
+        let version = try await repository.schemaVersion()
+
+        XCTAssertEqual(migratedFirst, first)
+        XCTAssertEqual(migratedSecond, second)
+        XCTAssertEqual(migratedArchive, legacyArchive)
+        XCTAssertEqual(version, 3)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacyURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacyBackupURL.path))
+
+        let reopened = SQLiteConversationRepository(
+            databaseURL: databaseURL,
+            legacyArchiveURL: legacyURL
+        )
+        let reopenedFirst = try await reopened.conversation(id: first.id)
+        XCTAssertEqual(reopenedFirst, first)
+    }
+
+    func testInvalidLegacyArchiveIsPreservedAndDatabaseIsNotCreated() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+        let legacyURL = databaseURL.deletingLastPathComponent()
+            .appendingPathComponent("conversations.json")
+        try FileManager.default.createDirectory(
+            at: legacyURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let invalidArchive = Data("invalid legacy archive".utf8)
+        try invalidArchive.write(to: legacyURL)
+
+        let repository = SQLiteConversationRepository(
+            databaseURL: databaseURL,
+            legacyArchiveURL: legacyURL
+        )
+        do {
+            _ = try await repository.summaries()
+            XCTFail("Invalid legacy archive must fail closed.")
+        } catch let error as SQLiteConversationRepositoryError {
+            XCTAssertEqual(error, .corruptedStore)
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: legacyURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: databaseURL.path))
+    }
+
+    func testLegacyMigrationConflictPreservesExistingDatabaseAndSourceArchive() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+        let legacyURL = databaseURL.deletingLastPathComponent()
+            .appendingPathComponent("conversations.json")
+
+        let existing = makeConversation(title: "Database conversation", seconds: 10)
+        do {
+            let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+            try await repository.save(existing)
+        }
+
+        var database: OpaquePointer?
+        guard sqlite3_open(databaseURL.path, &database) == SQLITE_OK, let database else {
+            throw SQLiteConversationRepositoryError.storeUnavailable
+        }
+        let clearMarkerResult = sqlite3_exec(
+            database,
+            "DELETE FROM repository_metadata WHERE key = 'legacy_archive_migration'",
+            nil,
+            nil,
+            nil
+        )
+        sqlite3_close_v2(database)
+        XCTAssertEqual(clearMarkerResult, SQLITE_OK)
+
+        let legacyRepository = FileConversationRepository(fileURL: legacyURL)
+        let conflicting = makeConversation(title: "Different legacy conversation", seconds: 20)
+        try await legacyRepository.save(conflicting)
+
+        let repository = SQLiteConversationRepository(
+            databaseURL: databaseURL,
+            legacyArchiveURL: legacyURL
+        )
+        do {
+            _ = try await repository.summaries()
+            XCTFail("Conflicting legacy and SQLite data must not be silently merged or overwritten.")
+        } catch let error as SQLiteConversationRepositoryError {
+            XCTAssertEqual(error, .legacyMigrationConflict)
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: legacyURL.path))
+        let verificationRepository = SQLiteConversationRepository(databaseURL: databaseURL)
+        let retained = try await verificationRepository.conversation(id: existing.id)
+        XCTAssertEqual(retained, existing)
     }
 
     func testDeleteInvalidatesRecoveryBackupAndRestoreCannotResurrectDeletedConversation() async throws {
