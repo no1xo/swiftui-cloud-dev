@@ -63,7 +63,6 @@ struct InferenceMessage: Equatable, Sendable {
 }
 
 struct InferenceRequest: Equatable, Sendable {
-    static let maximumMessages = 256
     static let maximumTools = 64
 
     let id: UUID
@@ -94,8 +93,8 @@ struct InferenceRequest: Equatable, Sendable {
         guard configuration.isValid else {
             return configuration.validationError ?? "Inference configuration is invalid."
         }
-        guard !messages.isEmpty, messages.count <= Self.maximumMessages else {
-            return "Inference request message count is invalid."
+        guard !messages.isEmpty else {
+            return "Inference request must contain at least one message."
         }
         if let invalidMessage = messages.first(where: { $0.validationError != nil }) {
             return invalidMessage.validationError
