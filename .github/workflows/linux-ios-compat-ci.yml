@@ -192,7 +192,15 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           isim version
 
+      - name: Restore pinned Swift toolchain cache
+        id: swift-toolchain-cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: ${{ runner.temp }}/isim-swift-6.2.4
+          key: isim-swift-6.2.4-ubuntu-26.04
+
       - name: Install pinned Swift 6.2.4 into an isolated runner-temp directory
+        if: steps.swift-toolchain-cache.outputs.cache-hit != 'true'
         shell: bash
         timeout-minutes: 12
         run: |
@@ -213,16 +221,9 @@ jobs:
         timeout-minutes: 12
         run: |
           set -euo pipefail
-          # Self-hosted runners can retain RUNNER_TEMP contents after an
-          # interrupted job. Remove only this pinned checkout destination so
-          # git clone remains deterministic across consecutive workflow runs.
           rm -rf "$RUNNER_TEMP/XcodeGen"
           git clone --depth 1 --branch 2.49.1 \
             https://github.com/yonaskolb/XcodeGen.git "$RUNNER_TEMP/XcodeGen"
-          # swift-corelibs-foundation on Linux crashes in Bundle(for:) while
-          # XcodeGen discovers its package resource bundle. The CLI bundle and
-          # Bundle.module candidates remain available, so omit only the
-          # framework-specific lookup that is not applicable to this executable.
           SETTINGS_BUILDER="$RUNNER_TEMP/XcodeGen/Sources/XcodeGenKit/SettingsBuilder.swift"
           grep -Fq 'Bundle(for: BundleFinder.self).resourceURL,' "$SETTINGS_BUILDER"
           python3 - "$SETTINGS_BUILDER" <<'PY'
@@ -238,9 +239,21 @@ jobs:
           if "Bundle(for: BundleFinder.self)" in path.read_text():
               raise SystemExit("Linux-incompatible Bundle(for:) lookup remains")
           PY
+
+      - name: Restore XcodeGen build cache
+        id: xcodegen-build-cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: ${{ runner.temp }}/XcodeGen/.build
+          key: isim-xcodegen-2.49.1-swift-6.2.4-ubuntu-26.04-v1
+
+      - name: Build pinned XcodeGen
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
           SWIFT_BIN="$ISIM_SWIFT_TOOLCHAIN/usr/bin/swift"
           test -x "$SWIFT_BIN"
-          "$SWIFT_BIN" --version
           "$SWIFT_BIN" --version | grep -F "Swift version 6.2.4"
           "$SWIFT_BIN" build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen \
             -Xlinker "-L$LIBXML_LINKER_DIR" \

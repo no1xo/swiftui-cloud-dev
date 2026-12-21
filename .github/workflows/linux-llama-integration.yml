@@ -1,0 +1,189 @@
+name: Live OpenAI-compatible Integration
+
+on:
+  push:
+    branches:
+      - scaffold/ios-app
+    paths:
+      - "App/Services/OpenAIChatCompletionsEngine.swift"
+      - "App/Services/OpenAIChatToolAdapter.swift"
+      - "App/Services/CredentialContracts.swift"
+      - "Tests/SwiftUICloudDevTests/OpenAIChatCompletionsEngineTests.swift"
+      - "Package.swift"
+      - ".github/workflows/linux-llama-integration.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "App/Services/OpenAIChatCompletionsEngine.swift"
+      - "App/Services/OpenAIChatToolAdapter.swift"
+      - "App/Services/CredentialContracts.swift"
+      - "Tests/SwiftUICloudDevTests/OpenAIChatCompletionsEngineTests.swift"
+      - "Package.swift"
+      - ".github/workflows/linux-llama-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-llama-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  llama-cpp-openai-integration:
+    name: Live OpenAI-compatible integration (llama.cpp CPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+
+    steps:
+      - name: Check out exact triggering revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git clean -ffdx
+          git checkout --force --quiet --detach FETCH_HEAD
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [[ "$ACTUAL_SHA" != "$GITHUB_SHA" ]]; then
+            echo "Fetched revision $ACTUAL_SHA does not match expected $GITHUB_SHA."
+            exit 1
+          fi
+          git remote remove origin
+          unset GH_TOKEN AUTH_HEADER
+
+      - name: Restore pinned llama.cpp and GGUF cache
+        id: llama-cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: |
+            ${{ runner.temp }}/llama.cpp/build
+            ${{ runner.temp }}/qwen2.5-0.5b-instruct-q4_0.gguf
+          key: llama-cpp-7b923e60af99239b876f33c192b736623ab573cf-qwen-9217f5d-ubuntu-24.04-cpu-v1
+
+      - name: Install llama.cpp CPU build dependencies
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential cmake git libcurl4-openssl-dev libssl-dev pkg-config
+
+      - name: Build pinned llama.cpp server and verify pinned GGUF model
+        shell: bash
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          LLAMA_CPP_COMMIT="7b923e60af99239b876f33c192b736623ab573cf"
+          MODEL_REVISION="9217f5d"
+          LLAMA_CPP_DIR="$RUNNER_TEMP/llama.cpp"
+          MODEL_PATH="$RUNNER_TEMP/qwen2.5-0.5b-instruct-q4_0.gguf"
+
+          git init -q "$LLAMA_CPP_DIR"
+          git -C "$LLAMA_CPP_DIR" remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C "$LLAMA_CPP_DIR" fetch --no-tags --depth=1 origin "$LLAMA_CPP_COMMIT"
+          git -C "$LLAMA_CPP_DIR" checkout --force --quiet --detach FETCH_HEAD
+          test "$(git -C "$LLAMA_CPP_DIR" rev-parse HEAD)" = "$LLAMA_CPP_COMMIT"
+
+          cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=ON \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_SERVER=ON
+          cmake --build "$LLAMA_CPP_DIR/build" --config Release --target llama-server --parallel 2
+          test -x "$LLAMA_CPP_DIR/build/bin/llama-server"
+          "$LLAMA_CPP_DIR/build/bin/llama-server" --version
+
+          if [[ ! -s "$MODEL_PATH" ]] || ! python3 - "$MODEL_PATH" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          try:
+              valid = p.stat().st_size >= 350_000_000 and p.open("rb").read(4) == b"GGUF"
+          except OSError:
+              valid = False
+          raise SystemExit(0 if valid else 1)
+          PY
+          then
+            rm -f "$MODEL_PATH"
+            curl --fail --location --silent --show-error --retry 3 --retry-all-errors \
+              "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/$MODEL_REVISION/qwen2.5-0.5b-instruct-q4_0.gguf" \
+              --output "$MODEL_PATH"
+          fi
+          MODEL_BYTES="$(stat -c '%s' "$MODEL_PATH")"
+          if [[ "$MODEL_BYTES" -lt 350000000 ]]; then
+            echo "GGUF model download is incomplete or unexpectedly small: $MODEL_BYTES bytes."
+            exit 1
+          fi
+          python3 -c 'import sys; f=open(sys.argv[1], "rb"); assert f.read(4) == b"GGUF", "invalid GGUF header"' "$MODEL_PATH"
+
+          echo "LLAMA_SERVER_BINARY=$LLAMA_CPP_DIR/build/bin/llama-server" >> "$GITHUB_ENV"
+          echo "LLAMA_MODEL_PATH=$MODEL_PATH" >> "$GITHUB_ENV"
+          echo "Pinned llama.cpp commit: $LLAMA_CPP_COMMIT"
+          echo "Pinned Qwen model revision: $MODEL_REVISION ($MODEL_BYTES bytes)"
+
+      - name: Run live OpenAI-compatible Swift integration tests
+        shell: bash
+        timeout-minutes: 12
+        env:
+          LLAMA_CPP_TEST_BASE_URL: http://127.0.0.1:8080/v1
+          LLAMA_CPP_TEST_MODEL: ci-qwen-0.5b
+          LLAMA_CPP_TEST_API_KEY: llama-cpp-ci-only-token
+        run: |
+          set -euo pipefail
+          swift --version | tee "$RUNNER_TEMP/swift-version.txt"
+          grep -F "Swift version 6.4.3" "$RUNNER_TEMP/swift-version.txt"
+
+          "$LLAMA_SERVER_BINARY" \
+            --model "$LLAMA_MODEL_PATH" \
+            --alias "$LLAMA_CPP_TEST_MODEL" \
+            --host 127.0.0.1 \
+            --port 8080 \
+            --ctx-size 2048 \
+            --n-predict 64 \
+            --threads 2 \
+            --threads-batch 2 \
+            --parallel 1 \
+            --api-key "$LLAMA_CPP_TEST_API_KEY" \
+            --no-webui \
+            > "$RUNNER_TEMP/llama-server.log" 2>&1 &
+          LLAMA_SERVER_PID=$!
+          cleanup() {
+            if kill -0 "$LLAMA_SERVER_PID" 2>/dev/null; then
+              kill "$LLAMA_SERVER_PID" 2>/dev/null || true
+              wait "$LLAMA_SERVER_PID" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          READY=0
+          for attempt in $(seq 1 120); do
+            if curl --fail --silent --show-error http://127.0.0.1:8080/health >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            if ! kill -0 "$LLAMA_SERVER_PID" 2>/dev/null; then
+              cat "$RUNNER_TEMP/llama-server.log"
+              echo "llama-server exited before becoming healthy."
+              exit 1
+            fi
+            sleep 2
+          done
+          if [[ "$READY" != "1" ]]; then
+            cat "$RUNNER_TEMP/llama-server.log"
+            echo "llama-server did not become healthy within 240 seconds."
+            exit 1
+          fi
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $LLAMA_CPP_TEST_API_KEY" \
+            http://127.0.0.1:8080/v1/models
+
+          timeout 8m swift test --package-path . --filter OpenAIChatCompletionsEngineTests
+          echo "Live llama.cpp OpenAI-compatible integration tests passed."
