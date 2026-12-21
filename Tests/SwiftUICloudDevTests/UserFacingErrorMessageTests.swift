@@ -32,8 +32,20 @@ final class UserFacingErrorMessageTests: XCTestCase {
                        "İstek zaman aşımına uğradı.")
     }
 
-    func testPotentiallyDynamicApplicationErrorTextUsesFallback() {
-        let error = ProviderAPIError.invalidConfiguration("https://user:secret@example.com")
-        XCTAssertEqual(UserFacingErrorMessage.message(for: error, fallback: "Güvenli hata."), "Güvenli hata.")
+    func testDynamicTypedErrorTextUsesFallback() {
+        let secret = "https://user:secret@example.com/private?token=hidden"
+        let fallback = "Güvenli hata."
+        let errors: [Error] = [
+            ChatApplicationError.invalidCommand(secret),
+            ProviderAPIError.invalidConfiguration(secret),
+            ProviderConnectionRepositoryError.invalidBaseURL(secret)
+        ]
+
+        for error in errors {
+            XCTAssertEqual(
+                UserFacingErrorMessage.message(for: error, fallback: fallback),
+                fallback
+            )
+        }
     }
 }
