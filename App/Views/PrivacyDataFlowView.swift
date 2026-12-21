@@ -52,16 +52,16 @@ struct PrivacyDataFlowView: View {
                 } label: {
                     Label("Sağlayıcı bağlantılarını yönet", systemImage: "point.3.connected.trianglepath.dotted")
                         .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityIdentifier("privacy.manageProviders")
                 }
-                .accessibilityIdentifier("privacy.manageProviders")
 
                 NavigationLink {
                     WebSearchSettingsView(repository: webSearchSettings)
                 } label: {
                     Label("Web araması ayarlarını yönet", systemImage: "magnifyingglass")
                         .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityIdentifier("privacy.manageWebSearch")
                 }
-                .accessibilityIdentifier("privacy.manageWebSearch")
 
                 Text("Konuşma ve ekleri silmek için Sohbet ekranındaki Arşiv menüsünü açıp “Bu konuşmayı ve eklerini sil” seçeneğini kullanın. Açılan onay penceresinde kalıcı silme işlemini ayrıca onaylayın.")
                     .font(.footnote)
