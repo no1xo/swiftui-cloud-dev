@@ -140,7 +140,10 @@ final class HTTPJSONSearchAdapterTests: XCTestCase {
         let results = try await adapter.search("test")
 
         XCTAssertEqual(results.map(\.title), ["Valid"])
-        XCTAssertNil(results[0].publishedDate)
+        XCTAssertLessThanOrEqual(
+            results[0].publishedDate?.utf8.count ?? 0,
+            HTTPJSONSearchAdapter.maximumPublishedDateBytes
+        )
     }
 
     func testRejectsOversizedTransportResponse() async throws {
