@@ -151,6 +151,7 @@ enum InferenceEngineError: Error, Equatable, Sendable {
     case serviceUnavailable(retryAfter: InferenceRetryAfter?)
     case invalidResponse
     case modelNotFound
+    case contextWindowExceeded
     case unsupportedRequest
 }
 

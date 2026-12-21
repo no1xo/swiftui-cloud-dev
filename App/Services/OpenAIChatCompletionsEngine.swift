@@ -247,6 +247,11 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
         urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
 
         var receivedResponse = false
+        var responseStatusCode: Int?
+        var responseHeaders: [String: String] = [:]
+        var providerErrorBody = ""
+        var providerErrorBodyBytes = 0
+        var providerErrorBodyExceededLimit = false
         var sseData: [String] = []
         var toolFragments: [Int: ToolCallFragment] = [:]
         var finishReason: InferenceFinishReason?
@@ -258,11 +263,23 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
             case .response(let statusCode, let headers):
                 guard !receivedResponse else { throw InferenceEngineError.invalidResponse }
                 receivedResponse = true
-                guard (200..<300).contains(statusCode) else {
-                    throw Self.mapHTTPError(statusCode: statusCode, headers: headers)
-                }
+                responseStatusCode = statusCode
+                responseHeaders = headers
             case .line(let line):
-                guard receivedResponse else { throw InferenceEngineError.invalidResponse }
+                guard receivedResponse, let statusCode = responseStatusCode else {
+                    throw InferenceEngineError.invalidResponse
+                }
+                guard (200..<300).contains(statusCode) else {
+                    let lineBytes = line.utf8.count + 1
+                    if lineBytes <= Self.maximumProviderErrorBodyBytes - providerErrorBodyBytes {
+                        providerErrorBody.append(line)
+                        providerErrorBody.append("\n")
+                        providerErrorBodyBytes += lineBytes
+                    } else {
+                        providerErrorBodyExceededLimit = true
+                    }
+                    continue
+                }
                 if line.isEmpty {
                     if !sseData.isEmpty {
                         let payload = sseData.joined(separator: "\n")
@@ -293,7 +310,17 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
             if receivedDone { break }
         }
 
-        guard receivedResponse, let finishReason else {
+        guard receivedResponse, let responseStatusCode else {
+            throw InferenceEngineError.invalidResponse
+        }
+        guard (200..<300).contains(responseStatusCode) else {
+            throw Self.mapHTTPError(
+                statusCode: responseStatusCode,
+                headers: responseHeaders,
+                body: providerErrorBodyExceededLimit ? nil : providerErrorBody
+            )
+        }
+        guard let finishReason else {
             throw InferenceEngineError.invalidResponse
         }
         let toolIndexes = toolFragments.keys.sorted()
@@ -441,8 +468,17 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
         }
     }
 
-    private static func mapHTTPError(statusCode: Int, headers: [String: String]) -> InferenceEngineError {
+    private static let maximumProviderErrorBodyBytes = 64 * 1_024
+
+    private static func mapHTTPError(
+        statusCode: Int,
+        headers: [String: String],
+        body: String? = nil
+    ) -> InferenceEngineError {
         let retry = headers["retry-after"].flatMap { Int($0) }.flatMap(InferenceRetryAfter.init(seconds:))
+        if [400, 413, 422].contains(statusCode), let body, isContextWindowError(body) {
+            return .contextWindowExceeded
+        }
         switch statusCode {
         case 401, 403: return .authenticationRequired
         case 404: return .modelNotFound
@@ -451,6 +487,33 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
         case 400...499: return .unsupportedRequest
         default: return .invalidResponse
         }
+    }
+
+    private static func isContextWindowError(_ body: String) -> Bool {
+        guard body.utf8.count <= maximumProviderErrorBodyBytes,
+              let data = body.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let error = root["error"] as? [String: Any] else {
+            return false
+        }
+
+        let code = (error["code"] as? String)?.lowercased()
+        let type = (error["type"] as? String)?.lowercased()
+        let recognizedCodes: Set<String> = [
+            "context_length_exceeded",
+            "maximum_context_length_exceeded",
+            "max_input_tokens_exceeded",
+            "input_too_long",
+            "prompt_too_long"
+        ]
+        if let code, recognizedCodes.contains(code) { return true }
+        if let type, recognizedCodes.contains(type) { return true }
+
+        let message = (error["message"] as? String)?.lowercased() ?? ""
+        return message.contains("maximum context length")
+            || message.contains("context_length_exceeded")
+            || (message.contains("context length")
+                && (message.contains("token") || message.contains("too long")))
     }
 }
 

@@ -322,6 +322,7 @@ final class ChatRuntimeTests: XCTestCase {
             (.serviceUnavailable(retryAfter: retryAfter), .providerUnavailable(retryAfterSeconds: 45)),
             (.invalidResponse, .invalidProviderResponse),
             (.modelNotFound, .modelUnavailable),
+            (.contextWindowExceeded, .contextWindowExceeded),
             (.unsupportedRequest, .unsupportedInferenceRequest)
         ]
 

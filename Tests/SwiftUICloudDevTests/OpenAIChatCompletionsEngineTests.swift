@@ -138,6 +138,46 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         XCTAssertFalse(String(decoding: body, as: UTF8.self).contains("secret-do-not-log"))
     }
 
+    func testMapsProviderContextLimitErrorSeparatelyFromGenericBadRequest() async {
+        let selectedConnection = connection()
+        let body = #"{"error":{"message":"This model's maximum context length is 8192 tokens. You requested 9000 tokens.","type":"invalid_request_error","param":"messages","code":"context_length_exceeded"}}"#
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: StubOpenAIStreamingTransport([
+                .response(statusCode: 400, headers: ["content-type": "application/json"]),
+                .line(body)
+            ])
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(selectedConnection)) {}
+            XCTFail("Expected a typed context-window failure")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .contextWindowExceeded)
+        }
+    }
+
+    func testUnrecognizedBadRequestRemainsUnsupportedRequest() async {
+        let selectedConnection = connection()
+        let body = #"{"error":{"message":"Invalid parameter: temperature","type":"invalid_request_error","code":"invalid_parameter"}}"#
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: StubOpenAIStreamingTransport([
+                .response(statusCode: 400, headers: ["content-type": "application/json"]),
+                .line(body)
+            ])
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(selectedConnection)) {}
+            XCTFail("Expected a generic unsupported-request failure")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .unsupportedRequest)
+        }
+    }
+
     func testMapsAuthenticationFailureToProviderNeutralError() async {
         let selectedConnection = connection()
         let transport = StubOpenAIStreamingTransport([

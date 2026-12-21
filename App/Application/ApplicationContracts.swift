@@ -137,6 +137,7 @@ enum ChatApplicationError: Error, Equatable, LocalizedError {
     case providerUnavailable(retryAfterSeconds: Int?)
     case invalidProviderResponse
     case responseTruncated
+    case contextWindowExceeded
     case unsupportedInferenceRequest
     case resourcesUnavailable
     case inferenceFailed
@@ -159,6 +160,8 @@ enum ChatApplicationError: Error, Equatable, LocalizedError {
         case .providerUnavailable: return "Yapay zekâ sağlayıcısı şu anda kullanılamıyor."
         case .invalidProviderResponse: return "Sağlayıcı geçersiz veya okunamayan bir yanıt döndürdü."
         case .responseTruncated: return "Sağlayıcı yanıtı tamamlamadan kesti. Kısmi yanıt tamamlanmış kabul edilmedi."
+        case .contextWindowExceeded:
+            return "Bu konuşma seçilen modelin bağlam penceresini aşıyor. Geçmiş silinmedi veya kısaltılmadı; daha geniş bağlam destekleyen bir model seçin."
         case .unsupportedInferenceRequest:
             return "Sağlayıcı isteği kabul etmedi. Modelin bağlam sınırı, model adı ve desteklenen parametreleri kontrol edin."
         case .resourcesUnavailable: return "Bu istek için cihaz kaynakları yetersiz."

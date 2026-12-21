@@ -398,7 +398,8 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         case .rateLimited(let retryAfter):
             guard let retryAfter else { return nil }
             return .seconds(retryAfter.seconds)
-        case .authenticationRequired, .invalidResponse, .modelNotFound, .unsupportedRequest:
+        case .authenticationRequired, .invalidResponse, .modelNotFound,
+             .contextWindowExceeded, .unsupportedRequest:
             return nil
         }
     }
@@ -437,6 +438,8 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 return ChatApplicationError.invalidProviderResponse
             case .modelNotFound:
                 return ChatApplicationError.modelUnavailable
+            case .contextWindowExceeded:
+                return ChatApplicationError.contextWindowExceeded
             case .unsupportedRequest:
                 return ChatApplicationError.unsupportedInferenceRequest
             }
