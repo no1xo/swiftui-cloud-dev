@@ -55,6 +55,7 @@ struct WebSearchSettingsView: View {
                     }
                 }
                 .disabled(isTestingEndpoint || repository.validationMessage != nil || repository.configuration == nil)
+                .frame(minHeight: 44, alignment: .leading)
                 .accessibilityLabel("Uç noktayı test et")
                 .accessibilityHint("Yapılandırılmış arama adresine örnek sorgu göndererek JSON yanıtını doğrular.")
                 .accessibilityIdentifier("webSearch.testEndpoint")
