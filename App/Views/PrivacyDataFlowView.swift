@@ -18,7 +18,7 @@ struct PrivacyDataFlowView: View {
                     .foregroundStyle(.secondary)
                 Label("Her gönderimden önce onay", systemImage: "checkmark.shield")
                     .font(.headline)
-                Text("Göndermeden önce seçilen sağlayıcı ve model gösterilir. Onay verdiğinizde mesajınız, seçtiğiniz ekler ve isteğe eklenen konuşma bağlamı bu sağlayıcıya aktarılır.")
+                Text("Göndermeden önce seçilen sağlayıcı, model ve hedef sunucunun adresi gösterilir. Onay verdiğinizde mesajınız, seçtiğiniz ekler ve isteğe eklenen konuşma bağlamı bu sağlayıcıya aktarılır.")
                 Text("Sağlayıcıya aktarılan verilerin saklanması, kullanımı ve silinmesi sağlayıcının koşullarına ve hesap ayarlarına bağlıdır. Uygulama sağlayıcının sistemlerindeki verileri silemez.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

@@ -44,6 +44,30 @@ final class ProviderConfigurationTests: XCTestCase {
         XCTAssertTrue(configured.isReadyForRequests)
     }
 
+    func testEndpointOriginShowsHostAndPortWithoutCustomPath() {
+        let gateway = ProviderConnection(
+            name: "Gateway",
+            provider: .openAICompatible,
+            baseURL: "https://gateway.example:8443/private/tenant-route",
+            credentialReference: "gateway-key"
+        )
+        let localIPv6 = ProviderConnection(
+            name: "Local IPv6",
+            provider: .openAICompatible,
+            baseURL: "http://[::1]:8080/v1",
+            credentialReference: "local-key"
+        )
+        let openAI = ProviderConnection(
+            name: "OpenAI",
+            provider: .openAI,
+            credentialReference: "openai-key"
+        )
+
+        XCTAssertEqual(gateway.endpointOrigin, "https://gateway.example:8443")
+        XCTAssertEqual(localIPv6.endpointOrigin, "http://[::1]:8080")
+        XCTAssertEqual(openAI.endpointOrigin, "https://api.openai.com")
+    }
+
     func testRemoteConnectionsRejectInsecureAndCredentialBearingURLs() {
         let insecure = ProviderConnection(
             name: "Insecure",

@@ -179,7 +179,7 @@ struct ChatView: View {
             }
         } message: {
             if let pendingCloudSend {
-                Text("Mesajınız, seçilen ekler ve konuşmanın sağlayıcıya gönderilen bağlamı, \(pendingCloudSend.connection.name) bağlantısı üzerinden \(pendingCloudSend.connection.provider.displayName) bulut hizmetine (\(pendingCloudSend.connection.baseURL ?? pendingCloudSend.connection.provider.defaultBaseURL ?? "hedef adres belirtilmedi")), \(pendingCloudSend.model.displayName) modeline gönderilecek. Devam etmek için açık onayınız gerekir.")
+                Text("Mesajınız, seçilen ekler ve konuşmanın sağlayıcıya gönderilen bağlamı, \(pendingCloudSend.connection.name) bağlantısı üzerinden \(pendingCloudSend.connection.provider.displayName) bulut hizmetine (\(pendingCloudSend.connection.endpointOrigin)), \(pendingCloudSend.model.displayName) modeline gönderilecek. Devam etmek için açık onayınız gerekir.")
             }
         }
         .confirmationDialog(
@@ -278,6 +278,11 @@ struct ChatView: View {
                     Text("Mesaj, ekler ve gönderilen konuşma bağlamı bulut sağlayıcısına aktarılır. Her gönderim öncesinde onay istenir.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                    Text("Hedef sunucu: \(connection.endpointOrigin)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("chat.cloudDestination")
                 }
 
                 HStack {
@@ -405,6 +410,7 @@ struct ChatView: View {
                 }
             }
             .padding(12)
+            .frame(maxWidth: 720, alignment: .leading)
             .background(message.role == .user ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.10))
             .clipShape(RoundedRectangle(cornerRadius: 14))
             if message.role == .user { Spacer(minLength: 28) }

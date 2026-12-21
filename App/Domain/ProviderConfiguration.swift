@@ -79,6 +79,28 @@ struct ProviderConnection: Identifiable, Codable, Equatable, Sendable {
         self.isEnabled = isEnabled
     }
 
+    /// The network origin shown to users before cloud transmission.
+    /// The path is intentionally omitted because custom endpoints may encode
+    /// sensitive routing data in it.
+    var endpointOrigin: String {
+        guard let value = baseURL ?? provider.defaultBaseURL,
+              let components = URLComponents(string: value),
+              let scheme = components.scheme,
+              let host = components.host else {
+            return provider.displayName
+        }
+        let normalizedHost: String
+        if host.hasPrefix("[") && host.hasSuffix("]") {
+            normalizedHost = host.lowercased()
+        } else if host.contains(":") {
+            normalizedHost = "[\(host.lowercased())]"
+        } else {
+            normalizedHost = host.lowercased()
+        }
+        let port = components.port.map { ":\($0)" } ?? ""
+        return "\(scheme.lowercased())://\(normalizedHost)\(port)"
+    }
+
     var isReadyForRequests: Bool {
         guard isEnabled else { return false }
         if provider == .local { return true }
