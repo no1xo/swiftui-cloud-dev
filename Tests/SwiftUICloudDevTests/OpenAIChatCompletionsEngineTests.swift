@@ -432,6 +432,27 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         XCTAssertNil(transport.request())
     }
 
+    func testRejectsNonEventStreamContentType() async {
+        let selectedConnection = connection()
+        let transport = StubOpenAIStreamingTransport([
+            .response(statusCode: 200, headers: ["content-type": "application/json"]),
+            .line("data: [DONE]"),
+            .line("")
+        ])
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: transport
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(selectedConnection)) {}
+            XCTFail("Expected non-SSE response to be rejected")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
+        }
+    }
+
     func testRejectsMalformedToolCallStream() async {
         let events: [OpenAIStreamingTransportEvent] = [
             .response(statusCode: 200, headers: [:]),

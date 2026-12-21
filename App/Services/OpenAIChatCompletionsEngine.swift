@@ -265,6 +265,17 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
                 receivedResponse = true
                 responseStatusCode = statusCode
                 responseHeaders = headers
+                if (200..<300).contains(statusCode) {
+                    let contentType = headers.first {
+                        $0.key.caseInsensitiveCompare("content-type") == .orderedSame
+                    }?.value
+                    .split(separator: ";", maxSplits: 1)
+                    .first
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                    guard contentType == "text/event-stream" else {
+                        throw InferenceEngineError.invalidResponse
+                    }
+                }
             case .line(let line):
                 guard receivedResponse, let statusCode = responseStatusCode else {
                     throw InferenceEngineError.invalidResponse
