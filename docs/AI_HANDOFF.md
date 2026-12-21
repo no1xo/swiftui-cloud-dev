@@ -561,6 +561,8 @@ Acceptance: provider adapter conformance tests and real API smoke tests with use
 
 **Status: ACTIVE by explicit user direction to advance past remaining P3 work. Execute independent attachment lifecycle items first; provider/model capability validation remains deferred until P3 is resumed.**
 
+**Current bounded objective (IN PROGRESS; source baseline `38e7b79d6b57978fbd092862776f264855cfbfab`):** Make security-scoped file access fail closed and deterministic. Expected paths: `App/Domain/MultimodalAttachments.swift`, `App/Views/AttachmentPickerView.swift`, and `Tests/SwiftUICloudDevTests/MultimodalAttachmentTests.swift`. Acceptance: denied access never invokes the read operation and never calls stop; granted access calls stop exactly once after success and after a thrown read; picker keeps the scope for metadata lookup and bounded read; import remains all-or-nothing. Preserve existing byte/MIME/name validation and add no dependencies or public product behavior.
+
 - [ ] Audit file picker security-scoped access and copy/import behavior.
 - [ ] Enforce byte limits, MIME/type validation, filename normalization, and safe decoding.
 - [ ] Ensure cancellation and failed imports remove partial files.
