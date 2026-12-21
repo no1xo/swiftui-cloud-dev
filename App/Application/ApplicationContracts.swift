@@ -69,12 +69,14 @@ protocol ConversationRepository: Sendable {
 
 protocol ResourceMonitoring: Sendable {
     func snapshot() async -> ResourceSnapshot
+    /// When supported, the stream emits the current thermal condition first,
+    /// followed by transitions. A finished empty stream means observation is unavailable.
     func thermalStateChanges() -> AsyncStream<ResourceThermalCondition>
 }
 
 extension ResourceMonitoring {
-    /// Existing monitors may omit change notifications; they still provide
-    /// a point-in-time snapshot and remain source-compatible.
+    /// Monitors without transition observation provide an immediately finished
+    /// stream; the point-in-time snapshot remains authoritative for admission.
     func thermalStateChanges() -> AsyncStream<ResourceThermalCondition> {
         AsyncStream { $0.finish() }
     }

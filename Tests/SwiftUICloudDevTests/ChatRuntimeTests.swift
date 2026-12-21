@@ -134,6 +134,8 @@ final class ChatRuntimeTests: XCTestCase {
         let conversationID = UUID()
         let engine = BlockingInferenceEngine()
         let resources = MutableThermalResourceMonitor()
+        // Establish the stream's initial state before starting local inference.
+        resources.send(.nominal)
         let profile = ModelRuntimeProfile(
             weightsBytes: 1_000,
             keyValueCacheBytes: 200,

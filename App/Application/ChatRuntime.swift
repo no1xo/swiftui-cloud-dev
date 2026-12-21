@@ -184,9 +184,21 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             }
 
             if case .local(let model) = command.model {
-                let thermalChanges = resources.thermalStateChanges()
-                thermalWatchTask = Task { [weak self] in
-                    for await condition in thermalChanges {
+                // Consume the stream's initial state before persisting or starting
+                // inference. A background watcher alone can lose a buffered
+                // critical event when a fast engine completes before it is scheduled.
+                let thermalReader = ThermalStateChangeReader(
+                    stream: resources.thermalStateChanges()
+                )
+                if let initialCondition = await thermalReader.next(),
+                   ResourceThermalPolicy.shouldCancelActiveLocalInference(
+                       condition: initialCondition
+                   ) {
+                    throw ChatApplicationError.resourcesUnavailable
+                }
+
+                thermalWatchTask = Task { [weak self, thermalReader] in
+                    while let condition = await thermalReader.next() {
                         guard ResourceThermalPolicy.shouldCancelActiveLocalInference(
                             condition: condition
                         ) else { continue }
@@ -479,5 +491,19 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         }
         // Unclassified provider SDK and URLSession errors never cross this boundary.
         return ChatApplicationError.inferenceFailed
+    }
+}
+
+
+/// Serializes access to the single-consumer thermal transition stream.
+private actor ThermalStateChangeReader {
+    private var iterator: AsyncStream<ResourceThermalCondition>.Iterator
+
+    init(stream: AsyncStream<ResourceThermalCondition>) {
+        iterator = stream.makeAsyncIterator()
+    }
+
+    func next() async -> ResourceThermalCondition? {
+        await iterator.next()
     }
 }
