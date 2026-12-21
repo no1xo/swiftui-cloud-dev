@@ -451,6 +451,65 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(stored?.messages.map(\.role), [.user, .assistant])
     }
 
+    func testRuntimeCompletesToolRoundTripAndContinuesInference() async throws {
+        let conversationID = UUID()
+        let call = ToolCall(
+            callID: "call-weather-1",
+            name: "lookup_weather",
+            arguments: .object(["query": .string("Istanbul")])
+        )
+        let definition = ToolDefinition(
+            name: "lookup_weather",
+            description: "Look up current weather.",
+            inputSchema: .object([
+                "type": .string("object"),
+                "properties": .object([
+                    "query": .object(["type": .string("string"), "maxLength": .number(64)])
+                ]),
+                "required": .array([.string("query")]),
+                "additionalProperties": .bool(false)
+            ]),
+            capability: .readOnly
+        )
+        let engine = SequencedInferenceEngine(responses: [
+            [.toolCall(call), .completed(.toolCalls)],
+            [.textDelta("The weather is sunny."), .completed(.stop)]
+        ])
+        let executor = SuccessfulToolExecutor()
+        let repository = InMemoryConversationRepository()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: repository,
+            resources: FixedResourceMonitor(condition: .nominal),
+            registeredTools: [definition],
+            toolUseEnabled: true,
+            toolExecutor: executor
+        )
+
+        var events: [ChatEvent] = []
+        for try await event in runtime.send(validCommand(conversationID: conversationID)) {
+            events.append(event)
+        }
+
+        XCTAssertEqual(engine.recordedRequests().count, 2)
+        let secondRequest = try XCTUnwrap(engine.recordedRequests().last)
+        XCTAssertTrue(secondRequest.messages.contains {
+            $0.role == .assistant && $0.toolCalls == [call]
+        })
+        XCTAssertTrue(secondRequest.messages.contains {
+            $0.role == .tool && $0.toolCallID == call.callID && $0.content == "Weather: sunny."
+        })
+        XCTAssertEqual(await executor.recordedCalls(), [call])
+
+        guard case .completed(let completedMessage)? = events.last else {
+            return XCTFail("Expected the assistant to continue after tool execution.")
+        }
+        XCTAssertEqual(completedMessage.content, "The weather is sunny.")
+        let stored = try await repository.conversation(id: conversationID)
+        XCTAssertEqual(stored?.messages.map(\\.role), [.user, .assistant])
+        XCTAssertEqual(stored?.messages.last?.content, "The weather is sunny.")
+    }
+
     private func validCommand(conversationID: UUID) -> SendMessageCommand {
         SendMessageCommand(
             conversationID: conversationID,
@@ -659,4 +718,47 @@ private actor InMemoryConversationRepository: ConversationRepository {
     func deleteConversation(id: UUID) async throws {
         records.removeValue(forKey: id)
     }
+}
+
+
+private final class SequencedInferenceEngine: InferenceEngine, @unchecked Sendable {
+    private let lock = NSLock()
+    private var responses: [[InferenceEvent]]
+    private var requests: [InferenceRequest] = []
+
+    init(responses: [[InferenceEvent]]) {
+        self.responses = responses
+    }
+
+    var identifier: String { "sequenced-tool-roundtrip-test" }
+
+    func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        let events = lock.withLock { () -> [InferenceEvent] in
+            requests.append(request)
+            return responses.isEmpty ? [] : responses.removeFirst()
+        }
+        return AsyncThrowingStream { continuation in
+            events.forEach { continuation.yield($0) }
+            continuation.finish()
+        }
+    }
+
+    func recordedRequests() -> [InferenceRequest] {
+        lock.withLock { requests }
+    }
+}
+
+private actor SuccessfulToolExecutor: ToolExecuting {
+    private var calls: [ToolCall] = []
+
+    func execute(_ call: ToolCall) async throws -> ToolResult {
+        calls.append(call)
+        return ToolResult(
+            callID: call.callID,
+            content: "Weather: sunny.",
+            isError: false
+        )
+    }
+
+    func recordedCalls() -> [ToolCall] { calls }
 }
