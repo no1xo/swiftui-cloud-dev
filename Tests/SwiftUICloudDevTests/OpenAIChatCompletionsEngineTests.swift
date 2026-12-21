@@ -425,13 +425,14 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
     func testOversizedProviderErrorBodyIsDiscardedBeforeClassification() async throws {
         let selectedConnection = connection()
         let secret = "https://user:secret@example.test/private?token=hidden"
-        let providerBody = try JSONSerialization.data(withJSONObject: [
+        let providerBodyData = try JSONSerialization.data(withJSONObject: [
             "error": [
                 "message": String(repeating: "x", count: 66_000) + secret,
                 "type": "invalid_request_error",
                 "code": "context_length_exceeded"
             ]
-        ]).withUTF8String()
+        ])
+        let providerBody = String(decoding: providerBodyData, as: UTF8.self)
         let engine = OpenAIChatCompletionsEngine(
             connection: selectedConnection,
             credentialStore: EngineCredentialStore(secret: "key"),
