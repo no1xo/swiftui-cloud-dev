@@ -123,7 +123,7 @@ struct ContinuousRuntimeSleeper: RuntimeSleeper {
     }
 }
 
-enum ChatApplicationError: Error, Equatable {
+enum ChatApplicationError: Error, Equatable, LocalizedError {
     case invalidCommand(String)
     case conversationNotFound
     case modelUnavailable
@@ -140,6 +140,30 @@ enum ChatApplicationError: Error, Equatable {
     case toolExecutionFailed
     case deadlineExceeded
     case requestAlreadyRunning
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidCommand(let message): return message
+        case .conversationNotFound: return "Konuşma bulunamadı."
+        case .modelUnavailable: return "Seçilen model sağlayıcıda bulunamadı."
+        case .authenticationRequired: return "Sağlayıcı kimlik doğrulaması başarısız. API anahtarını kontrol edin."
+        case .rateLimited(let seconds):
+            return seconds.map { "Sağlayıcı hız sınırı uyguladı. ($0) saniye sonra yeniden deneyin." }
+                ?? "Sağlayıcı hız sınırı uyguladı. Daha sonra yeniden deneyin."
+        case .networkUnavailable: return "Ağ bağlantısı kurulamadı."
+        case .providerUnavailable: return "Yapay zekâ sağlayıcısı şu anda kullanılamıyor."
+        case .invalidProviderResponse: return "Sağlayıcı geçersiz veya okunamayan bir yanıt döndürdü."
+        case .responseTruncated: return "Sağlayıcı yanıtı tamamlamadan kesti. Kısmi yanıt tamamlanmış kabul edilmedi."
+        case .unsupportedInferenceRequest:
+            return "Sağlayıcı isteği kabul etmedi. Modelin bağlam sınırı, model adı ve desteklenen parametreleri kontrol edin."
+        case .resourcesUnavailable: return "Bu istek için cihaz kaynakları yetersiz."
+        case .inferenceFailed: return "Çıkarım isteği tamamlanamadı."
+        case .persistenceFailed: return "Konuşma geçmişi kaydedilemedi."
+        case .toolExecutionFailed: return "Araç çağrısı tamamlanamadı."
+        case .deadlineExceeded: return "İstek zaman aşımına uğradı."
+        case .requestAlreadyRunning: return "Bu konuşma için başka bir istek zaten çalışıyor."
+        }
+    }
 }
 
 /// Immutable dependency bundle for initializer-based composition.
