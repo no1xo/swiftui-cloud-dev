@@ -277,7 +277,7 @@ final class ToolRuntimeLoopTests: XCTestCase {
         }
         XCTAssertEqual(finalMessage.content, "Recovered after cancellation.")
         let stored = try await repository.conversation(id: conversationCommand.conversationID)
-        XCTAssertEqual(stored?.messages.map(\\.role), [.user, .user, .assistant])
+        XCTAssertEqual(stored?.messages.map(\.role), [.user, .user, .assistant])
         XCTAssertEqual(stored?.messages.last?.content, "Recovered after cancellation.")
     }
 
