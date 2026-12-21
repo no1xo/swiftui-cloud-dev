@@ -201,6 +201,39 @@ final class MultimodalAttachmentTests: XCTestCase {
         XCTAssertEqual(animatedAttachment.validationError, .contentTypeMismatch)
     }
 
+    func testGIFValidationRejectsTruncatedMalformedAndTrailingData() throws {
+        let validGIF = Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")!
+        let validBytes = [UInt8](validGIF)
+
+        let truncatedHeader = Data(validBytes.prefix(12))
+        var truncatedColorTableBytes = Array(validBytes.prefix(13))
+        truncatedColorTableBytes[10] |= 0x80
+        let truncatedColorTable = Data(truncatedColorTableBytes)
+        let truncatedImageData = Data(validBytes.dropLast(3))
+        let trailingPayload = Data(validBytes + [0x00, 0x01])
+        let unknownBlock = Data(validBytes.dropLast() + [0x00, 0x3B])
+
+        for (name, payload) in [
+            ("truncated header", truncatedHeader),
+            ("truncated global color table", truncatedColorTable),
+            ("truncated image data", truncatedImageData),
+            ("trailing payload", trailingPayload),
+            ("unknown block marker", unknownBlock)
+        ] {
+            let candidate = ChatAttachment(
+                fileName: "\(name).gif",
+                mimeType: "image/gif",
+                kind: .image,
+                data: payload
+            )
+            XCTAssertEqual(
+                candidate.validationError,
+                .contentTypeMismatch,
+                "Expected malformed GIF rejection for: \(name)"
+            )
+        }
+    }
+
     func testMIMETypeMustMatchActualFileSignature() {
         let mislabeledPNG = ChatAttachment(
             fileName: "photo.png",
