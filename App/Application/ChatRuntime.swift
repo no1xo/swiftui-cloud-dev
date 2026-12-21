@@ -504,6 +504,11 @@ private actor ThermalStateChangeReader {
     }
 
     func next() async -> ResourceThermalCondition? {
-        await iterator.next()
+        // AsyncStream.Iterator.next() mutates its iterator across suspension.
+        // Copy it into a local value, await, then restore actor-isolated state.
+        var currentIterator = iterator
+        let value = await currentIterator.next()
+        iterator = currentIterator
+        return value
     }
 }
