@@ -659,11 +659,11 @@ Acceptance: threat model signed off, security tests and physical LAN validation 
 
 ### P9 — V1 UI, privacy, and product hardening
 
-**Status: partial UI exists; release acceptance open. A bounded diagnostics-hardening task now sanitizes provider/chat UI errors; the broader privacy and journey audit remains open.**
+**Status: partial UI exists; release acceptance open. Provider/chat/attachment errors use sanitized messages; an in-app data-flow summary now documents cloud transfer, local SQLite storage, Keychain credentials, and configured search endpoints. Full P9 acceptance remains open.**
 
 - [ ] Complete critical journeys: onboarding/legal acknowledgement, provider setup, credential save/delete, model selection, chat, attachments, search settings, conversation export/import/delete, error recovery.
-- [ ] Make local-versus-cloud mode and destination explicit at point of use.
-- [ ] Complete accessibility labels, Dynamic Type, VoiceOver, keyboard/focus, and iPad layouts. The core chat, provider, web-search, dashboard, and attachment controls now expose explicit labels, hints, and stable accessibility identifiers; Dynamic Type, keyboard/focus, iPad layout, and human VoiceOver verification remain open.
+- [ ] Make local-versus-cloud mode and destination explicit at point of use. The chat flow identifies the selected cloud provider/model and requires confirmation before transmitting the prompt, attachments, and submitted conversation context; the dashboard now links to an in-app data-flow summary.
+- [ ] Complete accessibility labels, Dynamic Type, VoiceOver, keyboard/focus, and iPad layouts. The core chat, provider, web-search, dashboard, attachment, and privacy-summary controls expose explicit labels, hints, and stable identifiers. The composer send target now has a 44-point minimum target and uses a Dynamic-Type text style; full Dynamic Type, keyboard/focus, iPad layout, and human VoiceOver verification remain open.
 - [ ] Complete Turkish and English localization strategy (confirm supported languages before adding scope).
 - [ ] Add PrivacyInfo.xcprivacy with accurate required-reason API declarations and verified Apple reason codes.
 - [ ] Ensure KVKK notice acknowledgement and Terms acceptance are separate, versioned actions; do not represent notice acknowledgement as consent.

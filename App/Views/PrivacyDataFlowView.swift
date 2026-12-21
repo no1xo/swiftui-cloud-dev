@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PrivacyDataFlowView: View {
     @ObservedObject var providerRepository: ProviderConnectionRepository
+    @ObservedObject var webSearchSettings: WebSearchSettingsRepository
 
     var body: some View {
         List {
@@ -23,7 +24,7 @@ struct PrivacyDataFlowView: View {
             Section("Bu cihazda saklananlar") {
                 Label("Konuşmalar ve ekler", systemImage: "internaldrive")
                     .font(.headline)
-                Text("Konuşma kayıtları ve ek dosya verileri uygulamanın yerel SQLite deposunda tutulur. Arşiv dışa aktarma ve içe aktarma kullanıcı tarafından başlatılır; konuşma silme işlemi ayrıca onay ister.")
+                Text("Konuşma kayıtları ve ek dosya verileri uygulamanın yerel SQLite deposunda tutulur. Dışa aktarılan JSON arşivi mesajları ve ekleri içerir; dosyanın kaydedildiği hedefin erişim ve saklama koşulları uygulama dışındadır. İçe aktarma kullanıcı tarafından başlatılır; konuşma silme işlemi ayrıca onay ister.")
 
                 Label("Sağlayıcı kimlik bilgileri", systemImage: "key.horizontal")
                     .font(.headline)
@@ -44,9 +45,12 @@ struct PrivacyDataFlowView: View {
                 }
                 .accessibilityIdentifier("privacy.manageProviders")
 
-                Text("Web araması ayarlarını Kontrol Paneli'ndeki Web araması bölümünden değiştirebilirsiniz.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                NavigationLink {
+                    WebSearchSettingsView(repository: webSearchSettings)
+                } label: {
+                    Label("Web araması ayarlarını yönet", systemImage: "magnifyingglass")
+                }
+                .accessibilityIdentifier("privacy.manageWebSearch")
             }
 
             Section {
