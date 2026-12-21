@@ -3,7 +3,7 @@ import SwiftUI
 @MainActor
 struct ChatView: View {
     @ObservedObject var providerRepository: ProviderConnectionRepository
-    let approvalCoordinator: ToolApprovalCoordinator
+    @ObservedObject var approvalCoordinator: ToolApprovalCoordinator
 
     @AppStorage("activeConversationID.v1") private var activeConversationID = UUID().uuidString
     @State private var selectedConnectionID: UUID?
@@ -68,6 +68,28 @@ struct ChatView: View {
         }
         .navigationTitle("Sohbet")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: Binding(
+            get: { approvalCoordinator.pending != nil },
+            set: { isPresented in
+                if !isPresented {
+                    approvalCoordinator.denyPendingRequest()
+                }
+            }
+        )) {
+            if let prepared = approvalCoordinator.pending {
+                ToolApprovalPromptView(
+                    prepared: prepared,
+                    onApprove: {
+                        approvalCoordinator.resolve(callID: prepared.call.callID, approved: true)
+                    },
+                    onDeny: {
+                        approvalCoordinator.resolve(callID: prepared.call.callID, approved: false)
+                    }
+                )
+                .presentationDetents([.medium, .large])
+                .interactiveDismissDisabled(true)
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
