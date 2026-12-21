@@ -178,11 +178,19 @@ jobs:
           # framework-specific lookup that is not applicable to this executable.
           SETTINGS_BUILDER="$RUNNER_TEMP/XcodeGen/Sources/XcodeGenKit/SettingsBuilder.swift"
           grep -Fq 'Bundle(for: BundleFinder.self).resourceURL,' "$SETTINGS_BUILDER"
-          sed -i '\|Bundle(for: BundleFinder.self).resourceURL,|d' "$SETTINGS_BUILDER"
-          if grep -Fq 'Bundle(for: BundleFinder.self).resourceURL,' "$SETTINGS_BUILDER"; then
-            echo "Linux-incompatible Bundle(for:) lookup was not removed."
-            exit 1
-          fi
+          python3 - "$SETTINGS_BUILDER" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          lookup = "            Bundle(for: BundleFinder.self).resourceURL,\n"
+          if source.count(lookup) != 1:
+              raise SystemExit("Expected exactly one XcodeGen Bundle(for:) resource lookup")
+          path.write_text(source.replace(lookup, ""))
+          if "Bundle(for: BundleFinder.self)" in path.read_text():
+              raise SystemExit("Linux-incompatible Bundle(for:) lookup remains")
+          PY
           SWIFT_BIN="$ISIM_SWIFT_TOOLCHAIN/usr/bin/swift"
           test -x "$SWIFT_BIN"
           "$SWIFT_BIN" --version
