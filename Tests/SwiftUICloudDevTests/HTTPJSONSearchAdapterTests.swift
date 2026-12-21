@@ -144,3 +144,81 @@ final class HTTPJSONSearchAdapterTests: XCTestCase {
         }
     }
 }
+
+
+extension HTTPJSONSearchAdapterTests {
+    func testConfiguredWebSearchToolIsReadOnlyAndHasStrictQuerySchema() {
+        XCTAssertEqual(ConfiguredWebSearchTool.definition.name, "web_search")
+        XCTAssertEqual(ConfiguredWebSearchTool.definition.capability, .readOnly)
+        XCTAssertTrue(ConfiguredWebSearchTool.definition.isValid)
+
+        let valid = ToolCall(
+            callID: "search-1",
+            name: "web_search",
+            arguments: .object(["query": .string("Swift concurrency")])
+        )
+        XCTAssertNoThrow(try ToolSchemaValidator().validate(valid, against: ConfiguredWebSearchTool.definition))
+
+        let extra = ToolCall(
+            callID: "search-2",
+            name: "web_search",
+            arguments: .object(["query": .string("Swift"), "endpoint": .string("https://attacker.example")])
+        )
+        XCTAssertThrowsError(try ToolSchemaValidator().validate(extra, against: ConfiguredWebSearchTool.definition))
+    }
+
+    func testConfiguredWebSearchToolPreservesCallIDAndReturnsSourceMetadata() async throws {
+        let transport = StubHTTPJSONSearchTransport(json: """
+        {
+          "results": [{
+            "title": "Swift Concurrency",
+            "url": "https://developer.apple.com/documentation/swift/concurrency",
+            "snippet": "Official documentation",
+            "published_date": "2026-12-01"
+          }]
+        }
+        """)
+        let configuration = try WebSearchConfiguration(
+            endpointURL: URL(string: "https://search.example/search")!
+        )
+        let tool = ConfiguredWebSearchTool(configuration: configuration, transport: transport)
+        let call = ToolCall(
+            callID: "search-call-42",
+            name: "web_search",
+            arguments: .object(["query": .string("Swift concurrency")])
+        )
+
+        let result = await tool.execute(call)
+
+        XCTAssertEqual(result.callID, call.callID)
+        XCTAssertFalse(result.isError)
+        XCTAssertTrue(result.content.contains("developer.apple.com/documentation/swift/concurrency"))
+        XCTAssertTrue(result.content.contains("Official documentation"))
+        XCTAssertTrue(result.content.contains("2026-12-01"))
+        XCTAssertLessThanOrEqual(result.content.utf8.count, ToolSchemaValidator.maximumResultBytes)
+    }
+
+    func testConfiguredWebSearchToolReturnsSanitizedErrorWithoutLeakingBackendDetails() async throws {
+        let transport = StubHTTPJSONSearchTransport(
+            json: #"{"error":"private backend token"}"#,
+            statusCode: 503
+        )
+        let configuration = try WebSearchConfiguration(
+            endpointURL: URL(string: "https://private-search.example/search")!
+        )
+        let tool = ConfiguredWebSearchTool(configuration: configuration, transport: transport)
+        let call = ToolCall(
+            callID: "search-call-error",
+            name: "web_search",
+            arguments: .object(["query": .string("test")])
+        )
+
+        let result = await tool.execute(call)
+
+        XCTAssertEqual(result.callID, call.callID)
+        XCTAssertTrue(result.isError)
+        XCTAssertEqual(result.content, "Web search failed.")
+        XCTAssertFalse(result.content.contains("private-search.example"))
+        XCTAssertFalse(result.content.contains("private backend token"))
+    }
+}
