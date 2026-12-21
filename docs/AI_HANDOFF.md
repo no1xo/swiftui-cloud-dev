@@ -406,6 +406,13 @@ For each phase:
 | `.github/workflows/linux-ios-compat-ci.yml` | isim compatibility build and selected tests for iOS-targeted code | Catch Foundation/platform portability issues |
 | `.github/workflows/supply-chain.yml` | SBOM, vulnerability scanning, workflow security audit | Dependency/supply-chain validation |
 
+Runner assignment (hosted-only; verified from workflow source on commit 83e176bb96d4672e1fbe4d5a59f7a157932e728b):
+- `.github/workflows/ios-ci.yml`: `macos-26` (GitHub-hosted macOS; Xcode/simulator validation).
+- `.github/workflows/linux-core-ci.yml`: `ubuntu-24.04` (GitHub-hosted Linux; Swift 6.4.3 core tests).
+- `.github/workflows/linux-ios-compat-ci.yml`: `ubuntu-26.04` (GitHub-hosted Linux; isim compatibility build/tests; runtime dependencies installed in the ephemeral runner).
+- `.github/workflows/supply-chain.yml`: `ubuntu-24.04` (GitHub-hosted Linux; SBOM and dependency/workflow audit).
+- No active workflow may use a `self-hosted` runner label. If a workflow is changed, inspect its final source and exact job runner evidence.
+
 Rules:
 - A passing SwiftPM core run does not prove the complete iOS app builds.
 - A passing isim build does not replace Xcode/macOS simulator validation.
@@ -669,5 +676,6 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 |---|---|---|
 | 2026-12-21 | `afb4902b4c2df3eff6a6fb5c95ef90882d99333c` | Initial consolidated handoff. Captures architecture, current implementation, roadmap, explicit constraints, and current CI failure/in-progress status. |
 | 2026-12-21 | `3b28cd7a2ff0e897d4f3b444c12cd32c82eb7b31` | Added binding AI-agent governance and evidence-backed living status updates. |
-| 2026-12-21 | PENDING | User disabled self-hosted runner; all CI/build/test execution is now restricted to GitHub-hosted macOS/Linux runners. Scheduled development automation updated to enforce hosted-only execution. |
+| 2026-12-21 | `c1c2bac0f25909b96c197cf530789f0b2bc9613d` | User disabled the self-hosted runner; governance now requires GitHub-hosted runners exclusively, and the scheduled development automation enforces the same rule. |
+| 2026-12-21 | `83e176bb96d4672e1fbe4d5a59f7a157932e728b` | Migrated Linux Core, isim compatibility, and supply-chain workflows from self-hosted Kali to GitHub-hosted Ubuntu runners; retained the existing GitHub-hosted macOS iOS workflow. Exact-commit CI results are pending; previous failures/successes remain historical. |
 
