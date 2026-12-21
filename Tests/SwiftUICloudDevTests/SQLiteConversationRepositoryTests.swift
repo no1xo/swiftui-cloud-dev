@@ -1,0 +1,324 @@
+import Foundation
+import SQLite3
+import XCTest
+@testable import SwiftUICloudDev
+
+final class SQLiteConversationRepositoryTests: XCTestCase {
+    func testSaveReopensConversationAndReturnsMetadataSummaries() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+
+        let first = makeConversation(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000101")!,
+            title: "First conversation",
+            seconds: 10,
+            messages: [
+                makeMessage(
+                    id: UUID(uuidString: "00000000-0000-4000-8000-000000000111")!,
+                    role: .user,
+                    content: "Question",
+                    seconds: 10
+                ),
+                makeMessage(
+                    id: UUID(uuidString: "00000000-0000-4000-8000-000000000112")!,
+                    role: .assistant,
+                    content: "Answer",
+                    seconds: 11
+                )
+            ]
+        )
+        let second = makeConversation(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000102")!,
+            title: "Second conversation",
+            seconds: 20
+        )
+
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        try await repository.save(first)
+        try await repository.save(second)
+
+        let reopened = SQLiteConversationRepository(databaseURL: databaseURL)
+        let loadedFirst = try await reopened.conversation(id: first.id)
+        let summaries = try await reopened.summaries()
+        let version = try await reopened.schemaVersion()
+
+        XCTAssertEqual(loadedFirst, first)
+        XCTAssertEqual(summaries.map(\.id), [second.id, first.id])
+        XCTAssertEqual(summaries.map(\.messageCount), [0, 2])
+        XCTAssertEqual(version, 2)
+    }
+
+    func testArchiveImportIsDeterministicAndInvalidReplacementDoesNotMutateStore() async throws {
+        let sourceURL = temporaryDatabaseURL()
+        let destinationURL = temporaryDatabaseURL()
+        defer {
+            removeTemporaryDirectory(for: sourceURL)
+            removeTemporaryDirectory(for: destinationURL)
+        }
+
+        let source = SQLiteConversationRepository(databaseURL: sourceURL)
+        let first = makeConversation(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000201")!,
+            title: "Archive first",
+            seconds: 10
+        )
+        let second = makeConversation(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000202")!,
+            title: "Archive second",
+            seconds: 20
+        )
+        try await source.save(first)
+        try await source.save(second)
+        let archive = try await source.exportArchive()
+
+        let destination = SQLiteConversationRepository(databaseURL: destinationURL)
+        try await destination.importArchive(archive)
+        let importedArchive = try await destination.exportArchive()
+        XCTAssertEqual(importedArchive, archive)
+
+        do {
+            try await destination.importArchive(Data("not a valid archive".utf8), replacingExisting: true)
+            XCTFail("Invalid replacement archive must be rejected.")
+        } catch {
+            XCTAssertTrue(error is SQLiteConversationRepositoryError)
+        }
+
+        let afterRejectedImport = try await destination.exportArchive()
+        XCTAssertEqual(afterRejectedImport, archive)
+    }
+
+    func testImportRequiresExplicitReplacementForNonEmptyStore() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        let existing = makeConversation(title: "Existing")
+        try await repository.save(existing)
+        let archive = try ConversationArchiveCodec.encode([
+            makeConversation(title: "Incoming")
+        ])
+
+        do {
+            try await repository.importArchive(archive)
+            XCTFail("Import must not overwrite existing conversations implicitly.")
+        } catch let error as SQLiteConversationRepositoryError {
+            XCTAssertEqual(error, .importWouldOverwriteExistingData)
+        }
+
+        let retained = try await repository.conversation(id: existing.id)
+        XCTAssertEqual(retained, existing)
+    }
+
+    func testFailedMessageInsertRollsBackConversationRow() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        let sharedMessageID = UUID(uuidString: "00000000-0000-4000-8000-000000000301")!
+        let first = makeConversation(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000302")!,
+            title: "First",
+            messages: [makeMessage(id: sharedMessageID, role: .user, content: "First", seconds: 1)]
+        )
+        let second = makeConversation(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000303")!,
+            title: "Second",
+            messages: [makeMessage(id: sharedMessageID, role: .user, content: "Second", seconds: 2)]
+        )
+
+        try await repository.save(first)
+        do {
+            try await repository.save(second)
+            XCTFail("A duplicate message primary key must fail the transaction.")
+        } catch {
+            XCTAssertTrue(error is SQLiteConversationRepositoryError)
+        }
+
+        let failedConversation = try await repository.conversation(id: second.id)
+        let summaries = try await repository.summaries()
+        XCTAssertNil(failedConversation)
+        XCTAssertEqual(summaries.map(\.id), [first.id])
+        let integrity = try await repository.integrityCheck()
+        XCTAssertTrue(integrity)
+    }
+
+    func testVersionOneMigrationOrdersEqualTimestampMessagesByStableIdentifier() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+        let conversationID = UUID(uuidString: "00000000-0000-4000-8000-000000000401")!
+        let firstMessageID = UUID(uuidString: "00000000-0000-4000-8000-000000000411")!
+        let secondMessageID = UUID(uuidString: "00000000-0000-4000-8000-000000000412")!
+        let timestamp = 1_700_000_000.0
+
+        try seedVersionOneDatabase(
+            at: databaseURL,
+            conversationID: conversationID,
+            firstMessageID: firstMessageID,
+            secondMessageID: secondMessageID,
+            timestamp: timestamp
+        )
+
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        let migrated = try await repository.conversation(id: conversationID)
+        let version = try await repository.schemaVersion()
+        let expected = makeConversation(
+            id: conversationID,
+            title: "Legacy conversation",
+            seconds: timestamp,
+            messages: [
+                ConversationMessage(
+                    id: firstMessageID,
+                    role: .user,
+                    content: "Lower identifier",
+                    createdAt: Date(timeIntervalSince1970: timestamp)
+                ),
+                ConversationMessage(
+                    id: secondMessageID,
+                    role: .assistant,
+                    content: "Higher identifier",
+                    createdAt: Date(timeIntervalSince1970: timestamp)
+                )
+            ]
+        )
+
+        XCTAssertEqual(migrated, expected)
+        XCTAssertEqual(version, 2)
+        let integrity = try await repository.integrityCheck()
+        XCTAssertTrue(integrity)
+    }
+
+    func testDeleteInvalidatesRecoveryBackupAndRestoreCannotResurrectDeletedConversation() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        let deleted = makeConversation(title: "Delete permanently", seconds: 10)
+        let retained = makeConversation(title: "Keep this", seconds: 20)
+        try await repository.save(deleted)
+        try await repository.save(retained)
+
+        let backupURL = databaseURL.appendingPathExtension("backup")
+        _ = try await repository.createRecoverySnapshot()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: backupURL.path))
+
+        try await repository.deleteConversation(id: deleted.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
+
+        let later = makeConversation(title: "Added after deletion", seconds: 30)
+        try await repository.save(later)
+        _ = try await repository.createRecoverySnapshot()
+        let newest = makeConversation(title: "Newest", seconds: 40)
+        try await repository.save(newest)
+
+        try await repository.restoreLastKnownGoodBackup()
+        let restoredDeleted = try await repository.conversation(id: deleted.id)
+        let restoredRetained = try await repository.conversation(id: retained.id)
+        let restoredLater = try await repository.conversation(id: later.id)
+        let restoredNewest = try await repository.conversation(id: newest.id)
+
+        XCTAssertNil(restoredDeleted)
+        XCTAssertEqual(restoredRetained, retained)
+        XCTAssertEqual(restoredLater, later)
+        XCTAssertNil(restoredNewest)
+        let integrity = try await repository.integrityCheck()
+        XCTAssertTrue(integrity)
+    }
+
+    private func makeConversation(
+        id: UUID = UUID(),
+        title: String,
+        seconds: TimeInterval = 1_700_000_000,
+        messages: [ConversationMessage] = []
+    ) -> Conversation {
+        Conversation(
+            id: id,
+            title: title,
+            createdAt: Date(timeIntervalSince1970: seconds),
+            updatedAt: Date(timeIntervalSince1970: seconds),
+            messages: messages
+        )
+    }
+
+    private func makeMessage(
+        id: UUID = UUID(),
+        role: ConversationMessageRole,
+        content: String,
+        seconds: TimeInterval
+    ) -> ConversationMessage {
+        ConversationMessage(
+            id: id,
+            role: role,
+            content: content,
+            createdAt: Date(timeIntervalSince1970: seconds)
+        )
+    }
+
+    private func temporaryDatabaseURL() -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("SQLiteConversationRepositoryTests", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("conversations.sqlite")
+    }
+
+    private func removeTemporaryDirectory(for databaseURL: URL) {
+        try? FileManager.default.removeItem(at: databaseURL.deletingLastPathComponent())
+    }
+
+    private func seedVersionOneDatabase(
+        at url: URL,
+        conversationID: UUID,
+        firstMessageID: UUID,
+        secondMessageID: UUID,
+        timestamp: TimeInterval
+    ) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        var database: OpaquePointer?
+        guard sqlite3_open(url.path, &database) == SQLITE_OK, let database else {
+            throw SQLiteConversationRepositoryError.storeUnavailable
+        }
+        defer { sqlite3_close_v2(database) }
+
+        let sql = """
+        CREATE TABLE conversations (
+            id TEXT PRIMARY KEY NOT NULL,
+            title TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL,
+            message_count INTEGER NOT NULL
+        );
+        CREATE TABLE messages (
+            id TEXT PRIMARY KEY NOT NULL,
+            conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at REAL NOT NULL
+        );
+        INSERT INTO conversations(id, title, created_at, updated_at, message_count)
+        VALUES ('\(conversationID.uuidString)', 'Legacy conversation', \(timestamp), \(timestamp), 2);
+        INSERT INTO messages(id, conversation_id, role, content, created_at)
+        VALUES ('\(secondMessageID.uuidString)', '\(conversationID.uuidString)', 'assistant', 'Higher identifier', \(timestamp));
+        INSERT INTO messages(id, conversation_id, role, content, created_at)
+        VALUES ('\(firstMessageID.uuidString)', '\(conversationID.uuidString)', 'user', 'Lower identifier', \(timestamp));
+        PRAGMA user_version = 1;
+        """
+        var errorMessage: UnsafeMutablePointer<CChar>?
+        let result = sql.withCString { sqlite3_exec(database, $0, nil, nil, &errorMessage) }
+        if let errorMessage {
+            let message = String(cString: errorMessage)
+            sqlite3_free(errorMessage)
+            if result != SQLITE_OK {
+                throw NSError(
+                    domain: "SQLiteConversationRepositoryTests",
+                    code: Int(result),
+                    userInfo: [NSLocalizedDescriptionKey: message]
+                )
+            }
+        }
+        guard result == SQLITE_OK else {
+            throw SQLiteConversationRepositoryError.sqliteFailure(result)
+        }
+    }
+}
