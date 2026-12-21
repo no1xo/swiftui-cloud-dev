@@ -259,6 +259,9 @@ struct ChatView: View {
                     }
                 }
                 .disabled(isSending)
+                .accessibilityLabel("Bulut sağlayıcı bağlantısı")
+                .accessibilityHint("Mesajınızın gönderileceği bulut bağlantısını seçin.")
+                .accessibilityIdentifier("chat.connectionPicker")
 
                 if let connection = selectedConnection, let model = selectedModel {
                     Label(
@@ -280,6 +283,9 @@ struct ChatView: View {
                         }
                     }
                     .disabled(isSending || models.isEmpty)
+                    .accessibilityLabel("Bulut modeli")
+                    .accessibilityHint("Seçili bağlantıda kullanılacak modeli belirler.")
+                    .accessibilityIdentifier("chat.modelPicker")
 
                     Button {
                         Task { await refreshModels() }
@@ -292,6 +298,7 @@ struct ChatView: View {
                     }
                     .disabled(isLoadingModels || isSending || selectedConnection == nil)
                     .accessibilityLabel("Modelleri yenile")
+                    .accessibilityIdentifier("chat.refreshModels")
                 }
 
                 if let model = selectedModel, !model.inferenceCapabilities.streaming.isSupported {
@@ -326,6 +333,9 @@ struct ChatView: View {
                         }
                     }
                     .disabled(isSending || !model.inferenceCapabilities.toolCalling.isSupported)
+                    .accessibilityLabel("Araç çağırma izni: \(connection.name), \(model.displayName)")
+                    .accessibilityHint("Bu izin yalnızca seçili bağlantı ve model için geçerlidir.")
+                    .accessibilityIdentifier("chat.toolCallingApproval")
                     if !model.inferenceCapabilities.toolCalling.isSupported {
                         Text("Araç çağırma desteği doğrulanmadı; kullanıcı onayı tek başına sağlayıcı yeteneğini etkinleştirmez.")
                             .font(.caption2)
@@ -349,6 +359,9 @@ struct ChatView: View {
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...5)
                     .disabled(isSending || pendingCloudSend != nil)
+                    .accessibilityLabel("Mesaj")
+                    .accessibilityHint("Bulut sağlayıcısına göndermek için mesajınızı yazın.")
+                    .accessibilityIdentifier("chat.messageComposer")
 
                 Button(action: sendMessage) {
                     if isSending {
@@ -363,6 +376,7 @@ struct ChatView: View {
                           || (draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draftAttachments.isEmpty)
                           || selectedConnection?.isReadyForRequests != true || selectedModel?.inferenceCapabilities.streaming.isSupported != true)
                 .accessibilityLabel("Mesajı gönder")
+                .accessibilityIdentifier("chat.sendMessage")
             }
         }
         .padding()

@@ -43,6 +43,7 @@ struct ProviderConnectionsView: View {
                 } label: {
                     Label("Bağlantı ekle", systemImage: "plus")
                 }
+                .accessibilityIdentifier("providers.addConnection")
             }
         }
         .sheet(isPresented: $isPresentingAddConnection) {
@@ -111,6 +112,8 @@ private struct ProviderConnectionRow: View {
                     )
                 )
                 .labelsHidden()
+                .accessibilityLabel("Bağlantıyı etkinleştir: \(connection.name)")
+                .accessibilityIdentifier("providers.connectionEnabled.\(connection.id.uuidString)")
             }
 
             if let baseURL = connection.baseURL {
@@ -138,6 +141,8 @@ private struct ProviderConnectionRow: View {
                 }
             }
             .disabled(isLoading || !connection.isReadyForRequests)
+            .accessibilityLabel("Modelleri yenile: \(connection.name)")
+            .accessibilityIdentifier("providers.refreshModels.\(connection.id.uuidString)")
 
             if !models.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
@@ -259,18 +264,25 @@ private struct AddProviderConnectionView: View {
                 TextField("Bağlantı adı", text: $name)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
+                    .accessibilityLabel("Bağlantı adı")
+                    .accessibilityIdentifier("providers.connectionName")
 
                 TextField("Base URL", text: $baseURL)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .disabled(provider != .openAICompatible)
+                    .accessibilityLabel("Sağlayıcı Base URL")
+                    .accessibilityIdentifier("providers.baseURL")
             }
 
             Section("Kimlik doğrulama") {
                 SecureField("API anahtarı", text: $apiKey)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .accessibilityLabel("API anahtarı")
+                    .accessibilityHint("Anahtar güvenli biçimde cihaz Keychain alanına kaydedilir.")
+                    .accessibilityIdentifier("providers.apiKey")
             }
 
             Section {
@@ -287,6 +299,7 @@ private struct AddProviderConnectionView: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Kaydet", action: save)
+                    .accessibilityIdentifier("providers.saveConnection")
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
