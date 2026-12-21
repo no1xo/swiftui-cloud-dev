@@ -57,6 +57,8 @@ struct ToolOrchestrator: Sendable {
             let result: ToolResult
             do {
                 result = try await executeWithTimeout(prepared.call, executor: executor, timeout: timeout)
+            } catch let error as ToolOrchestratorError where error == .timedOut {
+                throw error
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
