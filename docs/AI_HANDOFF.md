@@ -819,6 +819,8 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 
 | 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | Corrected recovery-test Swift key-path escaping by using explicit closure projections. The previous exact macOS run `50809055730` failed at test compilation only; no application-source regression. Current exact CI: iOS `50809501532` in progress, isim `50809501586` pending. |
 
-| 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | CI progress: exact-commit isim `50809501586` passed XcodeGen, iOS app build, and targeted XCTest. macOS/Xcode `50809501532` passed static analysis and full XCTest; Simulator install/launch is in progress. |
+| 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | CI progress: exact-commit isim `50809501586` passed XcodeGen, iOS app build, and targeted XCTest. macOS/Xcode `50809501532` passed static analysis, full XCTest, and Simulator install/launch; final job completion is pending. |
 
 | 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | CI progress: exact-commit macOS/Xcode `50809501532` passed static analysis and the complete XCTest suite. iOS Simulator install/launch remains in progress; isim `50809501586` also passed. |
+
+| 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | CI progress: exact-commit isim `50809501586` completed successfully. macOS/Xcode `50809501532` passed static analysis, full XCTest, and iOS Simulator install/launch; only GitHub's final job-completion step remains in progress. |
