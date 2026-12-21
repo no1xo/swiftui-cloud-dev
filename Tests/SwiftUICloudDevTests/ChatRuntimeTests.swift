@@ -370,7 +370,10 @@ final class ChatRuntimeTests: XCTestCase {
         let continuationMessages = requests[1].messages
         XCTAssertEqual(continuationMessages.suffix(2).map(\.role), [.assistant, .tool])
         XCTAssertEqual(continuationMessages.last?.toolCallID, call.callID)
-        XCTAssertEqual(continuationMessages.last?.content, "lookup-result")
+        XCTAssertEqual(
+            continuationMessages.last?.content,
+            ToolResult(callID: call.callID, content: "lookup-result", isError: false).modelContextContent
+        )
     }
 
     func testRuntimeAllowsOnlyOneOfSimultaneousRequestsForSameConversation() async throws {
