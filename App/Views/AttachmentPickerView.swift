@@ -26,7 +26,7 @@ struct AttachmentPickerView: View {
             }
             .disabled(isDisabled || attachments.count >= AttachmentLimits.maximumAttachmentsPerMessage)
             .accessibilityLabel("Dosya, görsel veya video ekle")
-            .accessibilityHint("Mesaja en fazla \\(AttachmentLimits.maximumAttachmentsPerMessage) dosya ekleyebilirsiniz.")
+            .accessibilityHint("Mesaja en fazla \(AttachmentLimits.maximumAttachmentsPerMessage) dosya ekleyebilirsiniz.")
             .accessibilityIdentifier("chat.addAttachment")
 
             if !attachments.isEmpty {
