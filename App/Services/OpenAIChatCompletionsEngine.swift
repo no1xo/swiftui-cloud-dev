@@ -347,7 +347,6 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
             "messages": messages,
             "stream": true,
             "stream_options": ["include_usage": true],
-            "max_completion_tokens": request.configuration.maximumOutputTokens,
             "temperature": request.configuration.temperature
         ]
         if !request.tools.isEmpty {
