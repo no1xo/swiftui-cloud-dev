@@ -426,9 +426,9 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         let filtered = OpenAIChatCompletionsEngine.relevantResponseHeaders([
             "Content-Type": "text/event-stream; charset=utf-8",
             "Retry-After": "30",
-            "WWW-Authenticate": "Bearer realm=\\\"\\(secret)\\\"",
+            "WWW-Authenticate": "Bearer realm=\"\(secret)\"",
             "Location": secret,
-            "Set-Cookie": "session=\\(secret)"
+            "Set-Cookie": "session=\(secret)"
         ])
 
         XCTAssertEqual(filtered, [
