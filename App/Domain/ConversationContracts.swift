@@ -70,7 +70,7 @@ struct Conversation: Identifiable, Codable, Equatable, Sendable {
         guard title.utf8.count <= Self.maximumTitleBytes else {
             return "Conversation title exceeds the maximum supported size."
         }
-        guard Set(messages.map(\.id)).count == messages.count else {
+        guard Set(messages.map(\\.id)).count == messages.count else {
             return "Conversation message identifiers must be unique."
         }
         if let invalidMessage = messages.first(where: { $0.validationError != nil }) {
@@ -91,6 +91,113 @@ struct ConversationSummary: Identifiable, Equatable, Sendable {
         title = conversation.title
         updatedAt = conversation.updatedAt
         messageCount = conversation.messages.count
+    }
+}
+
+/// Supplies model-specific token accounting, including any role/message framing
+/// overhead required by the target inference backend.
+protocol ConversationTokenCounting: Sendable {
+    func tokenCount(for messages: [ConversationMessage]) throws -> Int
+}
+
+struct ConversationContextSelection: Equatable, Sendable {
+    let messages: [ConversationMessage]
+    let omittedMessageIDs: [UUID]
+    let tokenCount: Int
+}
+
+enum ConversationContextError: Error, Equatable {
+    case invalidTokenBudget
+    case invalidTokenCount
+    case requiredMessagesExceedBudget
+}
+
+/// Keeps every system message and the newest contiguous suffix of the remaining
+/// history. The tokenizer is injected because tokenization is model-specific.
+enum ConversationContextPlanner {
+    static func select(
+        from messages: [ConversationMessage],
+        maximumTokens: Int,
+        tokenCounter: any ConversationTokenCounting
+    ) throws -> ConversationContextSelection {
+        guard maximumTokens > 0 else {
+            throw ConversationContextError.invalidTokenBudget
+        }
+
+        guard !messages.isEmpty else {
+            return ConversationContextSelection(
+                messages: [],
+                omittedMessageIDs: [],
+                tokenCount: 0
+            )
+        }
+
+        let systemIndices = messages.indices.filter { messages[$0].role == .system }
+        let latestNonSystemIndex = messages.indices.last {
+            messages[$0].role != .system
+        }
+        var selectedIndices = systemIndices
+        if let latestNonSystemIndex {
+            selectedIndices.append(latestNonSystemIndex)
+        }
+        selectedIndices.sort()
+
+        let requiredMessages = selectedIndices.map { messages[$0] }
+        let requiredTokenCount = try validatedTokenCount(
+            for: requiredMessages,
+            tokenCounter: tokenCounter
+        )
+        guard requiredTokenCount <= maximumTokens else {
+            throw ConversationContextError.requiredMessagesExceedBudget
+        }
+
+        if let latestNonSystemIndex {
+            for index in messages.indices.reversed() {
+                guard index < latestNonSystemIndex,
+                      messages[index].role != .system,
+                      !selectedIndices.contains(index) else {
+                    continue
+                }
+
+                let candidateIndices = (selectedIndices + [index]).sorted()
+                let candidateMessages = candidateIndices.map { messages[$0] }
+                let candidateTokenCount = try validatedTokenCount(
+                    for: candidateMessages,
+                    tokenCounter: tokenCounter
+                )
+                guard candidateTokenCount <= maximumTokens else {
+                    break
+                }
+                selectedIndices = candidateIndices
+            }
+        }
+
+        let selectedSet = Set(selectedIndices)
+        let selectedMessages = selectedIndices.map { messages[$0] }
+        let omittedIDs = messages.indices.compactMap { index in
+            selectedSet.contains(index) ? nil : messages[index].id
+        }
+        let finalTokenCount = try validatedTokenCount(
+            for: selectedMessages,
+            tokenCounter: tokenCounter
+        )
+
+        return ConversationContextSelection(
+            messages: selectedMessages,
+            omittedMessageIDs: omittedIDs,
+            tokenCount: finalTokenCount
+        )
+    }
+
+    private static func validatedTokenCount(
+        for messages: [ConversationMessage],
+        tokenCounter: any ConversationTokenCounting
+    ) throws -> Int {
+        let count = try tokenCounter.tokenCount(for: messages)
+        guard count >= 0 else {
+            throw ConversationContextError.invalidTokenCount
+        }
+        return count
     }
 }
 
