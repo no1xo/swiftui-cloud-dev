@@ -4,8 +4,8 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
-> **Current source implementation HEAD:** `d220b577939dc2ee4eb403d63662c184ad804ca1`  
-> **Handoff update:** archive import/export UI is implemented on this source commit; exact macOS/Xcode CI run `50791976111` is still in progress (XCTest step). The documentation-only update does not claim P2 verification.  
+> **Current source implementation HEAD:** `c45d84d094c1df707604bbd480e4847cf4e96cc1`  
+> **Handoff update:** P2 archive import/export is verified; P3 context-window error classification on source commit `c45d84d094c1df707604bbd480e4847cf4e96cc1` passed exact-commit Linux Core (`50795303908`), isim (`50795303851``), and macOS/Xcode (`50795303877`) workflows, including Simulator install/launch.  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -544,10 +544,10 @@ Acceptance: migration matrix, interrupted-write safety, export/import round-trip
 
 ### P3 — V1 remote inference and provider capability correctness
 
-**Status: Open; first bounded hardening objective implemented at `c45d84d094c1df707604bbd480e4847cf4e96cc1`, awaiting final macOS/Xcode Simulator step.** OpenAI-compatible HTTP error bodies are now bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits. Exact-commit Linux Core `50795303908` and isim `50795303851` passed; macOS/Xcode `50795303877` static analysis and XCTest passed, Simulator install/launch is still in progress.
+**Status: Open; first bounded hardening objective VERIFIED on `c45d84d094c1df707604bbd480e4847cf4e96cc1` (2026-12-21).** OpenAI-compatible HTTP error bodies are bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits. Exact-commit Linux Core `50795303908`, isim `50795303851`, and macOS/Xcode `50795303877` all concluded success; macOS static analysis, XCTest, and Simulator install/launch passed.
 
-- [ ] Complete and harden the currently implemented OpenAI-compatible Chat Completions adapter.
-- [ ] Test streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and provider context errors.
+- [ ] Complete and harden the currently implemented OpenAI-compatible Chat Completions adapter. First bounded objective (provider context-window classification) is verified on `c45d84d`.
+- [ ] Test streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and provider context errors. Context-window classification is covered by `testMapsProviderContextLimitErrorSeparatelyFromGenericBadRequest`; generic 400 remains `unsupportedRequest`. Exact `c45d84d` Linux Core (`50795303908`), isim (`50795303851`), and macOS/Xcode (`50795303877`) workflows all passed.
 - [ ] Keep model capabilities explicit and conservative. Unknown means disabled; do not infer from provider/model names.
 - [ ] Ensure endpoint protocol and feature support are stored per model endpoint/connection.
 - [ ] Implement transparent provider/model selection behavior within the approved V1 scope.
@@ -770,4 +770,4 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 
 | 2026-12-21 | P3 context-limit classification | Added bounded (64 KiB) HTTP error-body inspection for OpenAI-compatible 400/413/422 responses, a provider-neutral context-window error, runtime mapping, explicit user-facing guidance that preserves full history, and regression tests for recognized versus generic 400 errors. Awaiting exact-commit CI; not yet verified. |
 
-| 2026-12-21 | `c45d84d094c1df707604bbd480e4847cf4e96cc1` | P3 context-window classification evidence update: Linux Core `50795303908` and isim `50795303851` completed successfully. macOS/Xcode `50795303877` static analysis and XCTest completed successfully; Simulator install/launch remains in progress. P3 objective remains unverified until the exact workflow concludes. |
+| 2026-12-21 | `c45d84d094c1df707604bbd480e4847cf4e96cc1` | P3 context-window classification verified: Linux Core `50795303908`, isim `50795303851`, and macOS/Xcode `50795303877` all concluded success. macOS static analysis, XCTest, and iOS Simulator install/launch passed. No physical-device or real-provider credential smoke test is claimed. |
