@@ -5,13 +5,6 @@ import Foundation
 /// The archive is deliberately app-owned and versioned. A future schema change
 /// must add an explicit migration before changing the current schema version.
 actor FileConversationRepository: ConversationRepository {
-    private static let currentSchemaVersion = 1
-
-    private struct Archive: Codable {
-        let schemaVersion: Int
-        let conversations: [Conversation]
-    }
-
     enum PersistenceError: Error, Equatable {
         case invalidConversation(String)
         case corruptedArchive
@@ -25,7 +18,6 @@ actor FileConversationRepository: ConversationRepository {
 
     private let fileURL: URL
     private var loadedRecords: [UUID: Conversation]?
-    private static let maximumArchiveBytes = 64 * 1_024 * 1_024
 
     private var backupURL: URL {
         fileURL.appendingPathExtension("backup")
@@ -69,9 +61,6 @@ actor FileConversationRepository: ConversationRepository {
     /// Imports a complete archive. Existing records are preserved unless replacement
     /// is explicitly requested; validation completes before persistent state changes.
     func importArchive(_ data: Data, replacingExisting: Bool = false) async throws {
-        guard data.count <= Self.maximumArchiveBytes else {
-            throw PersistenceError.archiveTooLarge
-        }
         let importedRecords = try Self.decodeArchive(data)
 
         try loadIfNeeded()
@@ -191,46 +180,34 @@ actor FileConversationRepository: ConversationRepository {
     }
 
     private static func encodedArchive(from records: [UUID: Conversation]) throws -> Data {
-        let orderedConversations = records.values.sorted {
-            $0.id.uuidString < $1.id.uuidString
+        do {
+            return try ConversationArchiveCodec.encode(Array(records.values))
+        } catch let error as ConversationArchiveCodecError {
+            throw mapArchiveError(error)
         }
-        let archive = Archive(
-            schemaVersion: currentSchemaVersion,
-            conversations: orderedConversations
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(archive)
-        guard data.count <= maximumArchiveBytes else {
-            throw PersistenceError.archiveTooLarge
-        }
-        return data
     }
 
     private static func decodeArchive(_ data: Data) throws -> [UUID: Conversation] {
-        guard data.count <= maximumArchiveBytes else {
-            throw PersistenceError.archiveTooLarge
-        }
-
         do {
-            let archive = try JSONDecoder().decode(Archive.self, from: data)
-            guard archive.schemaVersion == currentSchemaVersion else {
-                throw PersistenceError.unsupportedSchemaVersion(archive.schemaVersion)
-            }
+            let conversations = try ConversationArchiveCodec.decode(data)
+            return Dictionary(uniqueKeysWithValues: conversations.map { ($0.id, $0) })
+        } catch let error as ConversationArchiveCodecError {
+            throw mapArchiveError(error)
+        }
+    }
 
-            var records: [UUID: Conversation] = [:]
-            for conversation in archive.conversations {
-                guard conversation.validationError == nil,
-                      records[conversation.id] == nil else {
-                    throw PersistenceError.corruptedArchive
-                }
-                records[conversation.id] = conversation
-            }
-            return records
-        } catch let error as PersistenceError {
-            throw error
-        } catch {
-            throw PersistenceError.corruptedArchive
+    private static func mapArchiveError(
+        _ error: ConversationArchiveCodecError
+    ) -> PersistenceError {
+        switch error {
+        case .invalidConversation(let reason):
+            .invalidConversation(reason)
+        case .corruptedArchive:
+            .corruptedArchive
+        case .unsupportedSchemaVersion(let version):
+            .unsupportedSchemaVersion(version)
+        case .archiveTooLarge:
+            .archiveTooLarge
         }
     }
 }

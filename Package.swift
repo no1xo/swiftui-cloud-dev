@@ -34,6 +34,7 @@ let package = Package(
                 "Domain",
                 "Application",
                 "Services/FileConversationRepository.swift",
+                "Services/ConversationArchiveCodec.swift",
                 "Services/ToolCallGate.swift",
                 "Services/ToolOrchestrator.swift",
                 "Services/OpenAIChatToolAdapter.swift",
