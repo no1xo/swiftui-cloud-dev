@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 **Active development branch:** `scaffold/ios-app`  
-**Current source implementation HEAD:** `d08f1f1d9e6cf99c26293ed3ff247cdd5c0df6a4` (latest branch head also includes workflow-only commit `6077aae39686270ef99789d1d07c51736604e516`) (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
+**Current source implementation HEAD:** `2b28833793a58c16ce0726ad7306c21d316d4fcc` (branch also includes workflow-only commit `6077aae39686270ef99789d1d07c51736604e516`) (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
 **Handoff update:** User explicitly directed uninterrupted development until both P3 and P4 are fully complete; P3 is active. P3/P4 integrated implementation is at `776c6aa`. Exact-commit Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis and is running XCTest, with Simulator install/launch pending.  
 **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
@@ -567,7 +567,7 @@ Acceptance: provider adapter conformance tests and real API smoke tests with use
 **Status: ACTIVE — implementation is on `776c6aa`. Exact-commit Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis and XCTest is running, with Simulator install/launch pending.**
 
 - [x] Enforce security-scoped file access; inaccessible URLs are rejected before reads and access is released on success or thrown failure (three lifecycle tests; prior exact commit `7e089f1` passed isim `50798943093` and macOS/Xcode `50798942988`).
-- [x] Enforce per-file (25 MiB), aggregate message (25 MiB), attachment count (10), MIME/kind, filename, Unicode normalization, path traversal, bidi-control, and basic file-signature validation.
+- [x] Enforce per-file (25 MiB), aggregate message (25 MiB), attachment count (10), MIME/kind, filename, Unicode normalization, path traversal, bidi-control, and file-signature validation. GIF parsing now rejects multi-frame/animated GIFs while allowing a structurally valid single-frame GIF.
 - [x] Reject duplicate payloads and validate the full candidate draft before mutation. Import cancellation is silent; failed batches do not partially append.
 - [x] Persist attachment bytes in SQLite BLOB rows with message ownership and cascade deletion; add V3-to-V4 migration, reopen, archive round-trip, and deletion tests.
 - [x] Forward image attachments as bounded base64 data URLs only when the selected model's image capability is explicitly marked supported. Unknown image capability fails closed. The current OpenAI Chat Completions adapter explicitly rejects video and document payloads; they are not advertised as sendable.
@@ -847,3 +847,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | macOS/Xcode CI `50811314926` passed static analysis and the complete XCTest suite; iOS Simulator install/launch is in progress. Linux live llama.cpp integration, portable Core tests, isim, and Supply Chain Security all passed. |
 
 | 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | iOS CI `50811314926` passed static analysis, full XCTest, and iOS Simulator install/launch. Linux Core including live llama.cpp HTTP smoke, isim, and Supply Chain Security all passed. Only GitHub's final job-completion step is still in progress. |
+
+| 2026-12-21 | `2b28833793a58c16ce0726ad7306c21d316d4fcc` | Hardened GIF attachment validation: structurally parse GIF blocks, accept exactly one image frame, reject animated/multi-frame GIFs and trailing data; added static-versus-animated regression coverage. Exact CI: Linux Core `50813623412`, isim `50813623473`, and macOS/Xcode `50813623506` queued. Prior branch-head `6077aae` passed Linux live llama.cpp smoke, isim, Supply Chain Security, and full macOS XCTest plus Simulator launch. |
