@@ -13,6 +13,9 @@ struct PrivacyDataFlowView: View {
             }
 
             Section("Sohbet ve bulut sağlayıcısı") {
+                Text("Bu sürümde sohbet çıkarımı seçtiğiniz bulut sağlayıcısı üzerinden yürütülür; cihaz üzerinde yerel model çıkarımı henüz sunulmaz.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 Label("Her gönderimden önce onay", systemImage: "checkmark.shield")
                     .font(.headline)
                 Text("Göndermeden önce seçilen sağlayıcı ve model gösterilir. Onay verdiğinizde mesajınız, seçtiğiniz ekler ve isteğe eklenen konuşma bağlamı bu sağlayıcıya aktarılır.")
@@ -25,10 +28,13 @@ struct PrivacyDataFlowView: View {
                 Label("Konuşmalar ve ekler", systemImage: "internaldrive")
                     .font(.headline)
                 Text("Konuşma kayıtları ve ek dosya verileri uygulamanın yerel SQLite deposunda tutulur. Dışa aktarılan JSON arşivi mesajları ve ekleri içerir; dosyanın kaydedildiği hedefin erişim ve saklama koşulları uygulama dışındadır. İçe aktarma kullanıcı tarafından başlatılır; konuşma silme işlemi ayrıca onay ister.")
+                Text("Uygulama otomatik bir konuşma saklama süresi uygulamaz; silme işlemi kullanıcı tarafından başlatılır.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
 
                 Label("Sağlayıcı kimlik bilgileri", systemImage: "key.horizontal")
                     .font(.headline)
-                Text("API anahtarları iOS Keychain içinde saklanır. Uygulama, istek sırasında gerekli kimlik doğrulama bilgisini seçtiğiniz sağlayıcıya gönderir.")
+                Text("API anahtarları iOS Keychain içinde saklanır. Uygulama, istek sırasında gerekli kimlik doğrulama bilgisini seçtiğiniz sağlayıcıya gönderir. Bağlantıyı kaldırdığınızda ilgili anahtar Keychain’den silinir.")
             }
 
             Section("Web araması") {

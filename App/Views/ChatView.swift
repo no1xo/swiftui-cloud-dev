@@ -179,7 +179,7 @@ struct ChatView: View {
             }
         } message: {
             if let pendingCloudSend {
-                Text("Mesajınız, seçilen ekler ve konuşmanın sağlayıcıya gönderilen bağlamı, \(pendingCloudSend.connection.name) bağlantısı üzerinden \(pendingCloudSend.connection.provider.displayName) bulut hizmetine, \(pendingCloudSend.model.displayName) modeline gönderilecek. Devam etmek için açık onayınız gerekir.")
+                Text("Mesajınız, seçilen ekler ve konuşmanın sağlayıcıya gönderilen bağlamı, \(pendingCloudSend.connection.name) bağlantısı üzerinden \(pendingCloudSend.connection.provider.displayName) bulut hizmetine (\(pendingCloudSend.connection.baseURL ?? pendingCloudSend.connection.provider.defaultBaseURL ?? "hedef adres belirtilmedi")), \(pendingCloudSend.model.displayName) modeline gönderilecek. Devam etmek için açık onayınız gerekir.")
             }
         }
         .confirmationDialog(
