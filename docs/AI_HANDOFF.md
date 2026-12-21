@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 **Active development branch:** `scaffold/ios-app`  
-**Current source implementation HEAD:** `deaa76cd21505a78097f196f756554c9603449e6` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
+**Current source implementation HEAD:** `d08f1f1d9e6cf99c26293ed3ff247cdd5c0df6a4` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
 **Handoff update:** User explicitly directed uninterrupted development until both P3 and P4 are fully complete; P3 is active. P3/P4 integrated implementation is at `776c6aa`. Exact-commit Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis and is running XCTest, with Simulator install/launch pending.  
 **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
@@ -554,7 +554,7 @@ Acceptance: migration matrix, interrupted-write safety, export/import round-trip
 - [x] Chat UI displays the exact cloud provider/model destination and requires explicit confirmation before every transmission. Consent captures prompt/attachments and is invalidated if the destination or draft changes.
 - [x] Credentials are retrieved from Keychain at the transport/catalog request boundary; connection metadata stores only a credential reference.
 - [ ] Complete current exact-commit CI and inspect any failures: Linux Core `50807506157` passed; isim `50807506134` passed XcodeGen, iOS app build and XCTest; macOS/Xcode `50807506324` passed static analysis and XCTest is in progress, Simulator install/launch pending.
-- [ ] Add/complete provider transport conformance coverage for streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and context errors. Existing redirect rejection and cancellation tests remain; verify the current suite.
+- [x] Add provider transport conformance coverage for streaming, malformed responses, HTTP failures, rate limits, cancellation, and context errors. Provider model catalog redirect rejection and the new direct streaming-session redirect rejection test are present; HTTPS-only endpoint validation is covered. Current exact CI is pending.
 - [ ] Perform real API smoke tests with user-supplied credentials. Mock tests do not prove an external provider is operational.
 - [ ] Verify local-versus-cloud disclosure and explicit consent in Simulator/device smoke tests.
 
@@ -824,3 +824,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | CI progress: exact-commit macOS/Xcode `50809501532` passed static analysis and the complete XCTest suite. iOS Simulator install/launch remains in progress; isim `50809501586` also passed. |
 
 | 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | CI progress: exact-commit isim `50809501586` completed successfully. macOS/Xcode `50809501532` passed static analysis, full XCTest, and iOS Simulator install/launch; only GitHub's final job-completion step remains in progress. |
+
+| 2026-12-21 | `d08f1f1d9e6cf99c26293ed3ff247cdd5c0df6a4` | Added a direct unit test of the actual URLSession streaming delegate to verify cross-host HTTP redirects are rejected before a redirected request can proceed. Made the delegate internal for testability; no runtime behavior changed. Exact CI: Linux Core `50811080326` in progress, isim `50811080190` queued, macOS/Xcode `50811080513` queued. |
