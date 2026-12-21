@@ -5,6 +5,9 @@ struct ProviderConnectionsView: View {
     @ObservedObject private var endpointMetadata = ModelEndpointMetadataRepository.shared
     @State private var isPresentingAddConnection = false
     @State private var errorMessage: String?
+    @State private var pendingDeletionIDs: [UUID] = []
+    @State private var pendingDeletionNames: [String] = []
+    @State private var isConfirmingConnectionDeletion = false
 
     var body: some View {
         List {
@@ -51,6 +54,22 @@ struct ProviderConnectionsView: View {
                 AddProviderConnectionView(repository: repository)
             }
         }
+        .confirmationDialog(
+            "Sağlayıcı bağlantıları silinsin mi?",
+            isPresented: $isConfirmingConnectionDeletion,
+            titleVisibility: .visible
+        ) {
+            Button("Bağlantıları ve API anahtarlarını kalıcı olarak sil", role: .destructive) {
+                deletePendingConnections()
+            }
+            .accessibilityIdentifier("providers.confirmDeleteConnections")
+            Button("İptal", role: .cancel) {
+                pendingDeletionIDs = []
+                pendingDeletionNames = []
+            }
+        } message: {
+            Text("Seçilen \(pendingDeletionIDs.count) bağlantı ve ilgili API anahtarları Keychain'den kalıcı olarak silinecek: \(pendingDeletionNames.joined(separator: \", \" )).")
+        }
         .alert("İşlem tamamlanamadı", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
@@ -62,12 +81,26 @@ struct ProviderConnectionsView: View {
     }
 
     private func deleteConnections(at offsets: IndexSet) {
-        let ids = offsets.map { repository.connections[$0].id }
+        let selected = offsets.map { repository.connections[$0] }
+        guard !selected.isEmpty else { return }
+        pendingDeletionIDs = selected.map(\.id)
+        pendingDeletionNames = selected.map(\.name)
+        isConfirmingConnectionDeletion = true
+    }
+
+    private func deletePendingConnections() {
+        let ids = pendingDeletionIDs
+        pendingDeletionIDs = []
+        pendingDeletionNames = []
+
         for id in ids {
             do {
                 try repository.removeConnection(id: id)
             } catch {
-                errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
+                errorMessage = UserFacingErrorMessage.message(
+                    for: error,
+                    fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."
+                )
                 return
             }
         }
