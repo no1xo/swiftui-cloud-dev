@@ -75,38 +75,41 @@ struct AttachmentPickerView: View {
             }
 
             for url in urls {
-                let hasAccess = url.startAccessingSecurityScopedResource()
-                defer {
-                    if hasAccess { url.stopAccessingSecurityScopedResource() }
-                }
-
-                let resourceType = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
-                    ?? UTType(filenameExtension: url.pathExtension)
-                guard let resourceType else {
-                    throw AttachmentValidationError.invalidMimeType
-                }
-
                 let remainingMessageBytes = AttachmentLimits.maximumTotalBytesPerMessage - totalBytes
                 guard remainingMessageBytes > 0 else {
                     throw AttachmentValidationError.totalSizeExceeded
                 }
-                let readLimit = min(AttachmentLimits.maximumBytesPerFile, remainingMessageBytes)
-                let data = try readBoundedData(from: url, maximumBytes: readLimit)
-                guard !data.isEmpty else {
-                    throw AttachmentValidationError.emptyFile
-                }
-                if data.count > remainingMessageBytes {
-                    throw AttachmentValidationError.totalSizeExceeded
+
+                let attachment = try SecurityScopedFileAccess.withAccess(
+                    to: url,
+                    startAccessing: { $0.startAccessingSecurityScopedResource() },
+                    stopAccessing: { $0.stopAccessingSecurityScopedResource() }
+                ) {
+                    let resourceType = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
+                        ?? UTType(filenameExtension: url.pathExtension)
+                    guard let resourceType else {
+                        throw AttachmentValidationError.invalidMimeType
+                    }
+
+                    let readLimit = min(AttachmentLimits.maximumBytesPerFile, remainingMessageBytes)
+                    let data = try readBoundedData(from: url, maximumBytes: readLimit)
+                    guard !data.isEmpty else {
+                        throw AttachmentValidationError.emptyFile
+                    }
+                    guard data.count <= remainingMessageBytes else {
+                        throw AttachmentValidationError.totalSizeExceeded
+                    }
+
+                    guard let attachment = makeAttachment(url: url, type: resourceType, data: data) else {
+                        throw AttachmentValidationError.invalidMimeType
+                    }
+                    if let validationError = attachment.validationError {
+                        throw validationError
+                    }
+                    return attachment
                 }
 
-                guard let attachment = makeAttachment(url: url, type: resourceType, data: data) else {
-                    throw AttachmentValidationError.invalidMimeType
-                }
-                if let validationError = attachment.validationError {
-                    throw validationError
-                }
-
-                let (newTotal, overflow) = totalBytes.addingReportingOverflow(data.count)
+                let (newTotal, overflow) = totalBytes.addingReportingOverflow(attachment.byteCount)
                 guard !overflow, newTotal <= AttachmentLimits.maximumTotalBytesPerMessage else {
                     throw AttachmentValidationError.totalSizeExceeded
                 }
