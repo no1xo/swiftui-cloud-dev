@@ -845,3 +845,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | macOS/Xcode CI `50811314926` passed Xcode static analysis and is running the full XCTest suite; Simulator install/launch follows. Linux Core live integration, portable tests, isim, and Supply Chain Security remain successful. |
 
 | 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | macOS/Xcode CI `50811314926` passed static analysis and the complete XCTest suite; iOS Simulator install/launch is in progress. Linux live llama.cpp integration, portable Core tests, isim, and Supply Chain Security all passed. |
+
+| 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | iOS CI `50811314926` passed static analysis, full XCTest, and iOS Simulator install/launch. Linux Core including live llama.cpp HTTP smoke, isim, and Supply Chain Security all passed. Only GitHub's final job-completion step is still in progress. |
