@@ -68,7 +68,7 @@ struct ProviderConnectionsView: View {
                 pendingDeletionNames = []
             }
         } message: {
-            Text("Seçilen \(pendingDeletionIDs.count) bağlantı ve ilgili API anahtarları Keychain'den kalıcı olarak silinecek: \(pendingDeletionNames.joined(separator: \", \" )).")
+            Text("Seçilen \(pendingDeletionIDs.count) bağlantı ve ilgili API anahtarları Keychain'den kalıcı olarak silinecek: \(pendingDeletionNames.joined(separator: ", ").")
         }
         .alert("İşlem tamamlanamadı", isPresented: Binding(
             get: { errorMessage != nil },
