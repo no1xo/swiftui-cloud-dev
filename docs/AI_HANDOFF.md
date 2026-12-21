@@ -631,17 +631,17 @@ Acceptance: backend conformance suite plus physical-device load/generate/cancel/
 
 ### P7 — Search and tools hardening
 
-**Status: generic HTTP JSON search exists; UX and broader tool acceptance open.**
+**Status: generic HTTP JSON search UX, endpoint contract, and core security controls implemented; exact-commit CI verification pending. MCP Streamable HTTP remains explicitly post-V1.**
 
-- [ ] Add a user-triggered endpoint connection/test flow with safe diagnostics.
-- [ ] Document exact JSON response contract and robust parsing behavior.
-- [ ] Keep endpoint opt-in; remote endpoints HTTPS-only; reject redirects; apply timeouts and strict request/response bounds.
-- [ ] Do not include credentials in query strings or logs. If authenticated search is later required, design a safe credential field and header injection boundary separately.
-- [ ] Ensure tool output is labeled untrusted and bounded before returning it to the model.
-- [ ] Complete tool approval UX for any external side-effect capability.
+- [x] Add a user-triggered endpoint connection/test flow with safe diagnostics. The settings screen supports opt-in, endpoint validation, an explicit test request, cancellation, and stable diagnostics that do not expose arbitrary transport error descriptions.
+- [x] Document exact JSON response contract and robust parsing behavior in [WEB_SEARCH_ENDPOINT.md](WEB_SEARCH_ENDPOINT.md).
+- [x] Keep endpoint opt-in; remote endpoints HTTPS-only; reject redirects; apply timeouts and strict request/response bounds.
+- [x] Do not include credentials in query strings or logs. Authentication is intentionally unsupported; endpoint URLs reject credentials, query strings, and fragments.
+- [x] Ensure tool output is labeled untrusted and bounded before returning it to the model.
+- [x] Complete tool approval UX for any external side-effect capability. Approval is explicit, cancellation/stale requests fail closed, and approval is scoped to connection and model.
 - [ ] Evaluate MCP tools-only Streamable HTTP as an optional post-V1 feature; isolate credentials and server trust. No arbitrary file/local network access without separate explicit policy.
 
-Acceptance: hostile endpoint, redirect, malformed payload, oversize, timeout, cancellation, approval, and loop tests. No paid/mandatory backend.
+Acceptance evidence includes hostile endpoint/configuration, redirect, malformed payload, oversize response, request timeout bounds, cancellation, approval, and repeated-call/loop regression coverage. Exact current-commit CI is required before phase closure. No paid/mandatory backend.
 
 ### P8 — Authenticated local/LAN API server (later, gated)
 
