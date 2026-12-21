@@ -357,6 +357,10 @@ struct ChatView: View {
                         break
                     }
                 }
+            } catch is CancellationError {
+                if let index = messages.firstIndex(where: { $0.id == assistantID }) {
+                    messages.remove(at: index)
+                }
             } catch {
                 if let index = messages.firstIndex(where: { $0.id == assistantID }) {
                     messages.remove(at: index)
