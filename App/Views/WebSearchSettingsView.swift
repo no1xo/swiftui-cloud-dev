@@ -4,6 +4,7 @@ struct WebSearchSettingsView: View {
     @ObservedObject var repository: WebSearchSettingsRepository
     @State private var isTestingEndpoint = false
     @State private var endpointTestMessage: String?
+    @State private var endpointTestTask: Task<Void, Never>?
 
     var body: some View {
         Form {
@@ -55,6 +56,11 @@ struct WebSearchSettingsView: View {
         }
         .navigationTitle("Web araması")
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear {
+            endpointTestTask?.cancel()
+            endpointTestTask = nil
+            isTestingEndpoint = false
+        }
     }
 
     @MainActor
@@ -63,15 +69,24 @@ struct WebSearchSettingsView: View {
         isTestingEndpoint = true
         endpointTestMessage = nil
 
-        Task {
-            defer { isTestingEndpoint = false }
+        endpointTestTask?.cancel()
+        endpointTestTask = Task { @MainActor in
+            defer {
+                if !Task.isCancelled {
+                    isTestingEndpoint = false
+                    endpointTestTask = nil
+                }
+            }
             do {
                 let results = try await HTTPJSONSearchAdapter(configuration: configuration)
                     .search("swift")
+                guard !Task.isCancelled else { return }
                 endpointTestMessage = "Başarılı: uç nokta geçerli JSON yanıtı verdi; \(results.count) sonuç ayrıştırıldı."
             } catch is CancellationError {
+                guard !Task.isCancelled else { return }
                 endpointTestMessage = "Test iptal edildi."
             } catch {
+                guard !Task.isCancelled else { return }
                 endpointTestMessage = "Test başarısız: uç nokta yanıtı doğrulanamadı (\(error.localizedDescription))."
             }
         }
