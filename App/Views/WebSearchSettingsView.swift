@@ -10,15 +10,21 @@ struct WebSearchSettingsView: View {
         Form {
             Section("Web araması") {
                 Toggle("Web aramasını etkinleştir", isOn: $repository.isEnabled)
+                    .accessibilityIdentifier("webSearch.enabled")
 
                 TextField("HTTPS arama uç noktası", text: $repository.endpointURL)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .accessibilityLabel("HTTPS arama uç noktası")
+                    .accessibilityHint("Uzak adresler HTTPS kullanmalıdır; URL içine kimlik bilgisi veya sorgu eklemeyin.")
+                    .accessibilityIdentifier("webSearch.endpointURL")
 
                 TextField("Sorgu parametresi", text: $repository.queryParameterName)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .accessibilityLabel("Sorgu parametresi")
+                    .accessibilityIdentifier("webSearch.queryParameter")
 
                 if let message = repository.validationMessage {
                     Label(message, systemImage: "exclamationmark.triangle")
@@ -37,6 +43,9 @@ struct WebSearchSettingsView: View {
                     }
                 }
                 .disabled(isTestingEndpoint || repository.validationMessage != nil || repository.configuration == nil)
+                .accessibilityLabel("Uç noktayı test et")
+                .accessibilityHint("Yapılandırılmış arama adresine örnek sorgu göndererek JSON yanıtını doğrular.")
+                .accessibilityIdentifier("webSearch.testEndpoint")
 
                 if let endpointTestMessage {
                     Text(endpointTestMessage)

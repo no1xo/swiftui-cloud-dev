@@ -51,6 +51,7 @@ struct ContentView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .accessibilityHint("Uygulama ön plandayken otomatik ekran kilidini açıp kapatır.")
+                        .accessibilityIdentifier("dashboard.keepScreenAwake")
 
                         Text(
                             keepScreenAwake
