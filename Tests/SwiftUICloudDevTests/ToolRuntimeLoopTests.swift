@@ -47,6 +47,18 @@ private final class ScriptedToolInferenceEngine: InferenceEngine, @unchecked Sen
 }
 
 
+private final class BlockingToolExecutor: ToolExecuting, @unchecked Sendable {
+    let started = XCTestExpectation(description: "Tool execution started")
+    let terminated = XCTestExpectation(description: "Tool execution terminated")
+
+    func execute(_ call: ToolCall) async throws -> ToolResult {
+        started.fulfill()
+        defer { terminated.fulfill() }
+        try await Task.sleep(for: .seconds(30))
+        return ToolResult(callID: call.callID, content: "unexpected", isError: false)
+    }
+}
+
 private struct ToolLoopResourceMonitor: ResourceMonitoring {
     let condition: ResourceThermalCondition
 
@@ -214,6 +226,59 @@ final class ToolRuntimeLoopTests: XCTestCase {
         let executedCalls = await executor.recordedCalls()
         XCTAssertEqual(executedCalls, [repeated])
         XCTAssertEqual(engine.requests().count, 2)
+    }
+
+    func testCancellationDuringToolExecutionStopsWorkAndReleasesConversationSlot() async throws {
+        let conversationCommand = command()
+        let tool = call()
+        let engine = ScriptedToolInferenceEngine(scripts: [
+            [.toolCall(tool), .completed(.toolCalls)],
+            [.textDelta("Recovered after cancellation."), .completed(.stop)]
+        ])
+        let executor = BlockingToolExecutor()
+        let repository = ToolLoopConversationRepository()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: repository,
+            resources: ToolLoopResourceMonitor(condition: .nominal),
+            registeredTools: [definition()],
+            toolUseEnabled: true,
+            toolExecutor: executor
+        )
+
+        let firstRequest = Task<Bool, Never> {
+            do {
+                for try await _ in runtime.send(conversationCommand) {}
+                return false
+            } catch {
+                return error is CancellationError
+            }
+        }
+
+        await fulfillment(of: [executor.started], timeout: 2)
+        await runtime.cancel(conversationID: conversationCommand.conversationID)
+        await fulfillment(of: [executor.terminated], timeout: 2)
+        let firstWasCancelled = await firstRequest.value
+        XCTAssertTrue(firstWasCancelled)
+
+        let afterCancellation = SendMessageCommand(
+            conversationID: conversationCommand.conversationID,
+            prompt: "Try again.",
+            model: conversationCommand.model,
+            configuration: conversationCommand.configuration
+        )
+        var events: [ChatEvent] = []
+        for try await event in runtime.send(afterCancellation) {
+            events.append(event)
+        }
+
+        guard case .completed(let finalMessage)? = events.last else {
+            return XCTFail("A new request must run after the cancelled tool releases the conversation slot.")
+        }
+        XCTAssertEqual(finalMessage.content, "Recovered after cancellation.")
+        let stored = try await repository.conversation(id: conversationCommand.conversationID)
+        XCTAssertEqual(stored?.messages.map(\\.role), [.user, .user, .assistant])
+        XCTAssertEqual(stored?.messages.last?.content, "Recovered after cancellation.")
     }
 
     func testRuntimeDoesNotOfferToolsWhenToolExecutionIsNotConfigured() async throws {
