@@ -178,6 +178,55 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(stored?.messages.last?.content, assistantMessage.content)
     }
 
+    func testRuntimeExecutesReadOnlyWebSearchWithoutApprovalAndContinuesInference() async throws {
+        let conversationID = UUID()
+        let repository = InMemoryConversationRepository()
+        let definition = WebSearchToolContract.definition
+        let call = ToolCall(
+            callID: "web-search-call-1",
+            name: definition.name,
+            arguments: .object(["query": .string("Swift concurrency")])
+        )
+        let engine = RetrySequenceInferenceEngine(outcomes: [
+            .events([.toolCall(call), .completed(.toolCalls)]),
+            .events([.textDelta("Search result summarized."), .completed(.stop)])
+        ])
+        let executor = RecordingRuntimeToolExecutor()
+        let approval = RuntimeToolApprovalRecorder()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: repository,
+            resources: FixedResourceMonitor(condition: .nominal),
+            registeredTools: [definition],
+            toolUseEnabled: true,
+            toolExecutor: executor,
+            requestApproval: { prepared in await approval.approve(prepared) }
+        )
+
+        var received: [ChatEvent] = []
+        for try await event in runtime.send(validCommand(conversationID: conversationID)) {
+            received.append(event)
+        }
+
+        XCTAssertFalse(received.contains(.toolApprovalRequired(call)))
+        guard case .completed(let completedMessage)? = received.last else {
+            return XCTFail("Expected inference to continue after read-only web search.")
+        }
+        XCTAssertEqual(completedMessage.content, "Search result summarized.")
+        let approvalRequests = await approval.recordedRequests()
+        let executedCalls = await executor.recordedCalls()
+        XCTAssertTrue(approvalRequests.isEmpty)
+        XCTAssertEqual(executedCalls, [call])
+
+        let requests = engine.capturedRequests
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertEqual(requests[0].tools, [definition])
+        let continuationMessages = requests[1].messages
+        XCTAssertEqual(continuationMessages.suffix(2).map(\.role), [.assistant, .tool])
+        XCTAssertEqual(continuationMessages.last?.toolCallID, call.callID)
+        XCTAssertEqual(continuationMessages.last?.content, "lookup-result")
+    }
+
     func testRuntimeRejectsConcurrentRequestForSameConversation() async throws {
         let conversationID = UUID()
         let engine = BlockingInferenceEngine()

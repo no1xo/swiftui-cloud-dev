@@ -24,7 +24,7 @@ final class WebSearchSettingsRepository: ObservableObject {
         self.defaults = defaults
         self.storageKey = storageKey
 
-        guard let data = defaults.data(forKey: storageKey),
+        guard let data = defaults.object(forKey: storageKey) as? Data,
               let stored = try? JSONDecoder().decode(StoredSettings.self, from: data) else {
             return
         }

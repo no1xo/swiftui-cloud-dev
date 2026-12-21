@@ -16,7 +16,7 @@ final class ModelToolCallingApprovalRepository: ObservableObject {
     ) {
         self.defaults = defaults
         self.storageKey = storageKey
-        if let data = defaults.data(forKey: storageKey),
+        if let data = defaults.object(forKey: storageKey) as? Data,
            let decoded = try? JSONDecoder().decode([UUID: Set<String>].self, from: data) {
             approvals = decoded
         }

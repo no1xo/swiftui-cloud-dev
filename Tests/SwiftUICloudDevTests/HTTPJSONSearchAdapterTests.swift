@@ -146,6 +146,12 @@ final class HTTPJSONSearchAdapterTests: XCTestCase {
 }
 
 
+private struct CancellingWebSearchTransport: WebSearchTransport {
+    func send(_ request: URLRequest, maximumResponseBytes: Int) async throws -> (Data, HTTPURLResponse) {
+        throw CancellationError()
+    }
+}
+
 extension HTTPJSONSearchAdapterTests {
     func testConfiguredWebSearchToolIsReadOnlyAndHasStrictQuerySchema() {
         XCTAssertEqual(ConfiguredWebSearchTool.definition.name, "web_search")
@@ -207,6 +213,28 @@ extension HTTPJSONSearchAdapterTests {
         XCTAssertEqual(firstResult["snippet"] as? String, "Official documentation")
         XCTAssertEqual(firstResult["publishedDate"] as? String, "2026-12-01")
         XCTAssertLessThanOrEqual(result.content.utf8.count, ToolSchemaValidator.maximumResultBytes)
+    }
+
+    func testConfiguredWebSearchToolPropagatesCancellation() async throws {
+        let configuration = try WebSearchConfiguration(
+            endpointURL: URL(string: "https://search.example/search")!
+        )
+        let tool = ConfiguredWebSearchTool(
+            configuration: configuration,
+            transport: CancellingWebSearchTransport()
+        )
+        let call = ToolCall(
+            callID: "search-call-cancelled",
+            name: "web_search",
+            arguments: .object(["query": .string("Swift concurrency")])
+        )
+
+        do {
+            _ = try await tool.execute(call)
+            XCTFail("Cancellation must not be converted into a normal tool error.")
+        } catch is CancellationError {
+            // Expected: cancellation must propagate to ChatRuntime.
+        }
     }
 
     func testConfiguredWebSearchToolReturnsSanitizedErrorWithoutLeakingBackendDetails() async throws {
