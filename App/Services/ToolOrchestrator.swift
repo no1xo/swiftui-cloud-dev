@@ -4,6 +4,7 @@ enum ToolOrchestratorError: Error, Equatable {
     case resultCallIDMismatch
     case resultTooLarge
     case totalOutputTooLarge
+    case timedOut
 }
 
 /// Executes a validated batch sequentially. Side-effecting tools require an
@@ -18,8 +19,10 @@ struct ToolOrchestrator: Sendable {
         registeredTools: [ToolDefinition],
         toolUseEnabled: Bool,
         executor: any ToolExecuting,
+        timeout: Duration = .seconds(15),
         requestApproval: @Sendable (PreparedToolCall) async -> Bool
     ) async throws -> [ToolResult] {
+        precondition(timeout > .zero, "Tool execution timeout must be positive.")
         let preparedCalls = try gate.prepare(
             calls,
             registeredTools: registeredTools,
@@ -53,7 +56,7 @@ struct ToolOrchestrator: Sendable {
 
             let result: ToolResult
             do {
-                result = try await executor.execute(prepared.call)
+                result = try await executeWithTimeout(prepared.call, executor: executor, timeout: timeout)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -80,5 +83,26 @@ struct ToolOrchestrator: Sendable {
         }
 
         return results
+    }
+
+    private func executeWithTimeout(
+        _ call: ToolCall,
+        executor: any ToolExecuting,
+        timeout: Duration
+    ) async throws -> ToolResult {
+        try await withThrowingTaskGroup(of: ToolResult.self) { group in
+            defer { group.cancelAll() }
+            group.addTask {
+                try await executor.execute(call)
+            }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw ToolOrchestratorError.timedOut
+            }
+            guard let result = try await group.next() else {
+                throw ToolOrchestratorError.timedOut
+            }
+            return result
+        }
     }
 }

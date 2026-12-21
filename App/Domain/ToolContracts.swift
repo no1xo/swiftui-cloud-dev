@@ -112,6 +112,9 @@ struct ToolResult: Codable, Equatable, Sendable {
     }
 }
 
+/// Tool executors must cooperate with task cancellation and stop in-flight work
+/// when cancelled. For remote side effects, cancellation cannot prove that the
+/// remote system did not commit; callers must treat timeout outcomes as uncertain.
 protocol ToolExecuting: Sendable {
     func execute(_ call: ToolCall) async throws -> ToolResult
 }

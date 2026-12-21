@@ -228,6 +228,49 @@ final class ToolRuntimeLoopTests: XCTestCase {
         XCTAssertEqual(engine.requests().count, 2)
     }
 
+    func testRuntimeReportsToolTimeoutAndReleasesConversationSlot() async throws {
+        let conversationCommand = command()
+        let tool = call()
+        let engine = ScriptedToolInferenceEngine(scripts: [
+            [.toolCall(tool), .completed(.toolCalls)],
+            [.textDelta("Recovered after tool timeout."), .completed(.stop)]
+        ])
+        let executor = BlockingToolExecutor()
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: ToolLoopConversationRepository(),
+            resources: ToolLoopResourceMonitor(condition: .nominal),
+            policy: ChatRuntimePolicy(toolExecutionTimeout: .milliseconds(20)),
+            registeredTools: [definition()],
+            toolUseEnabled: true,
+            toolExecutor: executor
+        )
+
+        do {
+            for try await _ in runtime.send(conversationCommand) {}
+            XCTFail("Expected tool timeout.")
+        } catch let error as ChatApplicationError {
+            XCTAssertEqual(error, .toolTimedOut)
+        }
+
+        await fulfillment(of: [executor.started, executor.terminated], timeout: 2)
+
+        let retryCommand = SendMessageCommand(
+            conversationID: conversationCommand.conversationID,
+            prompt: "Try again after timeout.",
+            model: conversationCommand.model,
+            configuration: conversationCommand.configuration
+        )
+        var events: [ChatEvent] = []
+        for try await event in runtime.send(retryCommand) {
+            events.append(event)
+        }
+        guard case .completed(let message)? = events.last else {
+            return XCTFail("Expected a new request after the timed-out tool released the conversation slot.")
+        }
+        XCTAssertEqual(message.content, "Recovered after tool timeout.")
+    }
+
     func testCancellationDuringToolExecutionStopsWorkAndReleasesConversationSlot() async throws {
         let conversationCommand = command()
         let tool = call()

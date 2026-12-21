@@ -98,18 +98,22 @@ struct ChatRuntimePolicy: Equatable, Sendable {
     let requestTimeout: Duration
     let maximumRetryAttempts: Int
     let fallbackRetryDelay: Duration
+    let toolExecutionTimeout: Duration
 
     init(
         requestTimeout: Duration = .seconds(120),
         maximumRetryAttempts: Int = 1,
-        fallbackRetryDelay: Duration = .seconds(1)
+        fallbackRetryDelay: Duration = .seconds(1),
+        toolExecutionTimeout: Duration = .seconds(15)
     ) {
         precondition(requestTimeout > .zero, "Request timeout must be positive.")
         precondition((0...2).contains(maximumRetryAttempts), "Retry attempts must be between zero and two.")
         precondition(fallbackRetryDelay > .zero, "Retry delay must be positive.")
+        precondition(toolExecutionTimeout > .zero, "Tool execution timeout must be positive.")
         self.requestTimeout = requestTimeout
         self.maximumRetryAttempts = maximumRetryAttempts
         self.fallbackRetryDelay = fallbackRetryDelay
+        self.toolExecutionTimeout = toolExecutionTimeout
     }
 }
 
@@ -138,6 +142,7 @@ enum ChatApplicationError: Error, Equatable, LocalizedError {
     case inferenceFailed
     case persistenceFailed
     case toolExecutionFailed
+    case toolTimedOut
     case deadlineExceeded
     case requestAlreadyRunning
 
@@ -160,6 +165,7 @@ enum ChatApplicationError: Error, Equatable, LocalizedError {
         case .inferenceFailed: return "Çıkarım isteği tamamlanamadı."
         case .persistenceFailed: return "Konuşma geçmişi kaydedilemedi."
         case .toolExecutionFailed: return "Araç çağrısı tamamlanamadı."
+        case .toolTimedOut: return "Araç zaman aşımına uğradı; uzak işlem tamamlanmış olabilir. Tekrar etmeden önce sonucu doğrulayın."
         case .deadlineExceeded: return "İstek zaman aşımına uğradı."
         case .requestAlreadyRunning: return "Bu konuşma için başka bir istek zaten çalışıyor."
         }

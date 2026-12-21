@@ -27,6 +27,18 @@ private actor RecordingToolExecutor: ToolExecuting {
     func recordedCalls() -> [ToolCall] { calls }
 }
 
+private final class CancellationAwareBlockingToolExecutor: ToolExecuting, @unchecked Sendable {
+    let started = XCTestExpectation(description: "Tool execution started")
+    let terminated = XCTestExpectation(description: "Tool execution cancelled")
+
+    func execute(_ call: ToolCall) async throws -> ToolResult {
+        started.fulfill()
+        defer { terminated.fulfill() }
+        try await Task.sleep(for: .seconds(30))
+        return ToolResult(callID: call.callID, content: "unexpected", isError: false)
+    }
+}
+
 final class ToolOrchestratorTests: XCTestCase {
     private let orchestrator = ToolOrchestrator()
 
@@ -153,6 +165,25 @@ final class ToolOrchestratorTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? ToolOrchestratorError, .totalOutputTooLarge)
         }
+    }
+
+    func testToolTimeoutCancelsExecutorAndReturnsTimedOut() async {
+        let executor = CancellationAwareBlockingToolExecutor()
+        do {
+            _ = try await orchestrator.execute(
+                [call("timeout")],
+                registeredTools: [definition()],
+                toolUseEnabled: true,
+                executor: executor,
+                timeout: .milliseconds(20),
+                requestApproval: { _ in false }
+            )
+            XCTFail("Expected a per-tool timeout.")
+        } catch {
+            XCTAssertEqual(error as? ToolOrchestratorError, .timedOut)
+        }
+
+        await fulfillment(of: [executor.started, executor.terminated], timeout: 2)
     }
 
     func testCancellationBeforeExecutionPreventsToolInvocation() async {

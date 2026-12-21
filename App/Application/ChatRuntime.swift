@@ -279,6 +279,7 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                     registeredTools: registeredTools,
                     toolUseEnabled: toolUseEnabled,
                     executor: toolExecutor,
+                    timeout: policy.toolExecutionTimeout,
                     requestApproval: { [requestApproval] prepared in
                         if prepared.approvalRequirement == .userConfirmation {
                             continuation.yield(.toolApprovalRequired(prepared.call))
@@ -414,6 +415,9 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         }
         if let applicationError = error as? ChatApplicationError {
             return applicationError
+        }
+        if let toolError = error as? ToolOrchestratorError, toolError == .timedOut {
+            return ChatApplicationError.toolTimedOut
         }
         if let engineError = error as? InferenceEngineError {
             switch engineError {
