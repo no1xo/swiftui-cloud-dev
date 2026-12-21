@@ -322,7 +322,14 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         )
         async let firstSummaries = firstRepository.summaries()
         async let secondSummaries = secondRepository.summaries()
-        let (firstResult, secondResult) = try await (firstSummaries, secondSummaries)
+        let firstResult: [ConversationSummary]
+        let secondResult: [ConversationSummary]
+        do {
+            (firstResult, secondResult) = try await (firstSummaries, secondSummaries)
+        } catch {
+            XCTFail("Concurrent repository initialization failed: \(String(reflecting: error))")
+            return
+        }
 
         XCTAssertEqual(firstResult.count, 2)
         XCTAssertEqual(secondResult.count, 2)
@@ -380,9 +387,10 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         let attributes = try FileManager.default.attributesOfItem(
             atPath: databaseURL.deletingLastPathComponent().path
         )
-        XCTAssertEqual(
-            attributes[.protectionKey] as? FileProtectionType,
-            .completeUntilFirstUserAuthentication
+        let actualProtection = String(describing: attributes[.protectionKey]).lowercased()
+        XCTAssertTrue(
+            actualProtection.contains("completeuntilfirstuserauthentication"),
+            "Unexpected file protection value: \(actualProtection)"
         )
     }
     #endif

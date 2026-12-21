@@ -109,6 +109,7 @@ private final class SQLiteStatement {
 }
 
 private final class SQLiteConnection {
+    private static let configurationLock = NSLock()
     private(set) var handle: OpaquePointer?
 
     init(url: URL, configure: Bool = true) throws {
@@ -133,9 +134,14 @@ private final class SQLiteConnection {
 
         if configure {
             do {
-                try execute("PRAGMA foreign_keys = ON")
-                try execute("PRAGMA journal_mode = WAL")
-                try execute("PRAGMA synchronous = FULL")
+                try Self.configurationLock.withLock {
+                    try execute("PRAGMA foreign_keys = ON")
+                    let journalMode = try scalarString("PRAGMA journal_mode")
+                    if journalMode?.lowercased() != "wal" {
+                        try execute("PRAGMA journal_mode = WAL")
+                    }
+                    try execute("PRAGMA synchronous = FULL")
+                }
             } catch {
                 try? close()
                 throw error
@@ -171,6 +177,12 @@ private final class SQLiteConnection {
             throw SQLiteConversationRepositoryError.invalidStoredConversation
         }
         return statement.integer(at: 0)
+    }
+
+    func scalarString(_ sql: String) throws -> String? {
+        let statement = try prepare(sql)
+        guard try statement.step() == SQLITE_ROW else { return nil }
+        return statement.string(at: 0)
     }
 
     func integrityCheck() throws -> Bool {
