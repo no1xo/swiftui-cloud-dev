@@ -187,6 +187,42 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         XCTAssertTrue(integrity)
     }
 
+    func testVersionTwoMigrationAddsRepositoryMetadataWithoutChangingMessages() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+        let conversationID = UUID(uuidString: "00000000-0000-4000-8000-000000000501")!
+        let messageID = UUID(uuidString: "00000000-0000-4000-8000-000000000511")!
+        let timestamp = 1_700_000_100.0
+
+        try seedVersionTwoDatabase(
+            at: databaseURL,
+            conversationID: conversationID,
+            messageID: messageID,
+            timestamp: timestamp
+        )
+
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        let migrated = try await repository.conversation(id: conversationID)
+        let version = try await repository.schemaVersion()
+        let expected = makeConversation(
+            id: conversationID,
+            title: "Version two conversation",
+            seconds: timestamp,
+            messages: [
+                makeMessage(
+                    id: messageID,
+                    role: .assistant,
+                    content: "Preserved through V2 to V3",
+                    seconds: timestamp
+                )
+            ]
+        )
+
+        XCTAssertEqual(migrated, expected)
+        XCTAssertEqual(version, 3)
+        XCTAssertTrue(try await repository.integrityCheck())
+    }
+
     func testLegacyJSONArchiveMigratesOnceAndRemovesLegacyCopiesAfterVerification() async throws {
         let databaseURL = temporaryDatabaseURL()
         defer { removeTemporaryDirectory(for: databaseURL) }
@@ -430,6 +466,66 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
 
     private func removeTemporaryDirectory(for databaseURL: URL) {
         try? FileManager.default.removeItem(at: databaseURL.deletingLastPathComponent())
+    }
+
+    private func seedVersionTwoDatabase(
+        at url: URL,
+        conversationID: UUID,
+        messageID: UUID,
+        timestamp: TimeInterval
+    ) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        var database: OpaquePointer?
+        guard sqlite3_open(url.path, &database) == SQLITE_OK, let database else {
+            throw SQLiteConversationRepositoryError.storeUnavailable
+        }
+        defer { sqlite3_close_v2(database) }
+
+        let sql = """
+        CREATE TABLE conversations (
+            id TEXT PRIMARY KEY NOT NULL,
+            title TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL,
+            message_count INTEGER NOT NULL
+        );
+        CREATE TABLE messages (
+            id TEXT PRIMARY KEY NOT NULL,
+            conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            ordinal INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX idx_messages_conversation_ordinal
+            ON messages(conversation_id, ordinal, id);
+        CREATE INDEX idx_conversations_updated_at
+            ON conversations(updated_at DESC, id ASC);
+        INSERT INTO conversations(id, title, created_at, updated_at, message_count)
+        VALUES ('\(conversationID.uuidString)', 'Version two conversation', \(timestamp), \(timestamp), 1);
+        INSERT INTO messages(id, conversation_id, role, content, created_at, ordinal)
+        VALUES ('\(messageID.uuidString)', '\(conversationID.uuidString)', 'assistant', 'Preserved through V2 to V3', \(timestamp), 0);
+        PRAGMA user_version = 2;
+        """
+        var errorMessage: UnsafeMutablePointer<CChar>?
+        let result = sql.withCString { sqlite3_exec(database, $0, nil, nil, &errorMessage) }
+        if let errorMessage {
+            let message = String(cString: errorMessage)
+            sqlite3_free(errorMessage)
+            if result != SQLITE_OK {
+                throw NSError(
+                    domain: "SQLiteConversationRepositoryTests",
+                    code: Int(result),
+                    userInfo: [NSLocalizedDescriptionKey: message]
+                )
+            }
+        }
+        guard result == SQLITE_OK else {
+            throw SQLiteConversationRepositoryError.sqliteFailure(result)
+        }
     }
 
     private func seedVersionOneDatabase(
