@@ -97,12 +97,14 @@ struct ContentView: View {
                     } label: {
                         Label("Sohbet", systemImage: "bubble.left.and.bubble.right")
                     }
+                    .accessibilityIdentifier("dashboard.chat")
 
                     NavigationLink {
                         WebSearchSettingsView(repository: webSearchSettings)
                     } label: {
                         Label("Web araması", systemImage: "magnifyingglass")
                     }
+                    .accessibilityIdentifier("dashboard.webSearch")
 
                     NavigationLink {
                         PrivacyDataFlowView(providerRepository: providerRepository, webSearchSettings: webSearchSettings)
@@ -125,6 +127,7 @@ struct ContentView: View {
                             Image(systemName: "point.3.connected.trianglepath.dotted")
                         }
                     }
+                    .accessibilityIdentifier("dashboard.providerConnections")
                 }
             }
             .navigationTitle("Kontrol Paneli")

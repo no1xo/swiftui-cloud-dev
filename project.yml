@@ -36,6 +36,19 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
 
+  SwiftUICloudDevUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/SwiftUICloudDevUITests
+    dependencies:
+      - target: SwiftUICloudDev
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.no1xo.SwiftUICloudDevUITests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+
 schemes:
   SwiftUICloudDev:
     build:
@@ -46,3 +59,13 @@ schemes:
       config: Debug
       targets:
         - SwiftUICloudDevTests
+
+  SwiftUICloudDevUITests:
+    build:
+      targets:
+        SwiftUICloudDev: all
+        SwiftUICloudDevUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - SwiftUICloudDevUITests

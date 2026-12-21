@@ -163,6 +163,21 @@ jobs:
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
 
+      - name: Run dashboard and privacy navigation UI tests
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Using simulator: $SIMULATOR_UDID"
+          xcodebuild test \
+            -project SwiftUICloudDev.xcodeproj \
+            -scheme SwiftUICloudDevUITests \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=-
+
       - name: Verify bundled privacy manifest
         shell: bash
         run: |
@@ -176,6 +191,7 @@ jobs:
           plutil -extract NSPrivacyAccessedAPITypes.0.NSPrivacyAccessedAPITypeReasons.0 raw "$APP_PATH/PrivacyInfo.xcprivacy" | grep -Fx "CA92.1"
 
       - name: Install and launch app in iOS Simulator
+        timeout-minutes: 6
         shell: bash
         run: |
           set -euo pipefail
