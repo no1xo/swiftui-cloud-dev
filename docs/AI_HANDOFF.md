@@ -663,7 +663,7 @@ Acceptance: threat model signed off, security tests and physical LAN validation 
 
 - [ ] Complete critical journeys: onboarding/legal acknowledgement, provider setup, credential save/delete, model selection, chat, attachments, search settings, conversation export/import/delete, error recovery.
 - [ ] Make local-versus-cloud mode and destination explicit at point of use.
-- [ ] Complete accessibility labels, Dynamic Type, VoiceOver, keyboard/focus, and iPad layouts.
+- [ ] Complete accessibility labels, Dynamic Type, VoiceOver, keyboard/focus, and iPad layouts. The core chat/provider controls now expose explicit labels, hints, and stable accessibility identifiers; Dynamic Type, keyboard/focus, iPad layout, and human VoiceOver verification remain open.
 - [ ] Complete Turkish and English localization strategy (confirm supported languages before adding scope).
 - [ ] Add PrivacyInfo.xcprivacy with accurate required-reason API declarations and verified Apple reason codes.
 - [ ] Ensure KVKK notice acknowledgement and Terms acceptance are separate, versioned actions; do not represent notice acknowledgement as consent.
@@ -744,7 +744,7 @@ For each bounded phase, report:
 
 Never say “done”, “fully working”, “production-ready”, or “CI passed” without matching evidence. Distinguish source implementation, unit-test coverage, CI validation, simulator validation, and physical-device validation.
 
-| 2026-12-21 | `be425736f0d01c0bc534a6f63e88d53e708165e4` | P9 diagnostics hardening: replaced raw `localizedDescription` presentation in provider connection and chat views with a typed safe-message allowlist; unknown errors and potentially dynamic configuration messages use static fallbacks. Added regression tests for secret-bearing NSError descriptions, stable network diagnostics, and preserved safe application errors. Exact isim CI `50846642107` passed; exact iOS/Xcode CI `50846642311` remains queued. This is a bounded UI diagnostics improvement, not completion of the full P9 diagnostics audit. |\n## 10. Handoff update log
+| 2026-12-21 | `be425736f0d01c0bc534a6f63e88d53e708165e4` | P9 diagnostics hardening: replaced raw `localizedDescription` presentation in provider connection and chat views with a typed safe-message allowlist; unknown errors and potentially dynamic configuration messages use static fallbacks. Added regression tests for secret-bearing NSError descriptions, stable network diagnostics, and preserved safe application errors. Exact isim CI `50846642107` passed; exact iOS/Xcode CI `50846642311` remains queued. This is a bounded UI diagnostics improvement, not completion of the full P9 diagnostics audit. |\n| 2026-12-21 | `8f9da21838841789d9d3e6c10b8e17a1c7ef1da4` | P9 accessibility increment: added explicit VoiceOver labels/hints and stable accessibility identifiers for chat connection/model selection, tool approval, message composer/send, provider add/toggle/refresh, and credential/base-URL fields. Exact isim CI `50847407213` passed app build and targeted XCTest. Exact macOS/Xcode CI `50847407267` remains queued; this is a partial accessibility improvement, not closure of Dynamic Type, keyboard/focus, iPad, or human VoiceOver acceptance. |\n## 10. Handoff update log
 
 | Date | Commit | Update |
 |---|---|---|
