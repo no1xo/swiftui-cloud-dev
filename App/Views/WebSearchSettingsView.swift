@@ -47,8 +47,11 @@ struct WebSearchSettingsView: View {
             }
 
             Section("Uç nokta sözleşmesi") {
-                Text("Uygulama, girilen adrese GET isteği gönderir ve JSON yanıtında results dizisi bekler. Her sonuç title, url, snippet ve isteğe bağlı publishedDate alanlarını içerebilir.")
+                Text("Uygulama, yapılandırılmış parametre adıyla GET isteği gönderir. JSON kök nesnesi results dizisi içermelidir; her öğede title (zorunlu metin) ve http/https url bulunur. snippet ile publishedDate veya published_date isteğe bağlı metin alanlarıdır.")
                     .font(.footnote)
+                Text("Geçersiz URL içeren öğeler atlanır; metin ve sonuç sayısı sınırlandırılır. Yanıt en fazla 1 MiB olabilir, istek 15 saniyede zaman aşımına uğrar ve HTTP yönlendirmeleri reddedilir. Hatalı JSON kabul edilmez.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 Text("Uygulama herhangi bir arama sağlayıcısı seçmez. API anahtarı URL'ye eklenmemelidir; kimlik doğrulama gerektiren servisler için kendi güvenli aracı uç noktanızı kullanın.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

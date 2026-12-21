@@ -27,6 +27,29 @@ private struct StubHTTPJSONSearchTransport: WebSearchTransport {
 }
 
 final class HTTPJSONSearchAdapterTests: XCTestCase {
+    func testBuildsBoundedGETRequestWithEncodedQueryAndNoCredentials() async throws {
+        let transport = CapturingWebSearchRequestTransport()
+        let configuration = try WebSearchConfiguration(
+            endpointURL: URL(string: "https://search.example/search")!,
+            queryParameterName: "query"
+        )
+        let adapter = HTTPJSONSearchAdapter(configuration: configuration, transport: transport)
+
+        _ = try await adapter.search("swift concurrency & safety")
+
+        let capturedRequest = await transport.capturedRequest()
+        let request = try XCTUnwrap(capturedRequest)
+        let components = try XCTUnwrap(URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false))
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(components.queryItems?.first(where: { $0.name == "query" })?.value, "swift concurrency & safety")
+        XCTAssertEqual(request.timeoutInterval, 15, accuracy: 0.001)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
+        XCTAssertNil(components.user)
+        XCTAssertNil(components.password)
+    }
+
     func testMapsGenericJSONSearchResultsIncludingSnakeCaseDate() async throws {
         let transport = StubHTTPJSONSearchTransport(json: """
         {
@@ -302,5 +325,25 @@ extension HTTPJSONSearchAdapterTests {
         XCTAssertEqual(result.content, "Web search failed.")
         XCTAssertFalse(result.content.contains("private-search.example"))
         XCTAssertFalse(result.content.contains("private backend token"))
+    }
+}
+
+
+private actor CapturingWebSearchRequestTransport: WebSearchTransport {
+    private var request: URLRequest?
+
+    func send(_ request: URLRequest, maximumResponseBytes: Int) async throws -> (Data, HTTPURLResponse) {
+        self.request = request
+        let response = HTTPURLResponse(
+            url: try XCTUnwrap(request.url),
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        return (Data(#"{ "results": [] }"#.utf8), response)
+    }
+
+    func capturedRequest() -> URLRequest? {
+        request
     }
 }
