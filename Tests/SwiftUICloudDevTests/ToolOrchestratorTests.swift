@@ -186,6 +186,33 @@ final class ToolOrchestratorTests: XCTestCase {
         await fulfillment(of: [executor.started, executor.terminated], timeout: 2)
     }
 
+    func testCancellationDuringExecutionTerminatesToolExecutor() async {
+        let executor = CancellationAwareBlockingToolExecutor()
+        let task = Task {
+            try await orchestrator.execute(
+                [call("cancel-during-execution")],
+                registeredTools: [definition()],
+                toolUseEnabled: true,
+                executor: executor,
+                requestApproval: { _ in false }
+            )
+        }
+
+        await fulfillment(of: [executor.started], timeout: 2)
+        task.cancel()
+
+        do {
+            _ = try await task.value
+            XCTFail("Expected cancellation while the tool was executing.")
+        } catch is CancellationError {
+            // Expected.
+        } catch {
+            XCTFail("Unexpected error: \\(error)")
+        }
+
+        await fulfillment(of: [executor.terminated], timeout: 2)
+    }
+
     func testCancellationBeforeExecutionPreventsToolInvocation() async {
         let executor = RecordingToolExecutor()
         let approvalStarted = expectation(description: "Side-effect approval requested")
