@@ -68,7 +68,7 @@ jobs:
 
       - name: Install llama.cpp CPU build dependencies
         shell: bash
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           sudo apt-get update
