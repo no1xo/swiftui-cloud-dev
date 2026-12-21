@@ -837,3 +837,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | CI progress: isim `50811314912` passed pinned XcodeGen build, project generation, and iOS app build; targeted XCTest is running. Linux portable SwiftPM tests passed; llama.cpp model/server build remains in progress; macOS iOS CI is queued. |
 
 | 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | CI progress: exact branch-head isim `50811314912` passed XcodeGen, iOS app build, and targeted XCTest. Linux portable SwiftPM tests passed. Live llama.cpp model/server build is still running; macOS iOS CI remains queued. |
+
+| 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | Live integration progress: pinned llama.cpp CPU server built successfully and the pinned GGUF model passed size/header validation. Job `156810062761` is now running the actual HTTP streaming/usage and invalid-bearer integration tests. Portable Linux tests and isim app build/XCTest passed; macOS CI is queued. |
