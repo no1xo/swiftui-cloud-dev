@@ -4,6 +4,8 @@ import SwiftUI
 struct ChatView: View {
     @ObservedObject var providerRepository: ProviderConnectionRepository
     @ObservedObject var approvalCoordinator: ToolApprovalCoordinator
+    @ObservedObject var webSearchSettings: WebSearchSettingsRepository
+    @ObservedObject var toolCallingApprovals: ModelToolCallingApprovalRepository
 
     @AppStorage("activeConversationID.v1") private var activeConversationID = UUID().uuidString
     @State private var selectedConnectionID: UUID?
@@ -26,7 +28,14 @@ struct ChatView: View {
     }
 
     private var selectedModel: ModelEndpoint? {
-        models.first { $0.modelID == selectedModelID }
+        guard var model = models.first(where: { $0.modelID == selectedModelID }) else {
+            return nil
+        }
+        model.supportsTools = toolCallingApprovals.isApproved(
+            connectionID: model.connectionID,
+            modelID: model.modelID
+        )
+        return model
     }
 
     var body: some View {
@@ -157,6 +166,34 @@ struct ChatView: View {
                     .disabled(isLoadingModels || isSending || selectedConnection == nil)
                     .accessibilityLabel("Modelleri yenile")
                 }
+
+                if let model = models.first(where: { $0.modelID == selectedModelID }),
+                   let connection = selectedConnection {
+                    Toggle(isOn: Binding(
+                        get: {
+                            toolCallingApprovals.isApproved(
+                                connectionID: connection.id,
+                                modelID: model.modelID
+                            )
+                        },
+                        set: { approved in
+                            toolCallingApprovals.setApproved(
+                                approved,
+                                connectionID: connection.id,
+                                modelID: model.modelID
+                            )
+                        }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Bu modelde araç çağırmayı onaylıyorum")
+                                .font(.subheadline)
+                            Text("Yalnızca bu bağlantı ve model için geçerlidir.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(isSending)
+                }
             }
         }
         .padding(.horizontal)
@@ -282,13 +319,19 @@ struct ChatView: View {
         Task {
             defer { isSending = false }
             do {
+                let searchConfiguration = webSearchSettings.configuration
+                let searchExecutor = searchConfiguration.map {
+                    ConfiguredWebSearchTool(configuration: $0)
+                }
                 let dependencies = try AppCompositionRoot.makeOpenAIChatDependencies(
                     connection: connection,
                     model: model,
                     credentialStore: credentialStore,
                     conversations: conversations,
                     resources: resources,
-                    approvalCoordinator: approvalCoordinator
+                    approvalCoordinator: approvalCoordinator,
+                    webSearchConfiguration: searchConfiguration,
+                    webSearchToolExecutor: searchExecutor
                 )
                 let command = SendMessageCommand(
                     conversationID: conversationID,

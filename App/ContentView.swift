@@ -9,6 +9,8 @@ struct ContentView: View {
     @AppStorage("keepScreenAwake") private var keepScreenAwake = false
     @StateObject private var providerRepository = ProviderConnectionRepository()
     @StateObject private var toolApprovalCoordinator: ToolApprovalCoordinator
+    @StateObject private var webSearchSettings = WebSearchSettingsRepository()
+    @StateObject private var toolCallingApprovals = ModelToolCallingApprovalRepository()
 
     init(approvalCoordinator: ToolApprovalCoordinator? = nil) {
         _toolApprovalCoordinator = StateObject(
@@ -87,10 +89,18 @@ struct ContentView: View {
                     NavigationLink {
                         ChatView(
                             providerRepository: providerRepository,
-                            approvalCoordinator: toolApprovalCoordinator
+                            approvalCoordinator: toolApprovalCoordinator,
+                            webSearchSettings: webSearchSettings,
+                            toolCallingApprovals: toolCallingApprovals
                         )
                     } label: {
                         Label("Sohbet", systemImage: "bubble.left.and.bubble.right")
+                    }
+
+                    NavigationLink {
+                        WebSearchSettingsView(repository: webSearchSettings)
+                    } label: {
+                        Label("Web araması", systemImage: "magnifyingglass")
                     }
 
                     NavigationLink {
