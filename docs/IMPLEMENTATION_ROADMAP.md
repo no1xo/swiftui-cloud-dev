@@ -85,6 +85,12 @@ Acceptance:
 
 ## Stage 4 — Conversation persistence and context manager
 
+Current implementation evidence (acceptance still open):
+- File-backed archive persistence uses schema version 1, bounded archive size, validation-before-mutation, deterministic export, explicit import replacement consent, and atomic primary writes.
+- Explicit last-known-good backup recovery is implemented; recovery validates the backup before replacing the primary archive and is never automatic.
+- Targeted tests cover round-trip transfer, overwrite protection, invalid-import isolation, explicit replacement, backup recovery, and invalid-backup rejection.
+- A regression test now exercises backup-rotation write failure and asserts that both the primary archive and repository state remain unchanged. CI validation for this latest test commit is pending.
+
 Tasks:
 - Prototype SwiftData against system SQLite API using real migration/export/recovery cases.
 - Select and document persistence backend based on test results, not preference.
