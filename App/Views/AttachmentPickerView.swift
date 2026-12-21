@@ -47,6 +47,7 @@ struct AttachmentPickerView: View {
                             Image(systemName: "xmark.circle.fill")
                         }
                         .accessibilityLabel("\(attachment.fileName) ekini kaldır")
+                        .accessibilityIdentifier("chat.removeAttachment.\(attachment.id.uuidString)")
                     }
                 }
             }
