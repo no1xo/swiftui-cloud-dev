@@ -4,8 +4,8 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
-> **Current source implementation HEAD:** `62bdc093aa88b5a9e88d01ad6101c99b7a3fc468` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
-> **Handoff update:** User has now explicitly directed uninterrupted development until both P3 and P4 are fully complete; this supersedes the earlier P3 deferral. Resume P3 and continue P4 in dependency order. P3 context-window classification is verified; HTTP status/Retry-After tests are implemented on `38e7b79d6b57978fbd092862776f264855cfbfab` and exact-commit Linux Core (`50797246029`) passed; isim (`50797246181`) passed; macOS/Xcode (`50797246076`) was cancelled after subsequent branch updates and must be rerun against a current exact commit. P4 independent attachment file-lifecycle work is now active. Security-scoped access fail-closed handling and three lifecycle tests are verified on `7e089f1640ced845207c2e5e385897561d157b2a`: isim `50798943093` and macOS/Xcode `50798942988` both concluded success, including Simulator install/launch. Filename NFC normalization, whitespace trimming, path/dot-directory rejection, and bidi-control rejection with focused tests are implemented on `62bdc093aa88b5a9e88d01ad6101c99b7a3fc468`; exact-commit Linux Core `50800601230` passed; isim `50800601308` completed successfully (XcodeGen, iOS build, 203 XCTest with zero failures); macOS/Xcode `50800601370` is queued. Intermediate `bf59aad` was superseded by a one-line backslash-validation correction; its runs are not acceptance evidence. Provider/model attachment capability validation is now authorized and must be completed after P3 capability contracts are finalized.  
+> **Current source implementation HEAD:** `9b555721c48d3d786e56c4fb8d315b94905e6925` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
+> **Handoff update:** User explicitly directed uninterrupted development until both P3 and P4 are fully complete; this supersedes the earlier P3 deferral. P3 is active again. P3 context-window classification is verified on `c45d84d`; HTTP status/Retry-After tests from `38e7b79` passed Linux Core and isim but its macOS job was cancelled after subsequent branch updates, so they are being revalidated on current commit `9b555721c48d3d786e56c4fb8d315b94905e6925`. P3 now includes per-send cloud disclosure/consent, persisted per-connection/model capability metadata, conservative unknown defaults, explicit streaming capability gating, and independent provider capability versus user tool-approval checks. P4 security-scoped file access is verified on `7e089f1`; filename hardening and attachment persistence/send are now included in `9b55572`. Current exact-commit CI: Linux Core `50805270050` and isim `50805270076` are in progress; macOS/Xcode `50805270042` is queued. The previous macOS run for `62bdc09` was cancelled before executing steps, so it is not acceptance evidence.  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -544,38 +544,38 @@ Acceptance: migration matrix, interrupted-write safety, export/import round-trip
 
 ### P3 — V1 remote inference and provider capability correctness
 
-**Status: ACTIVE — user re-authorized completion of P3 and P4 (2026-12-21).** Context-window classification is verified on `c45d84d`; HTTP status/Retry-After regression expansion is implemented on `38e7b79d6b57978fbd092862776f264855cfbfab` (Linux Core `50797246029` passed; isim `50797246181` and macOS/Xcode `50797246076` remain in progress). Do not mark the whole P3 complete. P4 provider/model attachment capability validation remains gated on P3. OpenAI-compatible HTTP error bodies are bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits. Exact-commit Linux Core `50795303908`, isim `50795303851`, and macOS/Xcode `50795303877` all concluded success; macOS static analysis, XCTest, and Simulator install/launch passed.
+**Status: ACTIVE — user explicitly re-authorized P3 and P4 completion (2026-12-21).** Context-window classification is verified on `c45d84d`. HTTP status/Retry-After regression tests from `38e7b79` passed Linux Core (`50797246029`) and isim (`50797246181`); macOS/Xcode (`50797246076`) was cancelled and must not be counted as success. The tests are included again in current exact commit `9b555721c48d3d786e56c4fb8d315b94905e6925`.
 
-- [ ] Complete and harden the currently implemented OpenAI-compatible Chat Completions adapter. Context-window classification is verified on `c45d84d`; the current test expansion is on `38e7b79`.
-- [ ] Test streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and provider context errors. Context-window classification and generic 400 behavior are covered on `c45d84d`. Commit `38e7b79` adds 404, 429 with bounded `Retry-After`, out-of-range `Retry-After`, and 503 mapping tests; exact-commit CI is running (Linux Core `50797246029`, isim `50797246181`, macOS/Xcode `50797246076`).
-- [ ] Keep model capabilities explicit and conservative. Unknown means disabled; do not infer from provider/model names.
-- [ ] Ensure endpoint protocol and feature support are stored per model endpoint/connection.
-- [ ] Implement transparent provider/model selection behavior within the approved V1 scope.
-- [ ] Ensure credentials are fetched from Keychain only at the transport boundary and never enter logs or persisted chat data.
-- [ ] Add user-visible local-versus-cloud destination indicators and clear confirmation/disclosure before cloud transmission.
-- [ ] Do not begin Gemini or Claude integrations before V1 release.
+- [x] Context-window failures are classified separately from generic bad requests; full conversation history is preserved and never silently trimmed or deleted.
+- [x] HTTP 404, 429, bounded numeric Retry-After, out-of-range Retry-After, and 503 mappings have focused regression tests; current exact-commit CI is pending.
+- [x] Model endpoint protocol and explicit capabilities are persisted per connection/model pair in `ModelEndpointMetadataRepository`. Catalog refresh preserves configured metadata; unknown remains disabled and no model-name inference is used.
+- [x] Streaming capability must be explicitly enabled before the Chat Completions path can send. Image capability is tri-state; current Chat Completions adapter marks video and document transmission unsupported.
+- [x] Provider tool-calling capability and user approval are separate gates. The composition root enables tools only when the model capability is positively enabled, the user has approved that connection/model, a search configuration exists, and an executor is available.
+- [x] Chat UI displays the exact cloud provider/model destination and requires explicit confirmation before every transmission. Consent captures prompt/attachments and is invalidated if the destination or draft changes.
+- [x] Credentials are retrieved from Keychain at the transport/catalog request boundary; connection metadata stores only a credential reference.
+- [ ] Complete current exact-commit CI and inspect any failures: Linux Core `50805270050`, isim `50805270076`, macOS/Xcode `50805270042`.
+- [ ] Add/complete provider transport conformance coverage for streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and context errors. Existing redirect rejection and cancellation tests remain; verify the current suite.
+- [ ] Perform real API smoke tests with user-supplied credentials. Mock tests do not prove an external provider is operational.
+- [ ] Verify local-versus-cloud disclosure and explicit consent in Simulator/device smoke tests.
 
-Acceptance: provider adapter conformance tests and real API smoke tests with user-supplied credentials; privacy and error behavior verified. Do not mark an integration operational based only on a mock.
-
+Acceptance: provider adapter conformance tests and real API smoke tests with user-supplied credentials; privacy and error behavior verified. Do not mark an integration operational based only on a mock. Gemini and Claude inference integrations remain deferred until after V1 release.
 ### P4 — Attachments and file lifecycle
 
-**Architecture audit (source baseline `7e089f1640ced845207c2e5e385897561d157b2a`):** `ChatAttachment` currently owns bytes as in-memory `Data`; `ConversationMessage` contains text only; `ChatView` does not compose `AttachmentPickerView`; the SQLite repository persists conversation text and has no attachment-blob table or file-store contract. Therefore current attachment import is draft-local only: it must not be described as persisted or sent. The importer stages values in a local array and appends to the binding only after every selected URL succeeds, so failures do not partially append attachments; no temporary files are created by this path. The remaining retention/deletion design must explicitly define draft cancellation, message persistence, conversation deletion, and orphan cleanup before wiring attachments into conversations. Do not implement provider transmission/capability claims while P3 remains deferred.
+**Architecture update (source commit `9b555721c48d3d786e56c4fb8d315b94905e6925`):** `ConversationMessage` now owns a bounded array of Codable `ChatAttachment` values. SQLite schema V4 stores attachment bytes in `message_attachments` BLOB rows linked to messages with `ON DELETE CASCADE`; conversation deletion removes attachment blobs. Existing archives without the optional attachment field remain decodable. SQLite archive export/import includes attachment bytes, subject to the existing 64 MiB archive limit. The picker stages all selected files in memory and mutates the draft only after the complete batch passes validation; this path creates no temporary files. Security-scoped access is fail-closed and released with `defer`.
 
+**Status: ACTIVE — implementation is on `9b55572`; exact-commit Linux Core `50805270050`, isim `50805270076`, and macOS/Xcode `50805270042` are pending.**
 
-**Status: ACTIVE — continue independent file-lifecycle tasks and then provider/model capability integration in dependency order with P3.**
+- [x] Enforce security-scoped file access; inaccessible URLs are rejected before reads and access is released on success or thrown failure (three lifecycle tests; prior exact commit `7e089f1` passed isim `50798943093` and macOS/Xcode `50798942988`).
+- [x] Enforce per-file (25 MiB), aggregate message (25 MiB), attachment count (10), MIME/kind, filename, Unicode normalization, path traversal, bidi-control, and basic file-signature validation.
+- [x] Reject duplicate payloads and validate the full candidate draft before mutation. Import cancellation is silent; failed batches do not partially append.
+- [x] Persist attachment bytes in SQLite BLOB rows with message ownership and cascade deletion; add V3-to-V4 migration, reopen, archive round-trip, and deletion tests.
+- [x] Forward image attachments as bounded base64 data URLs only when the selected model's image capability is explicitly marked supported. Unknown image capability fails closed. The current OpenAI Chat Completions adapter explicitly rejects video and document payloads; they are not advertised as sendable.
+- [x] Add per-model modality settings in provider configuration; model discovery does not infer image/video/document support from model names.
+- [x] Keep attachment bytes and credentials out of logs; no logging was added to file or transport paths.
+- [ ] Complete exact-commit CI and resolve any failures: Linux Core `50805270050`, isim `50805270076`, macOS/Xcode `50805270042`.
+- [ ] Verify supported-device import, image-send, cancellation, conversation-delete, and archive export/import smoke behavior on Simulator and a supported physical device. Physical-device evidence is not available from hosted CI alone.
 
-**Current bounded objective (IMPLEMENTED; exact-commit validation pending on `62bdc093aa88b5a9e88d01ad6101c99b7a3fc468`):** Attachment filenames are normalized to Unicode NFC and surrounding whitespace is trimmed at construction. Validation rejects path separators, `.`/`..`, Unicode control characters, bidi overrides/marks/isolates, and names exceeding 255 UTF-8 bytes without truncation. Focused tests cover canonical composition, trimming, traversal-like values, and bidi controls. Exact-commit Linux Core `50800601230`, isim `50800601308`, and macOS/Xcode `50800601370` are pending. Prior scoped-access task is fully verified on exact commit `7e089f1` (isim `50798943093` and macOS/Xcode `50798942988`, both success).
-
-- [x] Audit file picker security-scoped access and copy/import behavior; fail-closed behavior implemented and lifecycle tests added (awaiting macOS/Xcode exact-commit completion).
-- [ ] Enforce byte limits, MIME/type validation, filename normalization, and safe decoding.
-- [ ] Ensure cancellation and failed imports remove partial files.
-- [ ] Define attachment ownership and deletion when a conversation is deleted.
-- [ ] Validate which attachment types each provider/model actually supports; do not advertise unsupported multimodal capabilities.
-- [ ] Test malformed, oversized, duplicate, and inaccessible files.
-- [ ] Verify no file contents or secrets are logged.
-
-Acceptance: deterministic file lifecycle tests plus supported-device file import/send/delete smoke tests.
-
+Acceptance: deterministic file lifecycle tests plus supported-device file import/send/delete smoke tests. Do not claim video/document send support until an adapter implements and tests those payload formats.
 ### P5 — Resource and iOS lifecycle management
 
 **Status: resource assessment/monitor foundations exist; policy and device evidence open.**
@@ -797,3 +797,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `62bdc093aa88b5a9e88d01ad6101c99b7a3fc468` | isim test detail: exact run `50800601308` completed successfully; iOS app build passed and 203 XCTest cases passed with zero failures. Linux Core `50800601230` passed. macOS/Xcode `50800601370` remains queued. |
 
 | 2026-12-21 | User authorization update | User explicitly directed continuous development until both P3 and P4 are fully complete. This supersedes the earlier P3 deferral. P3 is reactivated; its cancelled macOS CI must be rerun on a current exact commit. P4 provider/model capability work is authorized after P3 contracts are completed. No scope beyond the existing P3/P4 roadmap is implied. |
+
+| 2026-12-21 | `9b555721c48d3d786e56c4fb8d315b94905e6925` | P3/P4 implementation commit: explicit cloud consent and destination display; persisted per-connection/model endpoint metadata with conservative capability gates; separated provider tool capability from user approval; SQLite V4 attachment BLOB storage with message cascade deletion; backwards-compatible message archive decoding; attachment signature, duplicate, batch-atomicity, and security-scope validation; image data-URL transmission gated by explicit model image support. Exact CI runs: Linux Core `50805270050` in progress, isim `50805270076` in progress, macOS/Xcode `50805270042` queued. No acceptance claim until exact CI and Simulator smoke complete. |
