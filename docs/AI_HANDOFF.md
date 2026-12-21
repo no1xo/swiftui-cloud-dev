@@ -544,7 +544,7 @@ Acceptance: migration matrix, interrupted-write safety, export/import round-trip
 
 ### P3 — V1 remote inference and provider capability correctness
 
-**Status: Open; first bounded hardening objective implemented at the current development head, awaiting exact-commit CI.** OpenAI-compatible HTTP error bodies are now bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits.
+**Status: Open; first bounded hardening objective implemented at `c45d84d094c1df707604bbd480e4847cf4e96cc1`, awaiting final macOS/Xcode Simulator step.** OpenAI-compatible HTTP error bodies are now bounded and inspected for recognized context-window error codes/types/messages; a provider-neutral `contextWindowExceeded` error reaches a distinct Turkish user-facing message. Generic HTTP 400 errors remain `unsupportedRequest`. The app never trims or deletes conversation history to work around provider context limits. Exact-commit Linux Core `50795303908` and isim `50795303851` passed; macOS/Xcode `50795303877` static analysis and XCTest passed, Simulator install/launch is still in progress.
 
 - [ ] Complete and harden the currently implemented OpenAI-compatible Chat Completions adapter.
 - [ ] Test streaming, malformed responses, HTTP failures, rate limits, cancellation, TLS/redirect behavior, and provider context errors.
@@ -769,3 +769,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `d220b577939dc2ee4eb403d63662c184ad804ca1` | Exact-commit P2 archive import/export verification completed: isim run `50791976169` and macOS/Xcode run `50791976111` both concluded success. macOS static analysis, XCTest, and iOS Simulator install/launch passed. P2 archive import/export acceptance is verified; attachment lifecycle remains separately tracked under P4. |
 
 | 2026-12-21 | P3 context-limit classification | Added bounded (64 KiB) HTTP error-body inspection for OpenAI-compatible 400/413/422 responses, a provider-neutral context-window error, runtime mapping, explicit user-facing guidance that preserves full history, and regression tests for recognized versus generic 400 errors. Awaiting exact-commit CI; not yet verified. |
+
+| 2026-12-21 | `c45d84d094c1df707604bbd480e4847cf4e96cc1` | P3 context-window classification evidence update: Linux Core `50795303908` and isim `50795303851` completed successfully. macOS/Xcode `50795303877` static analysis and XCTest completed successfully; Simulator install/launch remains in progress. P3 objective remains unverified until the exact workflow concludes. |
