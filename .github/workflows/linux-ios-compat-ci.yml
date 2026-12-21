@@ -127,10 +127,170 @@ jobs:
           # isim inspects Mach-O object symbols through llvm-nm. Ubuntu's
           # versioned LLVM package provides llvm-nm-21; expose the expected
           # command name from an isolated runner-temp directory.
-          LLVM_NM="$(command -v llvm-nm-21 || find /usr/lib/llvm-21/bin -maxdepth 1 -type f -name llvm-nm -print -quit)"
+          LLVM_NM=""
+          for candidate in /usr/bin/llvm-nm-21 /usr/lib/llvm-21/bin/llvm-nm; do
+            if [[ -x "$candidate" ]]; then LLVM_NM="$candidate"; break; fi
+          done
+          if [[ -z "$LLVM_NM" ]]; then
+            LLVM_NM="$(find /usr/lib/llvm-21/bin -maxdepth 1 \( -type f -o -type l \) -name llvm-nm -print -quit)"
+          fi
           if [[ -z "$LLVM_NM" || ! -x "$LLVM_NM" ]]; then
-            echo "llvm-nm was not found after installing Ubuntu's llvm-21 package."
-            find /usr/lib/llvm-21 -maxdepth 3 -iname '*llvm-nm*' -print 2>/dev/null || true
+            echo "llvm-nm executable was not found in the Ubuntu llvm-21 package."
+            dpkg-query -W llvm-21 || true
+            dpkg-query -L llvm-21 2>/dev/null | grep -E '/llvm-nm(-21)?
+          ISIM_LLVM_BIN="$RUNNER_TEMP/isim-llvm-bin"
+          mkdir -p "$ISIM_LLVM_BIN"
+          ln -sfn "$LLVM_NM" "$ISIM_LLVM_BIN/llvm-nm"
+          echo "$ISIM_LLVM_BIN" >> "$GITHUB_PATH"
+          llvm-nm --version
+          CLANG_MAJOR="$(clang --version | sed -nE '1s/.*clang version ([0-9]+).*/\1/p')"
+          if [[ -z "$CLANG_MAJOR" || "$CLANG_MAJOR" -lt 21 ]]; then
+            echo "isim requires clang/lld 21 or newer; runner has: $CLANG_MAJOR"
+            exit 1
+          fi
+          GLIBC_VERSION="$(getconf GNU_LIBC_VERSION | awk '{print $2}')"
+          if [[ "$(printf '%s\n' 2.35 "$GLIBC_VERSION" | sort -V | head -n1)" != "2.35" ]]; then
+            echo "isim requires glibc 2.35 or newer; runner has $GLIBC_VERSION"
+            exit 1
+          fi
+          for tool in curl git python3 pkg-config; do command -v "$tool"; done
+          for library in libfontconfig.so.1 libfreetype.so.6; do
+            if ! ldconfig -p 2>/dev/null | grep -q "$library"; then
+              echo "Required runtime library not found in linker cache: $library"
+              exit 1
+            fi
+          done
+          echo "Preflight passed; no host packages or global toolchains were modified."
+
+      - name: Install pinned isim release and verify checksum
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          VERSION="0.36.0"
+          ARCHIVE="isim-${VERSION}-linux-x86_64.tar.gz"
+          EXPECTED_SHA256="d8c53a24daa9eddbad0bc8e51efe93d3854c9f2d868f3d7f452102aa34746520"
+          curl --fail --location --silent --show-error \
+            "https://github.com/kolabs-dev/isim/releases/download/v${VERSION}/${ARCHIVE}" \
+            --output "$RUNNER_TEMP/${ARCHIVE}"
+          echo "${EXPECTED_SHA256}  $RUNNER_TEMP/${ARCHIVE}" | sha256sum --check
+          mkdir -p "$HOME/.local/lib/isim"
+          tar -xzf "$RUNNER_TEMP/${ARCHIVE}" -C "$RUNNER_TEMP"
+          INSTALL_DIR="$HOME/.local/lib/isim/$VERSION"
+          EXTRACTED_DIR="$RUNNER_TEMP/isim-${VERSION}-linux-x86_64"
+          test -x "$EXTRACTED_DIR/bin/isim"
+          mkdir -p "$HOME/.local/lib/isim" "$HOME/.local/bin"
+          rm -rf "$INSTALL_DIR.partial"
+          mv "$EXTRACTED_DIR" "$INSTALL_DIR.partial"
+          rm -rf "$INSTALL_DIR"
+          mv "$INSTALL_DIR.partial" "$INSTALL_DIR"
+          ln -sfn "$INSTALL_DIR/bin/isim" "$HOME/.local/bin/isim"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          isim version
+
+      - name: Install pinned Swift 6.2.4 into an isolated runner-temp directory
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          TOOLCHAIN_DIR="$RUNNER_TEMP/isim-swift-6.2.4"
+          curl --fail --location --silent --show-error \
+            "https://raw.githubusercontent.com/kolabs-dev/isim/v0.36.0/isim/ci/swift-toolchain.sh" \
+            --output "$RUNNER_TEMP/isim-swift-toolchain.sh"
+          bash "$RUNNER_TEMP/isim-swift-toolchain.sh" "$TOOLCHAIN_DIR"
+          test -x "$TOOLCHAIN_DIR/usr/bin/swift"
+          echo "ISIM_SWIFT_TOOLCHAIN=$TOOLCHAIN_DIR" >> "$GITHUB_ENV"
+          echo "$TOOLCHAIN_DIR/usr/bin" >> "$GITHUB_PATH"
+          "$TOOLCHAIN_DIR/usr/bin/swift" --version
+          "$TOOLCHAIN_DIR/usr/bin/swift" --version | grep -F "Swift version 6.2.4"
+
+      - name: Build pinned XcodeGen from source on GitHub-hosted Ubuntu
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          # Self-hosted runners can retain RUNNER_TEMP contents after an
+          # interrupted job. Remove only this pinned checkout destination so
+          # git clone remains deterministic across consecutive workflow runs.
+          rm -rf "$RUNNER_TEMP/XcodeGen"
+          git clone --depth 1 --branch 2.49.1 \
+            https://github.com/yonaskolb/XcodeGen.git "$RUNNER_TEMP/XcodeGen"
+          # swift-corelibs-foundation on Linux crashes in Bundle(for:) while
+          # XcodeGen discovers its package resource bundle. The CLI bundle and
+          # Bundle.module candidates remain available, so omit only the
+          # framework-specific lookup that is not applicable to this executable.
+          SETTINGS_BUILDER="$RUNNER_TEMP/XcodeGen/Sources/XcodeGenKit/SettingsBuilder.swift"
+          grep -Fq 'Bundle(for: BundleFinder.self).resourceURL,' "$SETTINGS_BUILDER"
+          python3 - "$SETTINGS_BUILDER" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          lookup = "            Bundle(for: BundleFinder.self).resourceURL,\n"
+          if source.count(lookup) != 1:
+              raise SystemExit("Expected exactly one XcodeGen Bundle(for:) resource lookup")
+          path.write_text(source.replace(lookup, ""))
+          if "Bundle(for: BundleFinder.self)" in path.read_text():
+              raise SystemExit("Linux-incompatible Bundle(for:) lookup remains")
+          PY
+          SWIFT_BIN="$ISIM_SWIFT_TOOLCHAIN/usr/bin/swift"
+          test -x "$SWIFT_BIN"
+          "$SWIFT_BIN" --version
+          "$SWIFT_BIN" --version | grep -F "Swift version 6.2.4"
+          "$SWIFT_BIN" build --package-path "$RUNNER_TEMP/XcodeGen" --configuration release --product xcodegen \
+            -Xlinker "-L$LIBXML_LINKER_DIR" \
+            -Xlinker -lxml2
+          XCODEGEN="$RUNNER_TEMP/XcodeGen/.build/release/xcodegen"
+          test -x "$XCODEGEN"
+          "$XCODEGEN" --version
+          echo "$RUNNER_TEMP/XcodeGen/.build/release" >> "$GITHUB_PATH"
+
+      - name: Generate Xcode project from the repository specification
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec project.yml
+          test -d SwiftUICloudDev.xcodeproj
+          isim project SwiftUICloudDev.xcodeproj
+
+      - name: Build iOS app with isim
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          isim build \
+            -project SwiftUICloudDev.xcodeproj \
+            -scheme SwiftUICloudDev \
+            -configuration Debug \
+            -o "$RUNNER_TEMP/isim-build"
+          test -d "$RUNNER_TEMP/isim-build/SwiftUICloudDev.app"
+
+      - name: Run targeted XCTest suite with isim
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          isim test \
+            -project SwiftUICloudDev.xcodeproj \
+            -scheme SwiftUICloudDev \
+            --os 17 \
+            -resultBundlePath "$RUNNER_TEMP/isim-test-results"
+
+      - name: Upload isim compatibility diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: isim-compatibility-diagnostics-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/isim-build
+            ${{ runner.temp }}/isim-test-results
+            ${{ runner.temp }}/XcodeGen/.build
+          if-no-files-found: warn
+          retention-days: 7
+ || true
+            find /usr/lib/llvm-21 /usr/bin -maxdepth 3 -iname '*llvm-nm*' -print 2>/dev/null || true
             exit 1
           fi
           ISIM_LLVM_BIN="$RUNNER_TEMP/isim-llvm-bin"
