@@ -216,6 +216,18 @@ jobs:
           "$TOOLCHAIN_DIR/usr/bin/swift" --version
           "$TOOLCHAIN_DIR/usr/bin/swift" --version | grep -F "Swift version 6.2.4"
 
+      - name: Configure cached or freshly installed Swift toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLCHAIN_DIR="$RUNNER_TEMP/isim-swift-6.2.4"
+          SWIFT_BIN="$TOOLCHAIN_DIR/usr/bin/swift"
+          test -x "$SWIFT_BIN"
+          "$SWIFT_BIN" --version | tee "$RUNNER_TEMP/isim-swift-version.txt"
+          grep -F "Swift version 6.2.4" "$RUNNER_TEMP/isim-swift-version.txt"
+          echo "ISIM_SWIFT_TOOLCHAIN=$TOOLCHAIN_DIR" >> "$GITHUB_ENV"
+          echo "$TOOLCHAIN_DIR/usr/bin" >> "$GITHUB_PATH"
+
       - name: Build pinned XcodeGen from source on GitHub-hosted Ubuntu
         shell: bash
         timeout-minutes: 12
