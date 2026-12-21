@@ -314,3 +314,26 @@ extension FileConversationRepositoryTests {
     }
 }
 
+extension FileConversationRepositoryTests {
+    func testBackupRecoveryReportsUnavailableWithoutChangingPrimary() async throws {
+        let fileURL = temporaryArchiveURL()
+        defer { removeTemporaryDirectory(for: fileURL) }
+
+        let conversation = Conversation(title: "Primary remains intact")
+        let repository = FileConversationRepository(fileURL: fileURL)
+        try await repository.save(conversation)
+        let primaryBeforeRecovery = try Data(contentsOf: fileURL)
+
+        do {
+            try await repository.restoreLastKnownGoodBackup()
+            XCTFail("Recovery without a backup must report backupUnavailable.")
+        } catch let error as FileConversationRepository.PersistenceError {
+            XCTAssertEqual(error, .backupUnavailable)
+        }
+
+        XCTAssertEqual(try Data(contentsOf: fileURL), primaryBeforeRecovery)
+        let restored = try await repository.conversation(id: conversation.id)
+        XCTAssertEqual(restored, conversation)
+    }
+}
+
