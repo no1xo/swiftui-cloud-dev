@@ -187,6 +187,18 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
     private let credentialStore: any CredentialStoring
     private let transport: any OpenAIStreamingTransport
 
+    static func relevantResponseHeaders(_ headers: [String: String]) -> [String: String] {
+        let allowedNames: Set<String> = ["content-type", "retry-after"]
+        return Dictionary(
+            headers.compactMap { key, value -> (String, String)? in
+                let normalizedKey = key.lowercased()
+                guard allowedNames.contains(normalizedKey) else { return nil }
+                return (normalizedKey, value)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
     init(
         connection: ProviderConnection,
         credentialStore: any CredentialStoring,
@@ -264,7 +276,7 @@ struct OpenAIChatCompletionsEngine: InferenceEngine {
                 guard !receivedResponse else { throw InferenceEngineError.invalidResponse }
                 receivedResponse = true
                 responseStatusCode = statusCode
-                responseHeaders = headers
+                responseHeaders = Self.relevantResponseHeaders(headers)
                 if (200..<300).contains(statusCode) {
                     let contentType = headers.first {
                         $0.key.caseInsensitiveCompare("content-type") == .orderedSame
