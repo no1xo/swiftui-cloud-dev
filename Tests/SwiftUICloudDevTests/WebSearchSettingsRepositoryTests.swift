@@ -66,7 +66,7 @@ final class WebSearchSettingsRepositoryTests: XCTestCase {
     private func makeDefaults() throws -> UserDefaults {
         let suite = "SwiftUICloudDevTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        // Each test uses a fresh UUID suite, so no persistent-domain cleanup is needed.
         return defaults
     }
 }

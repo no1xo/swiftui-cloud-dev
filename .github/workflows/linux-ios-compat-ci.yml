@@ -52,6 +52,7 @@ jobs:
             python3-venv \
             clang-21 \
             lld-21 \
+            llvm-21 \
             debian-archive-keyring
 
       - name: Provision isolated libxml2 compatibility runtime (no root)
@@ -123,6 +124,20 @@ jobs:
           clang --version
           LLD_VERSION="$(ld.lld --version)"
           echo "$LLD_VERSION"
+          # isim inspects Mach-O object symbols through llvm-nm. Ubuntu's
+          # versioned LLVM package provides llvm-nm-21; expose the expected
+          # command name from an isolated runner-temp directory.
+          LLVM_NM="$(command -v llvm-nm-21 || find /usr/lib/llvm-21/bin -maxdepth 1 -type f -name llvm-nm -print -quit)"
+          if [[ -z "$LLVM_NM" || ! -x "$LLVM_NM" ]]; then
+            echo "llvm-nm was not found after installing Ubuntu's llvm-21 package."
+            find /usr/lib/llvm-21 -maxdepth 3 -iname '*llvm-nm*' -print 2>/dev/null || true
+            exit 1
+          fi
+          ISIM_LLVM_BIN="$RUNNER_TEMP/isim-llvm-bin"
+          mkdir -p "$ISIM_LLVM_BIN"
+          ln -sfn "$LLVM_NM" "$ISIM_LLVM_BIN/llvm-nm"
+          echo "$ISIM_LLVM_BIN" >> "$GITHUB_PATH"
+          llvm-nm --version
           CLANG_MAJOR="$(clang --version | sed -nE '1s/.*clang version ([0-9]+).*/\1/p')"
           if [[ -z "$CLANG_MAJOR" || "$CLANG_MAJOR" -lt 21 ]]; then
             echo "isim requires clang/lld 21 or newer; runner has: $CLANG_MAJOR"
