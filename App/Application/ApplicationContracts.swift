@@ -54,7 +54,6 @@ struct ResourceSnapshot: Equatable, Sendable {
         capturedAt: Date = Date()
     ) {
         self.availableMemoryBytes = availableMemoryBytes
-        self.availableStorageBytes = availableStorageBytes
         self.thermalCondition = thermalCondition
         self.isLowPowerModeEnabled = isLowPowerModeEnabled
         self.capturedAt = capturedAt

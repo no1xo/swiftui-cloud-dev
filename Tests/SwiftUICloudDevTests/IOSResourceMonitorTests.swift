@@ -72,7 +72,6 @@ final class IOSResourceMonitorTests: XCTestCase {
     func testCriticalThermalConditionIsPreserved() async {
         let monitor = IOSResourceMonitor(
             memoryProvider: { 1_000 },
-            storageProvider: { 2_000 },
             thermalProvider: { .critical },
             lowPowerModeProvider: { false }
         )
