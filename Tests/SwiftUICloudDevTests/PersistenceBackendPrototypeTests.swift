@@ -15,6 +15,43 @@ final class PersistenceBackendPrototypeTests: XCTestCase {
         }
     }
 
+    func testPrototypeArchiveIsByteCompatibleWithLegacyFileRepository() async throws {
+        let legacyDirectory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: legacyDirectory) }
+        let legacyURL = legacyDirectory.appendingPathComponent("conversations.json")
+        let legacy = FileConversationRepository(fileURL: legacyURL)
+        let first = fixture(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000021")!,
+            title: "Legacy first",
+            messageCount: 3
+        )
+        let second = fixture(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000022")!,
+            title: "Legacy second",
+            messageCount: 2,
+            base: Date(timeIntervalSince1970: 1_700_000_100)
+        )
+
+        try await legacy.save(first)
+        try await legacy.save(second)
+        let legacyArchive = try await legacy.exportArchive()
+        let decoded = try PersistencePrototypeArchive.decode(legacyArchive)
+        XCTAssertEqual(decoded, [first, second].sorted { $0.id.uuidString < $1.id.uuidString })
+
+        for kind in BackendKind.allCases {
+            let directory = temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let backend = try makeBackend(kind, directory: directory)
+            try await backend.importArchive(legacyArchive, replacingExisting: false)
+            let reexported = try await backend.exportArchive()
+            XCTAssertEqual(
+                reexported,
+                legacyArchive,
+                "\(kind.label) archive must remain byte-compatible with the existing file repository."
+            )
+        }
+    }
+
     func testBothBackendsPassTheSamePersistenceContract() async throws {
         for kind in BackendKind.allCases {
             let sourceDirectory = temporaryDirectory()

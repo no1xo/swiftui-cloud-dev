@@ -15,7 +15,7 @@ struct PersistencePrototypeArchive: Codable {
     static let currentVersion = 1
     static let maximumBytes = 64 * 1_024 * 1_024
 
-    let version: Int
+    let schemaVersion: Int
     let conversations: [Conversation]
 
     static func encode(_ conversations: [Conversation]) throws -> Data {
@@ -27,9 +27,8 @@ struct PersistencePrototypeArchive: Codable {
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        encoder.dateEncodingStrategy = .millisecondsSince1970
         let data = try encoder.encode(
-            PersistencePrototypeArchive(version: currentVersion, conversations: ordered)
+            PersistencePrototypeArchive(schemaVersion: currentVersion, conversations: ordered)
         )
         guard data.count <= maximumBytes else {
             throw PersistencePrototypeError.invalidArchive
@@ -43,10 +42,9 @@ struct PersistencePrototypeArchive: Codable {
         }
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .millisecondsSince1970
         let archive = try decoder.decode(PersistencePrototypeArchive.self, from: data)
-        guard archive.version == currentVersion else {
-            throw PersistencePrototypeError.unsupportedArchiveVersion(archive.version)
+        guard archive.schemaVersion == currentVersion else {
+            throw PersistencePrototypeError.unsupportedArchiveVersion(archive.schemaVersion)
         }
 
         let conversations = archive.conversations
