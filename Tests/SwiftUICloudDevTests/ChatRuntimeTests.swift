@@ -175,6 +175,58 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(result, .resourcesUnavailable)
     }
 
+    func testBufferedCriticalThermalEventCancelsLocalInferenceAfterSnapshot() async throws {
+        let conversationID = UUID()
+        let repository = InMemoryConversationRepository()
+        let engine = DeterministicInferenceEngine(events: [
+            .textDelta("This response must not complete."),
+            .completed(.stop)
+        ])
+        let resources = MutableThermalResourceMonitor()
+        // The point-in-time snapshot remains nominal, but a critical transition
+        // arrives before the runtime subscribes to the thermal event stream.
+        resources.send(.critical)
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: repository,
+            resources: resources
+        )
+        let profile = ModelRuntimeProfile(
+            weightsBytes: 1_000,
+            keyValueCacheBytes: 200,
+            computeBufferBytes: 100,
+            runtimeOverheadBytes: 100
+        )
+        let command = SendMessageCommand(
+            conversationID: conversationID,
+            prompt: "Run local inference",
+            model: .local(ModelDescriptor(
+                displayName: "Profiled model",
+                format: .gguf,
+                localPath: "/models/profiled.gguf",
+                runtimeProfile: profile
+            )),
+            configuration: .defaults
+        )
+        let finished = expectation(description: "Local request terminates on buffered critical pressure.")
+        let consumer = Task<ChatApplicationError?, Never> {
+            defer { finished.fulfill() }
+            do {
+                for try await _ in runtime.send(command) {}
+                return nil
+            } catch let error as ChatApplicationError {
+                return error
+            } catch {
+                return nil
+            }
+        }
+
+        await fulfillment(of: [finished], timeout: 2)
+        let result = await consumer.value
+        XCTAssertEqual(result, .resourcesUnavailable)
+        XCTAssertNil(try await repository.conversation(id: conversationID))
+    }
+
     func testRuntimeAllowsRemoteInferenceWhenDeviceThermalConditionIsCritical() async throws {
         let conversationID = UUID()
         let repository = InMemoryConversationRepository()

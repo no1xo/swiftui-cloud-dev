@@ -57,6 +57,23 @@ final class IOSResourceMonitorTests: XCTestCase {
         XCTAssertEqual(changes, [.serious, .critical])
     }
 
+    func testDefaultThermalStreamImmediatelyEmitsCurrentCondition() async {
+        let monitor = IOSResourceMonitor()
+        let receivedInitialCondition = expectation(
+            description: "Thermal stream immediately emits the current device condition."
+        )
+        let stream = monitor.thermalStateChanges()
+        let consumer = Task {
+            var iterator = stream.makeAsyncIterator()
+            if await iterator.next() != nil {
+                receivedInitialCondition.fulfill()
+            }
+        }
+
+        await fulfillment(of: [receivedInitialCondition], timeout: 1)
+        consumer.cancel()
+    }
+
     func testCriticalThermalConditionIsPreserved() async {
         let monitor = IOSResourceMonitor(
             memoryProvider: { 1_000 },
