@@ -553,6 +553,7 @@ private final class HistoryCapturingInferenceEngine: InferenceEngine, @unchecked
     func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
         lock.withLock { storedMessages = request.messages }
         return AsyncThrowingStream { continuation in
+            continuation.yield(.textDelta("response"))
             continuation.yield(.completed(.stop))
             continuation.finish()
         }
