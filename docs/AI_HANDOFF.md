@@ -453,18 +453,20 @@ The roadmap below is ordered by dependencies and release value. It is not permis
 
 ### P0 — Stabilize the current CI head
 
-**Status: open; active objective on `scaffold/ios-app`.**
+**Status: IMPLEMENTED — AWAITING VERIFICATION on `scaffold/ios-app`.**
 
-Latest hosted-only baseline: `36a379f2365215c5985f290199bb850f61a8c17f`.
-- Supply Chain Security run `50711937993`: **success**.
-- Linux Core CI run `50711938012`: **success**.
-- Linux iOS Compatibility CI run `50711937948`: **failure** during app linking, before XCTest, because `llvm-nm` was absent on Ubuntu 26.04. XcodeGen generation and isim project discovery succeeded; app compilation emitted only the previously known `AttachmentPickerView.swift:130` warning before the missing-tool failure.
-- iOS CI run `50711938029`: in progress at this handoff update; simulator selection succeeded and static analysis was running.
+Implementation commit: `a40077de09aeb04ff00a790c7c189b2461aad506`.
+- [x] Add Ubuntu `llvm-21` and expose its symbol-inspection binary as `llvm-nm` in an isolated runner-temp PATH directory.
+- [x] Remove the unsupported `UserDefaults.removePersistentDomain(forName:)` call from the test fixture. Each test already creates a unique UUID suite, so persistent-domain cleanup was redundant.
+- Linux Core CI run `50712500525`: in progress at this update.
+- Supply Chain Security run `50712500518`: in progress at this update.
+- Linux iOS Compatibility CI run `50712500519`: queued at this update.
+- iOS CI run `50712500507`: pending at this update.
+- Previous hosted-only evidence remains historical: Supply Chain `50711937993` and Linux Core `50711938012` succeeded on `36a379f`; isim run `50711937948` failed before XCTest because `llvm-nm` was absent. Its diagnostic artifact is retained. macOS run `50711938029` was still active at the last check, with static analysis passed and XCTest running; it is not evidence for the new commit.
 
-Authorized P0 actions:
-- [ ] Add the missing LLVM symbol-inspection executable to the GitHub-hosted Ubuntu isim environment using Ubuntu's signed packages and an explicit verified executable path.
-- [ ] Re-run isim app build and targeted XCTest. Then fix the independently identified Linux test-fixture portability issue in `WebSearchSettingsRepositoryTests.swift` only if the test compiler confirms it.
-- [ ] Confirm macOS iOS CI static analysis, XCTest, simulator install, and launch results for the latest exact commit.
+Remaining P0 actions:
+- [ ] Verify that Ubuntu's `llvm-21` package exposes a usable `llvm-nm`, then confirm isim app build and targeted XCTest execute on the exact implementation commit.
+- [ ] Confirm macOS iOS CI static analysis, XCTest, simulator install, and launch for the exact implementation commit.
 - [ ] Resolve further failures only from exact job logs and retain all historical failures.
 - [ ] Record exact green run IDs for the resulting commit.
 
@@ -687,3 +689,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 
 
 | 2026-12-21 | `36a379f2365215c5985f290199bb850f61a8c17f` | Refreshed P0 evidence from hosted-only CI; identified missing `llvm-nm` as the isim linker blocker and reconciled G2/G7 language with autonomous execution and the no-routine-approval rule. |
+
+| 2026-12-21 | `a40077de09aeb04ff00a790c7c189b2461aad506` | P0 implementation: installed LLVM 21 tooling in the hosted isim workflow and removed a Linux-incompatible UserDefaults cleanup call from a UUID-isolated test fixture. Exact-commit CI pending. |
