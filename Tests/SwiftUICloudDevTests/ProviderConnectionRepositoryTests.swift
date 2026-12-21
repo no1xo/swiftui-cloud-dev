@@ -188,6 +188,39 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
         XCTAssertEqual(refreshed.modalityCapabilities.documents, .unsupported)
     }
 
+    func testModelEndpointCapabilitiesAreIsolatedByConnection() throws {
+        let defaults = makeDefaults()
+        let storageKey = "ModelEndpointMetadataRepositoryTests.\(UUID().uuidString)"
+        let firstConnectionID = UUID()
+        let secondConnectionID = UUID()
+        let repository = ModelEndpointMetadataRepository(defaults: defaults, storageKey: storageKey)
+        let first = ModelEndpoint(
+            connectionID: firstConnectionID,
+            modelID: "shared-model-id",
+            displayName: "First endpoint",
+            apiProtocol: .openAIChatCompletions
+        )
+        let second = ModelEndpoint(
+            connectionID: secondConnectionID,
+            modelID: "shared-model-id",
+            displayName: "Second endpoint",
+            apiProtocol: .openAIChatCompletions
+        )
+        let discovered = try repository.mergeDiscovered([first, second])
+        var configuredFirst = try XCTUnwrap(discovered.first(where: { $0.connectionID == firstConnectionID }))
+        configuredFirst.supportsStreaming = true
+        try repository.update(configuredFirst)
+
+        let reloaded = ModelEndpointMetadataRepository(defaults: defaults, storageKey: storageKey)
+        let refreshed = try reloaded.mergeDiscovered([second])
+        let refreshedSecond = try XCTUnwrap(refreshed.first)
+        let retainedFirst = try XCTUnwrap(reloaded.models(for: firstConnectionID).first)
+
+        XCTAssertFalse(refreshedSecond.supportsStreaming)
+        XCTAssertTrue(retainedFirst.supportsStreaming)
+        XCTAssertNotEqual(refreshedSecond.id, retainedFirst.id)
+    }
+
     private func makeDefaults() -> UserDefaults {
         let suiteName = "ProviderConnectionRepositoryTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

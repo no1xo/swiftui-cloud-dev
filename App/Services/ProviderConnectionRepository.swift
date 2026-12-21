@@ -130,6 +130,8 @@ final class ProviderConnectionRepository: ObservableObject {
 /// overwrites user-confirmed capability settings.
 @MainActor
 final class ModelEndpointMetadataRepository: ObservableObject {
+    static let shared = ModelEndpointMetadataRepository()
+
     @Published private(set) var endpoints: [ModelEndpoint] = []
 
     private let defaults: UserDefaults
@@ -158,7 +160,7 @@ final class ModelEndpointMetadataRepository: ObservableObject {
             throw ProviderConnectionRepositoryError.invalidModelMetadata
         }
 
-        let connectionIDs = Set(discovered.map(\\.connectionID))
+        let connectionIDs = Set(discovered.map(\.connectionID))
         let retained = endpoints.filter { !connectionIDs.contains($0.connectionID) }
         let merged = discovered.map { fresh -> ModelEndpoint in
             let stored = endpoints.first(where: {

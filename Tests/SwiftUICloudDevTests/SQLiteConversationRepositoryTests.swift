@@ -97,6 +97,42 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         XCTAssertEqual(try sqliteAttachmentRowCount(at: destinationURL), 0)
     }
 
+    func testRecoveryBackupRestoresAttachmentBlobsWithTheirMessage() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+
+        let attachment = ChatAttachment(
+            fileName: "backup.png",
+            mimeType: "image/png",
+            kind: .image,
+            data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        )
+        let original = Conversation(
+            title: "Attachment recovery",
+            messages: [
+                ConversationMessage(
+                    role: .user,
+                    content: "Original message",
+                    attachments: [attachment]
+                )
+            ]
+        )
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        try await repository.save(original)
+        _ = try await repository.createRecoverySnapshot()
+
+        var changed = original
+        changed.append(ConversationMessage(role: .assistant, content: "Later message"))
+        try await repository.save(changed)
+        try await repository.restoreLastKnownGoodBackup()
+
+        let restoredValue = try await repository.conversation(id: original.id)
+        let restored = try XCTUnwrap(restoredValue)
+        XCTAssertEqual(restored, original)
+        XCTAssertEqual(restored.messages.first?.attachments.first?.data, attachment.data)
+        XCTAssertEqual(try sqliteAttachmentRowCount(at: databaseURL), 1)
+    }
+
     func testVersionThreeMigrationAddsAttachmentBlobTable() async throws {
         let databaseURL = temporaryDatabaseURL()
         defer { removeTemporaryDirectory(for: databaseURL) }

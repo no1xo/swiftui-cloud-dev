@@ -26,6 +26,7 @@ struct ChatView: View {
     @State private var pendingArchiveImport: Data?
     @State private var draftAttachments: [ChatAttachment] = []
     @State private var pendingCloudSend: PendingCloudSend?
+    @State private var isConfirmingConversationDeletion = false
 
     private let credentialStore = KeychainCredentialStore()
     private let conversations = SQLiteConversationRepository(
@@ -33,7 +34,7 @@ struct ChatView: View {
         legacyArchiveURL: Self.conversationArchiveURL()
     )
     private let resources = IOSResourceMonitor()
-    private let endpointMetadata = ModelEndpointMetadataRepository()
+    @ObservedObject private var endpointMetadata = ModelEndpointMetadataRepository.shared
 
     private var selectedConnection: ProviderConnection? {
         providerRepository.connections.first { $0.id == selectedConnectionID }
@@ -117,6 +118,12 @@ struct ChatView: View {
                     } label: {
                         Label("Arşivden içe aktar", systemImage: "square.and.arrow.down")
                     }
+                    Button(role: .destructive) {
+                        isConfirmingConversationDeletion = true
+                    } label: {
+                        Label("Bu konuşmayı ve eklerini sil", systemImage: "trash")
+                    }
+                    .disabled(isSending || pendingCloudSend != nil || isImportingArchive || isExportingArchive)
                 } label: {
                     Label("Arşiv", systemImage: "archivebox")
                 }
@@ -169,6 +176,18 @@ struct ChatView: View {
             }
         }
         .confirmationDialog(
+            "Konuşma ve ekleri silinsin mi?",
+            isPresented: $isConfirmingConversationDeletion,
+            titleVisibility: .visible
+        ) {
+            Button("Konuşmayı ve ekleri kalıcı olarak sil", role: .destructive) {
+                deleteCurrentConversation()
+            }
+            Button("İptal", role: .cancel) {}
+        } message: {
+            Text("Bu konuşmanın mesajları ve SQLite içinde saklanan ek dosyaları cihazdan silinecek. Kurtarma yedeği bu silme işlemiyle geçersiz kılınır.")
+        }
+        .confirmationDialog(
             "Arşiv içe aktarılsın mı?",
             isPresented: Binding(
                 get: { pendingArchiveImport != nil },
@@ -193,6 +212,16 @@ struct ChatView: View {
             selectedModelID = nil
             models = []
             Task { await refreshModels() }
+        }
+        .onChange(of: endpointMetadata.endpoints) { _, endpoints in
+            guard let connection = selectedConnection else { return }
+            let refreshed = endpoints.filter {
+                $0.connectionID == connection.id && $0.apiProtocol == .openAIChatCompletions
+            }
+            models = refreshed
+            if !refreshed.contains(where: { $0.modelID == selectedModelID }) {
+                selectedModelID = refreshed.first?.modelID
+            }
         }
         .alert("Sohbet işlemi başarısız", isPresented: Binding(
             get: { errorMessage != nil },
@@ -619,6 +648,24 @@ struct ChatView: View {
                 }
             } catch {
                 errorMessage = "Arşiv içe aktarılamadı: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func deleteCurrentConversation() {
+        guard !isSending, pendingCloudSend == nil,
+              let conversationID = UUID(uuidString: activeConversationID) else { return }
+        Task {
+            do {
+                try await conversations.deleteConversation(id: conversationID)
+                activeConversationID = UUID().uuidString
+                messages = []
+                draft = ""
+                draftAttachments = []
+                latestUsage = nil
+                errorMessage = nil
+            } catch {
+                errorMessage = "Konuşma ve ekleri silinemedi: \(error.localizedDescription)"
             }
         }
     }

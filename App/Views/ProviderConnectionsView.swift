@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ProviderConnectionsView: View {
     @ObservedObject var repository: ProviderConnectionRepository
-    @StateObject private var endpointMetadata = ModelEndpointMetadataRepository()
+    @ObservedObject private var endpointMetadata = ModelEndpointMetadataRepository.shared
     @State private var isPresentingAddConnection = false
     @State private var errorMessage: String?
 
@@ -145,15 +145,15 @@ private struct ProviderConnectionRow: View {
                         .font(.subheadline.weight(.semibold))
                     ForEach(models) { model in
                         DisclosureGroup(model.displayName) {
-                            Toggle("Akış desteği", isOn: boolBinding(for: model, keyPath: \\.supportsStreaming))
-                            Toggle("Araç çağırma desteği", isOn: boolBinding(for: model, keyPath: \\.supportsTools))
-                            Picker("Görseller", selection: modalityBinding(for: model, keyPath: \\.images)) {
-                                ForEach(ModalitySupport.allCases, id: \\.self) { Text($0.localizedTitle).tag($0) }
+                            Toggle("Akış desteği", isOn: boolBinding(for: model, keyPath: \.supportsStreaming))
+                            Toggle("Araç çağırma desteği", isOn: boolBinding(for: model, keyPath: \.supportsTools))
+                            Picker("Görseller", selection: modalityBinding(for: model, keyPath: \.images)) {
+                                ForEach(ModalitySupport.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
                             }
                             Text("Bu Chat Completions adaptörü video ve belge aktarımını desteklemiyor.")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
-                            Text("API protokolü: \\(model.apiProtocol.rawValue)")
+                            Text("API protokolü: \(model.apiProtocol.rawValue)")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
