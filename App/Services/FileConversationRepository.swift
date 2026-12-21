@@ -18,10 +18,37 @@ actor FileConversationRepository: ConversationRepository {
         case unsupportedSchemaVersion(Int)
         case readFailed
         case writeFailed
+        case importWouldOverwriteExistingData
+        case archiveTooLarge
     }
 
     private let fileURL: URL
     private var loadedRecords: [UUID: Conversation]?
+    private static let maximumArchiveBytes = 64 * 1_024 * 1_024
+
+    /// Returns a validated, deterministic archive suitable for user-initiated export.
+    func exportArchive() async throws -> Data {
+        try loadIfNeeded()
+        return try Self.encodedArchive(from: loadedRecords ?? [:])
+    }
+
+    /// Imports a complete archive. Existing records are preserved unless replacement
+    /// is explicitly requested; validation completes before persistent state changes.
+    func importArchive(_ data: Data, replacingExisting: Bool = false) async throws {
+        guard data.count <= Self.maximumArchiveBytes else {
+            throw PersistenceError.archiveTooLarge
+        }
+        let importedRecords = try Self.decodeArchive(data)
+
+        try loadIfNeeded()
+        let currentRecords = loadedRecords ?? [:]
+        guard replacingExisting || currentRecords.isEmpty else {
+            throw PersistenceError.importWouldOverwriteExistingData
+        }
+
+        try persist(importedRecords)
+        loadedRecords = importedRecords
+    }
 
     init(fileURL: URL) {
         self.fileURL = fileURL
@@ -76,8 +103,55 @@ actor FileConversationRepository: ConversationRepository {
 
         do {
             let data = try Data(contentsOf: fileURL)
+            loadedRecords = try Self.decodeArchive(data)
+        } catch let error as PersistenceError {
+            throw error
+        } catch {
+            throw PersistenceError.corruptedArchive
+        }
+    }
+
+    private func persist(_ records: [UUID: Conversation]) throws {
+        do {
+            let data = try Self.encodedArchive(from: records)
+            let directory = fileURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(
+                at: directory,
+                withIntermediateDirectories: true
+            )
+            try data.write(to: fileURL, options: .atomic)
+        } catch let error as PersistenceError {
+            throw error
+        } catch {
+            throw PersistenceError.writeFailed
+        }
+    }
+
+    private static func encodedArchive(from records: [UUID: Conversation]) throws -> Data {
+        let orderedConversations = records.values.sorted {
+            $0.id.uuidString < $1.id.uuidString
+        }
+        let archive = Archive(
+            schemaVersion: currentSchemaVersion,
+            conversations: orderedConversations
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(archive)
+        guard data.count <= maximumArchiveBytes else {
+            throw PersistenceError.archiveTooLarge
+        }
+        return data
+    }
+
+    private static func decodeArchive(_ data: Data) throws -> [UUID: Conversation] {
+        guard data.count <= maximumArchiveBytes else {
+            throw PersistenceError.archiveTooLarge
+        }
+
+        do {
             let archive = try JSONDecoder().decode(Archive.self, from: data)
-            guard archive.schemaVersion == Self.currentSchemaVersion else {
+            guard archive.schemaVersion == currentSchemaVersion else {
                 throw PersistenceError.unsupportedSchemaVersion(archive.schemaVersion)
             }
 
@@ -89,35 +163,11 @@ actor FileConversationRepository: ConversationRepository {
                 }
                 records[conversation.id] = conversation
             }
-            loadedRecords = records
+            return records
         } catch let error as PersistenceError {
             throw error
         } catch {
             throw PersistenceError.corruptedArchive
-        }
-    }
-
-    private func persist(_ records: [UUID: Conversation]) throws {
-        let orderedConversations = records.values.sorted {
-            $0.id.uuidString < $1.id.uuidString
-        }
-        let archive = Archive(
-            schemaVersion: Self.currentSchemaVersion,
-            conversations: orderedConversations
-        )
-
-        do {
-            let directory = fileURL.deletingLastPathComponent()
-            try FileManager.default.createDirectory(
-                at: directory,
-                withIntermediateDirectories: true
-            )
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            let data = try encoder.encode(archive)
-            try data.write(to: fileURL, options: .atomic)
-        } catch {
-            throw PersistenceError.writeFailed
         }
     }
 }
