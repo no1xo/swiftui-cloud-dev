@@ -564,9 +564,9 @@ Acceptance: provider adapter conformance tests and real API smoke tests with use
 
 **Status: ACTIVE by explicit user direction to advance past remaining P3 work. Execute independent attachment lifecycle items first; provider/model capability validation remains deferred until P3 is resumed.**
 
-**Current bounded objective (IN PROGRESS; source baseline `38e7b79d6b57978fbd092862776f264855cfbfab`):** Make security-scoped file access fail closed and deterministic. Expected paths: `App/Domain/MultimodalAttachments.swift`, `App/Views/AttachmentPickerView.swift`, and `Tests/SwiftUICloudDevTests/MultimodalAttachmentTests.swift`. Acceptance: denied access never invokes the read operation and never calls stop; granted access calls stop exactly once after success and after a thrown read; picker keeps the scope for metadata lookup and bounded read; import remains all-or-nothing. Preserve existing byte/MIME/name validation and add no dependencies or public product behavior.
+**Current bounded objective (IMPLEMENTED; exact-commit validation in progress on `7e089f1640ced845207c2e5e385897561d157b2a`):** Security-scoped file access now fails closed. `SecurityScopedFileAccess.withAccess` rejects denied access before invoking the operation, and releases granted access with `defer` after success or error. `AttachmentPickerView` performs metadata lookup and bounded reads inside the scope and appends imported attachments only after every selected URL succeeds. Three lifecycle tests cover denial, success, and thrown operation. Exact-commit isim run `50798943093` passed build and targeted XCTest; macOS/Xcode run `50798942988` is still running its XCTest step. The earlier `38e7b79` macOS run `50797246076` was cancelled by the subsequent branch update and is not counted as passing evidence. Preserve existing byte/MIME/name validation; no dependency or product-scope change.
 
-- [ ] Audit file picker security-scoped access and copy/import behavior.
+- [x] Audit file picker security-scoped access and copy/import behavior; fail-closed behavior implemented and lifecycle tests added (awaiting macOS/Xcode exact-commit completion).
 - [ ] Enforce byte limits, MIME/type validation, filename normalization, and safe decoding.
 - [ ] Ensure cancellation and failed imports remove partial files.
 - [ ] Define attachment ownership and deletion when a conversation is deleted.
