@@ -49,6 +49,21 @@ private final class RequestCapture: @unchecked Sendable {
     }
 }
 
+
+private final class CancellationAwareOpenAIStreamingTransport: OpenAIStreamingTransport, @unchecked Sendable {
+    let started = XCTestExpectation(description: "OpenAI transport stream started")
+    let terminated = XCTestExpectation(description: "OpenAI transport stream terminated")
+
+    func events(for request: URLRequest) -> AsyncThrowingStream<OpenAIStreamingTransportEvent, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.onTermination = { @Sendable _ in
+                self.terminated.fulfill()
+            }
+            self.started.fulfill()
+        }
+    }
+}
+
 final class OpenAIChatCompletionsEngineTests: XCTestCase {
     private func connection() -> ProviderConnection {
         ProviderConnection(
@@ -181,4 +196,32 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
             XCTAssertEqual(error as? InferenceEngineError, .invalidResponse)
         }
     }
+    func testCancellingEngineStreamTerminatesUnderlyingTransportStream() async {
+        let selectedConnection = connection()
+        let transport = CancellationAwareOpenAIStreamingTransport()
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: transport
+        )
+
+        let consumer = Task<Bool, Never> {
+            do {
+                for try await _ in engine.stream(for: request(selectedConnection)) {}
+                return false
+            } catch is CancellationError {
+                return true
+            } catch {
+                return false
+            }
+        }
+
+        await fulfillment(of: [transport.started], timeout: 2)
+        consumer.cancel()
+        let wasCancelled = await consumer.value
+        await fulfillment(of: [transport.terminated], timeout: 2)
+
+        XCTAssertTrue(wasCancelled)
+    }
+
 }
