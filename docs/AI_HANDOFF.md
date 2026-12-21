@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
-> **Observed HEAD when written:** `afb4902b4c2df3eff6a6fb5c95ef90882d99333c`  
+> **Observed implementation HEAD when written:** `be67b955158cd1c7200d1c485bc4f244723fb893`  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -275,7 +275,7 @@ The file list above is an orientation map, not a claim that every target feature
 
 ## 3. Current implementation — evidence-based snapshot
 
-Snapshot is based on branch `scaffold/ios-app`, HEAD `afb4902b4c2df3eff6a6fb5c95ef90882d99333c`. Re-check before relying on it.
+Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `be67b955158cd1c7200d1c485bc4f244723fb893`; this handoff-only update records the exact-commit CI evidence below.
 
 ### 3.1 Implemented foundations
 
@@ -453,30 +453,34 @@ The roadmap below is ordered by dependencies and release value. It is not permis
 
 ### P0 — Stabilize the current CI head
 
-**Status: IMPLEMENTED — AWAITING VERIFICATION on `scaffold/ios-app`.**
+**Status: VERIFIED on `scaffold/ios-app` at implementation commit `be67b955158cd1c7200d1c485bc4f244723fb893` (2026-12-21).**
 
 Implementation commits:
-- `a40077de09aeb04ff00a790c7c189b2461aad506`: added `llvm-21` and initial isolated LLVM command alias; removed the unsupported UserDefaults cleanup call from the UUID-isolated test fixture.
+- `a40077de09aeb04ff00a790c7c189b2461aad506`: added `llvm-21` and the isolated LLVM command alias; removed the unsupported UserDefaults cleanup call from the UUID-isolated test fixture.
 - `59c57292125558e9a212b53178196a85f26877d8`: changed LLVM discovery to explicit Ubuntu package paths.
 - `dc9a0dac69a5f3beb11752d057e5bc3e347f673e`: completed failure diagnostics and guards.
 - `22866b16e66f4d5ad09f316227db3b630d4b156f`: exported the isolated LLVM directory into the current shell PATH as well as subsequent workflow steps.
-- The fixture change is source-implemented but has not yet been verified by the isim XCTest job.
+- `be67b955158cd1c7200d1c485bc4f244723fb893`: removed duplicated trailing workflow content from the isim workflow; the file now has one valid closing block.
 
-Latest exact-commit CI snapshot for `22866b1`:
-- Supply Chain Security run `50712758869`: **success**.
-- Linux Core CI run `50712758709`: in progress.
-- iOS CI run `50712758823`: in progress; toolchain selection running.
-- Linux iOS Compatibility CI run `50712757197`: failed immediately with no job records exposed by the Jobs API. Root cause is not established; do not attribute it to the LLVM command until a real job log is available.
-- Historical failures are retained: `50711937948` reached app linking and failed because `llvm-nm` was absent; `50712500519` failed during preflight because the newly created PATH entry was not exported into the current shell. These are distinct verified causes.
+Exact-commit CI snapshot for `be67b955`:
+- Supply Chain Security run `50713468299`: **success** (SBOM and dependency security audit).
+- Linux Core CI run `50713468427`: **success** (GitHub-hosted Ubuntu 24.04 / Swift 6.4.3).
+- iOS CI run `50713468375`: **success** (GitHub-hosted macOS 26 / Xcode 26.6); Xcode static analysis, XCTest, iOS Simulator install, and app launch all passed.
+- Linux iOS Compatibility CI run `50713468364`: **success** (GitHub-hosted Ubuntu 26.04 / isim 0.36.0); pinned toolchain checks, XcodeGen source build, project generation, iOS build, and targeted XCTest all passed.
 
-Remaining P0 actions:
-- [ ] Establish why run `50712757197` produced no job record and ensure the workflow starts a hosted Ubuntu job.
-- [ ] Verify LLVM executable resolution and isim app build; then confirm targeted XCTest executes on the exact latest commit.
-- [ ] Confirm macOS iOS CI static analysis, XCTest, simulator install, and launch for the exact latest commit.
-- [ ] Resolve further failures only from exact job logs and retain all historical failures.
-- [ ] Record exact green run IDs for the resulting commit.
+Historical failures are retained and are not reclassified as successes:
+- `50711937948`: app link failed because `llvm-nm` was absent; corrected by the LLVM tooling work.
+- `50712500519`: preflight failed because the isolated LLVM PATH was not exported into the current shell; corrected by `22866b1`.
+- `50712757197`: failed without job records exposed by the Jobs API; its precise runtime cause could not be independently established. The subsequent workflow correction is validated by the fully successful exact-commit run `50713468364`.
 
-Acceptance: exact latest commit has green Linux iOS compatibility and iOS CI; isim build and targeted tests execute; no uninvestigated failure remains. Linux/isim evidence does not substitute for macOS/Xcode simulator evidence or physical-device validation.
+Acceptance evidence:
+- [x] Exact implementation commit has green Supply Chain Security and Linux Core CI.
+- [x] Exact implementation commit builds the iOS app with isim and executes the targeted XCTest suite.
+- [x] Exact implementation commit passes macOS Xcode static analysis and XCTest.
+- [x] Exact implementation commit installs and launches the app in an iOS Simulator.
+- [x] All four exact-commit workflow runs have final successful conclusions.
+
+Evidence boundary: GitHub-hosted macOS simulator validation is not physical-device validation. No physical-device or App Store readiness claim is made. The historical no-job-record failure remains documented because its original job logs were unavailable; the latest exact commit is fully green.
 
 ### P1 — Finish ChatRuntime and tool lifecycle
 
@@ -699,3 +703,4 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `a40077de09aeb04ff00a790c7c189b2461aad506` | P0 implementation: installed LLVM 21 tooling in the hosted isim workflow and removed a Linux-incompatible UserDefaults cleanup call from a UUID-isolated test fixture. Exact-commit CI pending. |
 
 | 2026-12-21 | `22866b16e66f4d5ad09f316227db3b630d4b156f` | Corrected the current-shell PATH for the isolated LLVM alias. Supply Chain CI passed; Linux Core and macOS iOS CI are running; the isim workflow produced a failure without exposed job records and remains under investigation. |
+| 2026-12-21 | `be67b955158cd1c7200d1c485bc4f244723fb893` | Removed duplicated trailing content from the isim workflow. Exact-commit Supply Chain (`50713468299`), Linux Core (`50713468427`), macOS iOS CI (`50713468375`), and isim compatibility (`50713468364`) all passed. P0 verified; macOS simulator install/launch and targeted XCTest passed. Historical failed runs retained with evidence limits. |
