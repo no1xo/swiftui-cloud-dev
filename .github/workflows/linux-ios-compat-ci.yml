@@ -37,20 +37,20 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \\
-            adwaita-icon-theme \\
-            libadwaita-1-0 \\
-            libfontconfig1 \\
-            libfreetype6 \\
-            libsdl3-0 \\
-            libcairo2 \\
-            libpango-1.0-0 \\
-            librsvg2-2 \\
-            libgdk-pixbuf-2.0-0 \\
-            imagemagick \\
-            pkg-config \\
-            python3-venv \\
-            clang-21 \\
+          sudo apt-get install --no-install-recommends -y \
+            adwaita-icon-theme \
+            libadwaita-1-0 \
+            libfontconfig1 \
+            libfreetype6 \
+            libsdl3-0 \
+            libcairo2 \
+            libpango-1.0-0 \
+            librsvg2-2 \
+            libgdk-pixbuf-2.0-0 \
+            imagemagick \
+            pkg-config \
+            python3-venv \
+            clang-21 \
             lld-21
 
       - name: Provision isolated libxml2 compatibility runtime (no root)
