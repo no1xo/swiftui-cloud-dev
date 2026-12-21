@@ -301,12 +301,16 @@ extension FileConversationRepositoryTests {
         }
 
         XCTAssertEqual(try Data(contentsOf: fileURL), primaryBeforeFailure)
-        XCTAssertEqual(try await repository.conversation(id: original.id), original)
-        XCTAssertNil(try await repository.conversation(id: attempted.id))
+        let inMemoryOriginal = try await repository.conversation(id: original.id)
+        let inMemoryAttempted = try await repository.conversation(id: attempted.id)
+        XCTAssertEqual(inMemoryOriginal, original)
+        XCTAssertNil(inMemoryAttempted)
 
         let reopenedRepository = FileConversationRepository(fileURL: fileURL)
-        XCTAssertEqual(try await reopenedRepository.conversation(id: original.id), original)
-        XCTAssertNil(try await reopenedRepository.conversation(id: attempted.id))
+        let persistedOriginal = try await reopenedRepository.conversation(id: original.id)
+        let persistedAttempted = try await reopenedRepository.conversation(id: attempted.id)
+        XCTAssertEqual(persistedOriginal, original)
+        XCTAssertNil(persistedAttempted)
     }
 }
 
