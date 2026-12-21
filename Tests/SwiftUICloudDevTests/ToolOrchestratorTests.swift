@@ -207,7 +207,7 @@ final class ToolOrchestratorTests: XCTestCase {
         } catch is CancellationError {
             // Expected.
         } catch {
-            XCTFail("Unexpected error: \\(error)")
+            XCTFail("Unexpected error: \(error)")
         }
 
         await fulfillment(of: [executor.terminated], timeout: 2)
