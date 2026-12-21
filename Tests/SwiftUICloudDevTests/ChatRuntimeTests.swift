@@ -130,6 +130,51 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(stored?.messages.map(\.role), [.user])
     }
 
+    func testCriticalThermalTransitionCancelsActiveLocalInference() async throws {
+        let conversationID = UUID()
+        let engine = BlockingInferenceEngine()
+        let resources = MutableThermalResourceMonitor()
+        let profile = ModelRuntimeProfile(
+            weightsBytes: 1_000,
+            keyValueCacheBytes: 200,
+            computeBufferBytes: 100,
+            runtimeOverheadBytes: 100
+        )
+        let command = SendMessageCommand(
+            conversationID: conversationID,
+            prompt: "Run local inference",
+            model: .local(ModelDescriptor(
+                displayName: "Profiled model",
+                format: .gguf,
+                localPath: "/models/profiled.gguf",
+                runtimeProfile: profile
+            )),
+            configuration: .defaults
+        )
+        let runtime = ChatRuntime(
+            engine: engine,
+            conversations: InMemoryConversationRepository(),
+            resources: resources
+        )
+        let consumer = Task<ChatApplicationError?, Never> {
+            do {
+                for try await _ in runtime.send(command) {}
+                return nil
+            } catch let error as ChatApplicationError {
+                return error
+            } catch {
+                return nil
+            }
+        }
+
+        await fulfillment(of: [engine.started], timeout: 2)
+        resources.send(.critical)
+        await fulfillment(of: [engine.terminated], timeout: 2)
+
+        let result = await consumer.value
+        XCTAssertEqual(result, .resourcesUnavailable)
+    }
+
     func testRuntimeAllowsRemoteInferenceWhenDeviceThermalConditionIsCritical() async throws {
         let conversationID = UUID()
         let repository = InMemoryConversationRepository()
@@ -876,6 +921,33 @@ private struct FixedResourceMonitor: ResourceMonitoring {
             availableStorageBytes: 10_000_000_000,
             thermalCondition: condition
         )
+    }
+}
+
+private final class MutableThermalResourceMonitor: ResourceMonitoring, @unchecked Sendable {
+    private let continuation: AsyncStream<ResourceThermalCondition>.Continuation
+    private let changes: AsyncStream<ResourceThermalCondition>
+
+    init() {
+        let stream = AsyncStream.makeStream(of: ResourceThermalCondition.self)
+        continuation = stream.continuation
+        changes = stream.stream
+    }
+
+    func snapshot() async -> ResourceSnapshot {
+        ResourceSnapshot(
+            availableMemoryBytes: 1_000_000_000,
+            availableStorageBytes: 10_000_000_000,
+            thermalCondition: .nominal
+        )
+    }
+
+    func thermalStateChanges() -> AsyncStream<ResourceThermalCondition> {
+        changes
+    }
+
+    func send(_ condition: ResourceThermalCondition) {
+        continuation.yield(condition)
     }
 }
 

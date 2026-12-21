@@ -30,6 +30,7 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
     private enum TerminationReason: Equatable {
         case cancelled
         case deadline
+        case thermalPressure
     }
 
     init(
@@ -162,6 +163,9 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         requestID: UUID,
         continuation: AsyncThrowingStream<ChatEvent, Error>.Continuation
     ) async {
+        var thermalWatchTask: Task<Void, Never>?
+        defer { thermalWatchTask?.cancel() }
+
         do {
             try Task.checkCancellation()
             let resourceSnapshot = await resources.snapshot()
@@ -180,6 +184,21 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             }
 
             if case .local(let model) = command.model {
+                let thermalChanges = resources.thermalStateChanges()
+                thermalWatchTask = Task { [weak self] in
+                    for await condition in thermalChanges {
+                        guard ResourceThermalPolicy.shouldCancelActiveLocalInference(
+                            condition: condition
+                        ) else { continue }
+                        self?.terminate(
+                            conversationID: command.conversationID,
+                            requestID: requestID,
+                            reason: .thermalPressure
+                        )
+                        return
+                    }
+                }
+
                 let assessment = ModelResourceAssessment.evaluateInference(
                     runtimeProfile: model.runtimeProfile,
                     availableAppMemoryBytes: resourceSnapshot.availableMemoryBytes
@@ -424,6 +443,8 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
             return ChatApplicationError.deadlineExceeded
         case .cancelled:
             return CancellationError()
+        case .thermalPressure:
+            return ChatApplicationError.resourcesUnavailable
         case nil:
             break
         }

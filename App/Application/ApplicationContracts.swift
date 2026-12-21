@@ -17,6 +17,12 @@ enum ResourceWorkload: Sendable {
 /// Thermal restrictions protect on-device compute without unnecessarily
 /// blocking requests executed by a remote provider.
 enum ResourceThermalPolicy {
+    static func shouldCancelActiveLocalInference(
+        condition: ResourceThermalCondition
+    ) -> Bool {
+        condition == .critical
+    }
+
     static func allowsNewInference(
         workload: ResourceWorkload,
         condition: ResourceThermalCondition
@@ -66,6 +72,15 @@ protocol ConversationRepository: Sendable {
 
 protocol ResourceMonitoring: Sendable {
     func snapshot() async -> ResourceSnapshot
+    func thermalStateChanges() -> AsyncStream<ResourceThermalCondition>
+}
+
+extension ResourceMonitoring {
+    /// Existing monitors may omit change notifications; they still provide
+    /// a point-in-time snapshot and remain source-compatible.
+    func thermalStateChanges() -> AsyncStream<ResourceThermalCondition> {
+        AsyncStream { $0.finish() }
+    }
 }
 
 struct SendMessageCommand: Equatable, Sendable {

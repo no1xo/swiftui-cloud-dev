@@ -30,6 +30,14 @@ final class ResourceThermalPolicyTests: XCTestCase {
         }
     }
 
+    func testOnlyCriticalThermalStateCancelsActiveLocalInference() {
+        XCTAssertFalse(ResourceThermalPolicy.shouldCancelActiveLocalInference(condition: .nominal))
+        XCTAssertFalse(ResourceThermalPolicy.shouldCancelActiveLocalInference(condition: .fair))
+        XCTAssertFalse(ResourceThermalPolicy.shouldCancelActiveLocalInference(condition: .serious))
+        XCTAssertTrue(ResourceThermalPolicy.shouldCancelActiveLocalInference(condition: .critical))
+        XCTAssertFalse(ResourceThermalPolicy.shouldCancelActiveLocalInference(condition: .unknown))
+    }
+
     func testRemoteInferenceIsNotBlockedByLocalThermalAdmissionPolicy() {
         for condition in [
             ResourceThermalCondition.nominal,

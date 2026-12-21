@@ -9,6 +9,7 @@ struct IOSResourceMonitor: ResourceMonitoring {
     private let storageProvider: @Sendable () -> UInt64?
     private let thermalProvider: @Sendable () -> ResourceThermalCondition
     private let lowPowerModeProvider: @Sendable () -> Bool
+    private let thermalChangesProvider: @Sendable () -> AsyncStream<ResourceThermalCondition>
 
     init(
         memoryProvider: @escaping @Sendable () -> UInt64? = {
@@ -22,12 +23,20 @@ struct IOSResourceMonitor: ResourceMonitoring {
         },
         lowPowerModeProvider: @escaping @Sendable () -> Bool = {
             ProcessInfo.processInfo.isLowPowerModeEnabled
+        },
+        thermalChangesProvider: @escaping @Sendable () -> AsyncStream<ResourceThermalCondition> = {
+            Self.observeThermalChanges()
         }
     ) {
         self.memoryProvider = memoryProvider
         self.storageProvider = storageProvider
         self.thermalProvider = thermalProvider
         self.lowPowerModeProvider = lowPowerModeProvider
+        self.thermalChangesProvider = thermalChangesProvider
+    }
+
+    func thermalStateChanges() -> AsyncStream<ResourceThermalCondition> {
+        thermalChangesProvider()
     }
 
     func snapshot() async -> ResourceSnapshot {
@@ -59,6 +68,24 @@ struct IOSResourceMonitor: ResourceMonitoring {
             return nil
         }
         return UInt64(capacity)
+    }
+
+    /// Emits thermal-state transitions from the public ProcessInfo notification.
+    /// The observer is removed as soon as the consumer cancels its stream.
+    private static func observeThermalChanges() -> AsyncStream<ResourceThermalCondition> {
+        AsyncStream { continuation in
+            let center = NotificationCenter.default
+            let observer = center.addObserver(
+                forName: ProcessInfo.thermalStateDidChangeNotification,
+                object: nil,
+                queue: nil
+            ) { _ in
+                continuation.yield(readThermalCondition())
+            }
+            continuation.onTermination = { @Sendable _ in
+                center.removeObserver(observer)
+            }
+        }
     }
 
     private static func readThermalCondition() -> ResourceThermalCondition {

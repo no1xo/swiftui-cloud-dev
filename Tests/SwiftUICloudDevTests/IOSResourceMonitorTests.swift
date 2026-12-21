@@ -34,6 +34,29 @@ final class IOSResourceMonitorTests: XCTestCase {
         XCTAssertFalse(snapshot.isLowPowerModeEnabled)
     }
 
+    func testThermalStateChangesAreForwardedFromInjectedProvider() async {
+        let monitor = IOSResourceMonitor(
+            memoryProvider: { 1_000 },
+            storageProvider: { 2_000 },
+            thermalProvider: { .nominal },
+            lowPowerModeProvider: { false },
+            thermalChangesProvider: {
+                AsyncStream { continuation in
+                    continuation.yield(.serious)
+                    continuation.yield(.critical)
+                    continuation.finish()
+                }
+            }
+        )
+
+        var changes: [ResourceThermalCondition] = []
+        for await condition in monitor.thermalStateChanges() {
+            changes.append(condition)
+        }
+
+        XCTAssertEqual(changes, [.serious, .critical])
+    }
+
     func testCriticalThermalConditionIsPreserved() async {
         let monitor = IOSResourceMonitor(
             memoryProvider: { 1_000 },
