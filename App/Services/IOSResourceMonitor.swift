@@ -82,6 +82,9 @@ struct IOSResourceMonitor: ResourceMonitoring {
             ) { _ in
                 continuation.yield(readThermalCondition())
             }
+            // Seed the stream with the current state so an already-hot device
+            // cannot begin inference without the thermal watcher knowing it.
+            continuation.yield(readThermalCondition())
             continuation.onTermination = { @Sendable _ in
                 center.removeObserver(observer)
             }
