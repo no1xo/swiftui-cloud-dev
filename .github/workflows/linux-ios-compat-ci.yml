@@ -51,7 +51,8 @@ jobs:
             pkg-config \
             python3-venv \
             clang-21 \
-            lld-21
+            lld-21 \\
+            debian-archive-keyring
 
       - name: Provision isolated libxml2 compatibility runtime (no root)
         shell: bash
@@ -60,7 +61,7 @@ jobs:
           set -euo pipefail
           APT_ROOT="$RUNNER_TEMP/isim-apt-state"
           mkdir -p "$APT_ROOT/lists/partial" "$APT_ROOT/cache/archives/partial"
-          printf 'deb [arch=amd64] https://deb.debian.org/debian trixie main\n' > "$APT_ROOT/debian.list"
+          printf 'deb [arch=amd64 signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main\n' > "$APT_ROOT/debian.list"
           APT_OPTIONS=(
             -o "Dir::State::lists=$APT_ROOT/lists"
             -o "Dir::Cache=$APT_ROOT/cache"
