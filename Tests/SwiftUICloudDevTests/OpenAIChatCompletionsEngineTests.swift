@@ -178,6 +178,56 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         }
     }
 
+    private func assertHTTPFailure(
+        statusCode: Int,
+        headers: [String: String] = [:],
+        expected: InferenceEngineError
+    ) async {
+        let selectedConnection = connection()
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: StubOpenAIStreamingTransport([
+                .response(statusCode: statusCode, headers: headers)
+            ])
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(selectedConnection)) {}
+            XCTFail("Expected HTTP failure for status \(statusCode)")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, expected)
+        }
+    }
+
+    func testMapsMissingModelResponseToProviderNeutralError() async {
+        await assertHTTPFailure(statusCode: 404, expected: .modelNotFound)
+    }
+
+    func testMapsRateLimitAndAcceptsBoundedRetryAfter() async {
+        await assertHTTPFailure(
+            statusCode: 429,
+            headers: ["retry-after": "45"],
+            expected: .rateLimited(retryAfter: InferenceRetryAfter(seconds: 45))
+        )
+    }
+
+    func testRejectsOutOfRangeRateLimitRetryAfterHint() async {
+        await assertHTTPFailure(
+            statusCode: 429,
+            headers: ["retry-after": "301"],
+            expected: .rateLimited(retryAfter: nil)
+        )
+    }
+
+    func testMapsServiceUnavailableAndAcceptsBoundedRetryAfter() async {
+        await assertHTTPFailure(
+            statusCode: 503,
+            headers: ["retry-after": "120"],
+            expected: .serviceUnavailable(retryAfter: InferenceRetryAfter(seconds: 120))
+        )
+    }
+
     func testMapsAuthenticationFailureToProviderNeutralError() async {
         let selectedConnection = connection()
         let transport = StubOpenAIStreamingTransport([
