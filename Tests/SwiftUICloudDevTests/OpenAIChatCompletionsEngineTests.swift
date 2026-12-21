@@ -141,7 +141,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
     func testSupportedImageAttachmentIsEncodedAsBase64DataURL() async throws {
         let selectedConnection = connection()
         let attachment = ChatAttachment(
-            fileName: "photo.png",
+            fileName: "private-case-notes-photo.png",
             mimeType: "image/png",
             kind: .image,
             data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
@@ -189,6 +189,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         XCTAssertEqual(parts.last?["type"] as? String, "image_url")
         let image = try XCTUnwrap(parts.last?["image_url"] as? [String: Any])
         XCTAssertEqual(image["url"] as? String, "data:image/png;base64,iVBORw0KGgo=")
+        XCTAssertFalse(String(decoding: body, as: UTF8.self).contains("private-case-notes-photo.png"))
     }
 
     func testUnknownImageCapabilityFailsClosedBeforeTransport() async {
