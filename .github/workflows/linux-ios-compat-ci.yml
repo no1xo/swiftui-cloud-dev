@@ -145,6 +145,7 @@ jobs:
           mkdir -p "$ISIM_LLVM_BIN"
           ln -sfn "$LLVM_NM" "$ISIM_LLVM_BIN/llvm-nm"
           echo "$ISIM_LLVM_BIN" >> "$GITHUB_PATH"
+          export PATH="$ISIM_LLVM_BIN:$PATH"
           llvm-nm --version
           CLANG_MAJOR="$(clang --version | sed -nE '1s/.*clang version ([0-9]+).*/\1/p')"
           if [[ -z "$CLANG_MAJOR" || "$CLANG_MAJOR" -lt 21 ]]; then
