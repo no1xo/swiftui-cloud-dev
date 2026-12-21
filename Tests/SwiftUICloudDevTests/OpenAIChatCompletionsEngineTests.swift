@@ -117,6 +117,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         let body = try XCTUnwrap(sent.httpBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(json["stream"] as? Bool, true)
+        XCTAssertNil(json["max_completion_tokens"])
         XCTAssertFalse(String(decoding: body, as: UTF8.self).contains("secret-do-not-log"))
     }
 
