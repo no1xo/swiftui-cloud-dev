@@ -27,10 +27,8 @@ concurrency:
 jobs:
   audit:
     name: SBOM and dependency security audit
-    # The audit uses the self-hosted Kali runner. Trigger it only when
-    # dependency metadata, policy, or workflow definitions change; ordinary
-    # source/test commits are covered by Linux Core CI and do not queue a second job.
-    runs-on: [self-hosted, linux, x64, kali]
+    # Run dependency and workflow audits on GitHub-hosted Ubuntu only.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:

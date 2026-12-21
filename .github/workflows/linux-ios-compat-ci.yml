@@ -20,8 +20,8 @@ concurrency:
 
 jobs:
   isim-compatibility:
-    name: Build and test with isim 0.36.0 (self-hosted Kali)
-    runs-on: [self-hosted, linux, x64, kali]
+    name: Build and test with isim 0.36.0 (GitHub-hosted Ubuntu 26.04)
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
 
     steps:
@@ -30,6 +30,28 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      - name: Install isim runtime dependencies on GitHub-hosted Ubuntu
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \\
+            adwaita-icon-theme \\
+            libadwaita-1-0 \\
+            libfontconfig1 \\
+            libfreetype6 \\
+            libsdl3-0 \\
+            libcairo2 \\
+            libpango-1.0-0 \\
+            librsvg2-2 \\
+            libgdk-pixbuf-2.0-0 \\
+            imagemagick \\
+            pkg-config \\
+            python3-venv \\
+            clang-21 \\
+            lld-21
 
       - name: Provision isolated libxml2 compatibility runtime (no root)
         shell: bash
@@ -85,7 +107,7 @@ jobs:
           echo "Isolated LLVM Mach-O linker: $LD64_LLD"
           echo "Isolated libxml2 runtime and linker path: $LIBXML_DIRS"
 
-      - name: Preflight self-hosted Kali runner without system changes
+      - name: Preflight GitHub-hosted Ubuntu 26.04 runner
         shell: bash
         run: |
           set -euo pipefail
@@ -161,7 +183,7 @@ jobs:
           "$TOOLCHAIN_DIR/usr/bin/swift" --version
           "$TOOLCHAIN_DIR/usr/bin/swift" --version | grep -F "Swift version 6.2.4"
 
-      - name: Build pinned XcodeGen from source on self-hosted Kali
+      - name: Build pinned XcodeGen from source on GitHub-hosted Ubuntu
         shell: bash
         timeout-minutes: 12
         run: |

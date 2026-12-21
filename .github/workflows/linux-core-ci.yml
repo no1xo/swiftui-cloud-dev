@@ -34,8 +34,8 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: SwiftPM build and tests (kali / Swift 6.4.3)
-    runs-on: [self-hosted, linux, x64, kali]
+    name: SwiftPM build and tests (GitHub-hosted Ubuntu 24.04 / Swift 6.4.3)
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     steps:
@@ -86,7 +86,7 @@ jobs:
           grep -F "Swift version 6.4.3" "$RUNNER_TEMP/swift-version.txt"
           echo "$(dirname "$(command -v swift)")" >> "$GITHUB_PATH"
 
-          # Kali rolling ships the newer libxml2 ABI (SONAME .so.16).
+          # The hosted Ubuntu image may ship a newer libxml2 ABI (SONAME .so.16).
           # This SwiftPM binary needs the compatible .so.2 ABI, so obtain
           # Debian trixie's libxml2 package in an isolated temporary APT state.
           # Nothing is installed system-wide and no root privileges are used.
