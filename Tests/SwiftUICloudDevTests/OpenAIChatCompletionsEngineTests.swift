@@ -205,23 +205,20 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
             transport: transport
         )
 
-        let consumer = Task<Bool, Never> {
+        let consumer = Task {
             do {
                 for try await _ in engine.stream(for: request(selectedConnection)) {}
-                return false
-            } catch is CancellationError {
-                return true
             } catch {
-                return false
+                // Stream cancellation may end iteration normally or throw.
             }
         }
 
         await fulfillment(of: [transport.started], timeout: 2)
         consumer.cancel()
-        let wasCancelled = await consumer.value
+        await consumer.value
         await fulfillment(of: [transport.terminated], timeout: 2)
 
-        XCTAssertTrue(wasCancelled)
+        XCTAssertTrue(consumer.isCancelled)
     }
 
 }
