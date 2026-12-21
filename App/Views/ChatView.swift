@@ -308,11 +308,14 @@ struct ChatView: View {
                     Button {
                         Task { await refreshModels() }
                     } label: {
-                        if isLoadingModels {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "arrow.clockwise")
+                        Group {
+                            if isLoadingModels {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                            }
                         }
+                        .frame(minWidth: 44, minHeight: 44)
                     }
                     .disabled(isLoadingModels || isSending || selectedConnection == nil)
                     .accessibilityLabel("Modelleri yenile")
@@ -383,13 +386,15 @@ struct ChatView: View {
                     .accessibilityIdentifier("chat.messageComposer")
 
                 Button(action: sendMessage) {
-                    if isSending {
-                        ProgressView()
-                            .frame(minWidth: 44, minHeight: 44)
-                    } else {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.title2)
+                    Group {
+                        if isSending {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.up.circle.fill")
+                                .font(.title2)
+                        }
                     }
+                    .frame(minWidth: 44, minHeight: 44)
                 }
                 .disabled(isSending || pendingCloudSend != nil
                           || (draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draftAttachments.isEmpty)
