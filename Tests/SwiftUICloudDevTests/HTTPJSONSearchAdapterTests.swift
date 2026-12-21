@@ -188,7 +188,7 @@ extension HTTPJSONSearchAdapterTests {
             arguments: .object(["query": .string("Swift concurrency")])
         )
 
-        let result = await tool.execute(call)
+        let result = try await tool.execute(call)
 
         XCTAssertEqual(result.callID, call.callID)
         XCTAssertFalse(result.isError)
@@ -213,7 +213,7 @@ extension HTTPJSONSearchAdapterTests {
             arguments: .object(["query": .string("test")])
         )
 
-        let result = await tool.execute(call)
+        let result = try await tool.execute(call)
 
         XCTAssertEqual(result.callID, call.callID)
         XCTAssertTrue(result.isError)
