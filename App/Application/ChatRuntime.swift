@@ -236,6 +236,10 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                 }
                 response.append(round.text)
 
+                guard round.finishReason != .length else {
+                    throw ChatApplicationError.responseTruncated
+                }
+
                 guard !round.toolCalls.isEmpty else {
                     guard round.finishReason != .toolCalls else {
                         throw ChatApplicationError.toolExecutionFailed
