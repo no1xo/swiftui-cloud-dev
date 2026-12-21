@@ -51,7 +51,7 @@ jobs:
             pkg-config \
             python3-venv \
             clang-21 \
-            lld-21 \\
+            lld-21 \
             debian-archive-keyring
 
       - name: Provision isolated libxml2 compatibility runtime (no root)
