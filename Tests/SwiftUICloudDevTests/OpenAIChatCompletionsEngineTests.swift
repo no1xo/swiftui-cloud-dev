@@ -188,7 +188,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         XCTAssertEqual(parts.first?["type"] as? String, "text")
         XCTAssertEqual(parts.last?["type"] as? String, "image_url")
         let image = try XCTUnwrap(parts.last?["image_url"] as? [String: Any])
-        XCTAssertEqual(image["url"] as? String, "data:image/png;base64,AQID")
+        XCTAssertEqual(image["url"] as? String, "data:image/png;base64,iVBORw0KGgo=")
     }
 
     func testUnknownImageCapabilityFailsClosedBeforeTransport() async {
