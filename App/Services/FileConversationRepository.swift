@@ -27,6 +27,39 @@ actor FileConversationRepository: ConversationRepository {
     private var loadedRecords: [UUID: Conversation]?
     private static let maximumArchiveBytes = 64 * 1_024 * 1_024
 
+    private var backupURL: URL {
+        fileURL.appendingPathExtension("backup")
+    }
+
+    /// Explicitly restores the last known-good archive. Recovery is never automatic.
+    func restoreLastKnownGoodBackup() async throws {
+        guard FileManager.default.fileExists(atPath: backupURL.path) else {
+            throw PersistenceError.backupUnavailable
+        }
+
+        let backupData: Data
+        let restoredRecords: [UUID: Conversation]
+        do {
+            backupData = try Data(contentsOf: backupURL)
+            restoredRecords = try Self.decodeArchive(backupData)
+        } catch let error as PersistenceError {
+            throw error
+        } catch {
+            throw PersistenceError.readFailed
+        }
+
+        do {
+            try FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try backupData.write(to: fileURL, options: .atomic)
+            loadedRecords = restoredRecords
+        } catch {
+            throw PersistenceError.writeFailed
+        }
+    }
+
     /// Returns a validated, deterministic archive suitable for user-initiated export.
     func exportArchive() async throws -> Data {
         try loadIfNeeded()
