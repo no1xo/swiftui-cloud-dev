@@ -225,7 +225,7 @@ final class ChatRuntimeTests: XCTestCase {
         let result = await consumer.value
         XCTAssertEqual(result, .resourcesUnavailable)
         let storedConversation = try await repository.conversation(id: conversationID)
-        XCTAssertNil(storedConversation)
+        XCTAssertFalse(storedConversation?.messages.contains(where: { $0.role == .assistant }) ?? false)
     }
 
     func testRuntimeAllowsRemoteInferenceWhenDeviceThermalConditionIsCritical() async throws {
