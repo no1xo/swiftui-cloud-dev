@@ -166,19 +166,23 @@ Acceptance:
 Tasks:
 - Integrate chat, model management, provider profiles, tools, diagnostics, and settings.
 - Complete privacy/terms/consent flows and data lifecycle controls.
-- Run accessibility, localization, crash, performance, and App Store readiness checks.
+- Run accessibility, localization, crash, and performance hardening checks; App Store submission and StoreKit/licensing remain out of scope.
+- After automated gates pass, build and validate an unsigned arm64 iOS device IPA (bundle ID, iOS minimum, platform, architecture, and bundled privacy manifest); retain the IPA, SHA-256 checksum, and build metadata as a short-lived CI artifact. Never place Apple credentials, provisioning profiles, or pairing files in CI or the repository.
+- Document the approved Linux + iloader + SideStore installation path. Physical-device acceptance remains deferred to P11.
 - Automate dashboard navigation to chat, provider connections, web search, and privacy; automate both nested privacy-management routes with a dedicated iOS UI-test scheme. Keep UI tests out of the default scheme used by Linux isim CI.
 - Bound Simulator UI-test and install/launch steps with explicit step timeouts; retain the existing job-level timeout as an outer guard.
 
 Acceptance:
-- Full critical user journeys pass on supported physical devices.
+- Automated critical journeys and Simulator smoke pass; physical-device critical journeys are explicitly deferred to P11.
+- The unsigned arm64 IPA is structurally valid, contains the expected app bundle and privacy manifest, and is downloadable with a SHA-256 checksum.
 - Privacy disclosures match actual data flows.
 - No unresolved critical/high security or license issue.
-- Release checklist and rollback plan approved.
+- Non-App-Store release/install checklist and rollback plan are documented; App Store submission is not a target.
 
 ## Current implementation status
 
-The CI/toolchain baseline, machine-readable XcodeGen SBOM record, and automated dependency/workflow audits are verified. Parent HEAD `513213f` passed Linux isim run `50901168566` and Supply Chain Security run `50901168664`. Exact macOS/Xcode run `50901168665`, attempt 2/job `157136550460`, passed static analysis but failed all five dashboard/privacy UI tests. The XCTest hierarchy showed that the dashboard's AI navigation links are below the initially visible portion of a three-page scrolling List; the controls were absent from the accessibility tree until scrolling. PrivacyInfo validation, Simulator install/launch, and screenshot upload were skipped. This supersedes the earlier diagnosis that identifier placement alone was the remaining issue. The test helper now scrolls until the target identifier or visible label is both present and hittable; exact-commit CI validation is pending. Hosted-runner reproducibility and fixed simulator selection remain documented limitations. The application has foundational provider, credential, attachment, tool-contract, and search components, plus an initial ChatRuntime/composition-root implementation. The runtime is not yet production-complete. P9 accessibility coverage includes explicit labels/identifiers and six additional 44×44 pt targets; full Dynamic Type, iPad layout, and human VoiceOver acceptance remain open. Local inference thermal-transition handling is being hardened so a buffered initial critical condition is consumed before conversation persistence or engine execution; exact-commit CI evidence is pending. Real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, and a production-ready authenticated local server remain future work, not delivered capabilities.
+The CI/toolchain baseline, machine-readable XcodeGen SBOM record, and automated dependency/workflow audits are verified. Current branch HEAD `c419de1080d3b2f3e8996f39d04b187cd6f866fd` passed Linux isim run `50907631660` and macOS/Xcode run `50907631458`; the macOS run completed static analysis, combined unit/dashboard/privacy UI tests, bundled PrivacyInfo validation, Simulator install/launch, and screenshot artifact upload. Artifact `ios-simulator-screenshot` from run `50907631458` expires 2026-12-28. The dashboard UI-test scrolling correction is verified on this exact commit. Hosted-runner reproducibility and fixed simulator selection remain documented limitations. The application has foundational provider, credential, attachment, tool-contract, and search components, plus an initial ChatRuntime/composition-root implementation; the runtime is not yet production-complete. P9 accessibility coverage includes explicit labels/identifiers and six additional 44×44 pt targets; full Dynamic Type, iPad layout, and human VoiceOver acceptance remain open. Full Stage 3 acceptance remains open. Real GGUF/MLX inference adapters, complete conversation persistence/context management, an MCP client, and a production-ready authenticated local server remain future work, not delivered capabilities. The next bounded P9 deliverable is a credential-free unsigned arm64 IPA export and verified Linux/SideStore install path. No iOS 27 physical-device compatibility claim is made until P11.
+
 
 
 ### CI execution optimization (2026-12-22)

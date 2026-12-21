@@ -11,6 +11,7 @@ on:
       - "Package.swift"
       - "Package.resolved"
       - "*.xcconfig"
+      - "docs/**"
       - ".github/workflows/ios-ci.yml"
   pull_request:
     branches:
@@ -215,5 +216,74 @@ jobs:
         with:
           name: ios-simulator-screenshot
           path: ${{ runner.temp }}/SwiftUICloudDev-Simulator.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build and validate unsigned arm64 iOS device app
+        shell: bash
+        run: |
+          set -euo pipefail
+          DERIVED_DATA="$RUNNER_TEMP/DeviceDerivedData"
+          DEVICE_PRODUCTS="$DERIVED_DATA/Build/Products/Release-iphoneos"
+          xcodebuild build \
+            -project SwiftUICloudDev.xcodeproj \
+            -scheme SwiftUICloudDev \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          APP_PATH="$DEVICE_PRODUCTS/SwiftUICloudDev.app"
+          test -d "$APP_PATH"
+          INFO_PLIST="$APP_PATH/Info.plist"
+          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO_PLIST")"
+          MINIMUM_IOS="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$INFO_PLIST")"
+          PLATFORM="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$INFO_PLIST")"
+          EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$INFO_PLIST")"
+          ARCHS="$(lipo -archs "$APP_PATH/$EXECUTABLE")"
+          [[ "$BUNDLE_ID" == "com.no1xo.SwiftUICloudDev" ]]
+          [[ "$MINIMUM_IOS" == "17.0" ]]
+          [[ "$PLATFORM" == "iPhoneOS" ]]
+          case " $ARCHS " in *" arm64 "*) ;; *) echo "arm64 slice missing: $ARCHS"; exit 1 ;; esac
+          test -f "$APP_PATH/PrivacyInfo.xcprivacy"
+          plutil -lint "$APP_PATH/PrivacyInfo.xcprivacy"
+          if find "$APP_PATH" -name embedded.mobileprovision -print -quit | grep -q .; then
+            echo "Unexpected embedded provisioning profile in unsigned IPA input."
+            exit 1
+          fi
+          echo "Validated $BUNDLE_ID; iOS $MINIMUM_IOS; $PLATFORM; $ARCHS"
+
+      - name: Package and verify unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/DeviceDerivedData/Build/Products/Release-iphoneos/SwiftUICloudDev.app"
+          PACKAGE_ROOT="$RUNNER_TEMP/ipa-package"
+          ARTIFACT_DIR="$RUNNER_TEMP/ios-device-ipa"
+          IPA_PATH="$ARTIFACT_DIR/SwiftUICloudDev-unsigned.ipa"
+          mkdir -p "$PACKAGE_ROOT/Payload" "$ARTIFACT_DIR"
+          ditto "$APP_PATH" "$PACKAGE_ROOT/Payload/SwiftUICloudDev.app"
+          (cd "$PACKAGE_ROOT" && /usr/bin/zip -qry "$IPA_PATH" Payload)
+          /usr/bin/unzip -tq "$IPA_PATH"
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx "Payload/SwiftUICloudDev.app/Info.plist"
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx "Payload/SwiftUICloudDev.app/PrivacyInfo.xcprivacy"
+          shasum -a 256 "$IPA_PATH" > "$ARTIFACT_DIR/SHA256SUMS"
+          {
+            echo "Artifact: SwiftUICloudDev-unsigned.ipa"
+            echo "Commit: $GITHUB_SHA"
+            echo "Bundle ID: com.no1xo.SwiftUICloudDev"
+            echo "Minimum iOS: 17.0"
+            echo "Platform: iPhoneOS"
+            echo "Architecture: arm64"
+            echo "Signing: intentionally unsigned; sign locally with SideStore/Apple Account"
+          } > "$ARTIFACT_DIR/BUILD-INFO.txt"
+          ls -lh "$ARTIFACT_DIR"
+
+      - name: Upload unsigned iOS device IPA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-device-ipa-unsigned
+          path: ${{ runner.temp }}/ios-device-ipa/*
           if-no-files-found: error
           retention-days: 7
