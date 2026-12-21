@@ -20,6 +20,7 @@ actor FileConversationRepository: ConversationRepository {
         case writeFailed
         case importWouldOverwriteExistingData
         case archiveTooLarge
+        case backupUnavailable
     }
 
     private let fileURL: URL
@@ -119,6 +120,15 @@ actor FileConversationRepository: ConversationRepository {
                 at: directory,
                 withIntermediateDirectories: true
             )
+
+            // Rotate only a fully validated primary archive. The backup write is
+            // atomic and must finish before the primary archive is replaced.
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                let currentData = try Data(contentsOf: fileURL)
+                _ = try Self.decodeArchive(currentData)
+                try currentData.write(to: backupURL, options: .atomic)
+            }
+
             try data.write(to: fileURL, options: .atomic)
         } catch let error as PersistenceError {
             throw error
