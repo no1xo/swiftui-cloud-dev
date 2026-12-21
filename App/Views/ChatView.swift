@@ -20,7 +20,10 @@ struct ChatView: View {
     @State private var latestUsage: InferenceUsage?
 
     private let credentialStore = KeychainCredentialStore()
-    private let conversations = FileConversationRepository(fileURL: Self.conversationArchiveURL())
+    private let conversations = SQLiteConversationRepository(
+        databaseURL: Self.conversationDatabaseURL(),
+        legacyArchiveURL: Self.conversationArchiveURL()
+    )
     private let resources = IOSResourceMonitor()
 
     private var selectedConnection: ProviderConnection? {
@@ -391,6 +394,13 @@ struct ChatView: View {
         messages = []
         latestUsage = nil
         errorMessage = nil
+    }
+
+    private static func conversationDatabaseURL() -> URL {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return root.appendingPathComponent("SwiftUICloudDev", isDirectory: true)
+            .appendingPathComponent("conversations.sqlite")
     }
 
     private static func conversationArchiveURL() -> URL {

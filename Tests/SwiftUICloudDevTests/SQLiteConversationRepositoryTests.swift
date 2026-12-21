@@ -300,6 +300,38 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         XCTAssertEqual(retained, existing)
     }
 
+    func testConcurrentRepositoriesInitializeLegacyArchiveExactlyOnce() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+        let legacyURL = databaseURL.deletingLastPathComponent()
+            .appendingPathComponent("conversations.json")
+
+        let legacyRepository = FileConversationRepository(fileURL: legacyURL)
+        let first = makeConversation(title: "Concurrent legacy first", seconds: 10)
+        let second = makeConversation(title: "Concurrent legacy second", seconds: 20)
+        try await legacyRepository.save(first)
+        try await legacyRepository.save(second)
+
+        let firstRepository = SQLiteConversationRepository(
+            databaseURL: databaseURL,
+            legacyArchiveURL: legacyURL
+        )
+        let secondRepository = SQLiteConversationRepository(
+            databaseURL: databaseURL,
+            legacyArchiveURL: legacyURL
+        )
+        async let firstSummaries = firstRepository.summaries()
+        async let secondSummaries = secondRepository.summaries()
+        let (firstResult, secondResult) = try await (firstSummaries, secondSummaries)
+
+        XCTAssertEqual(firstResult.count, 2)
+        XCTAssertEqual(secondResult.count, 2)
+        let firstArchive = try await firstRepository.exportArchive()
+        let secondArchive = try await secondRepository.exportArchive()
+        XCTAssertEqual(firstArchive, secondArchive)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacyURL.path))
+    }
+
     func testDeleteInvalidatesRecoveryBackupAndRestoreCannotResurrectDeletedConversation() async throws {
         let databaseURL = temporaryDatabaseURL()
         defer { removeTemporaryDirectory(for: databaseURL) }
@@ -336,6 +368,24 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
         let integrity = try await repository.integrityCheck()
         XCTAssertTrue(integrity)
     }
+
+    #if os(iOS)
+    func testStoreDirectoryUsesProtectedFileClass() async throws {
+        let databaseURL = temporaryDatabaseURL()
+        defer { removeTemporaryDirectory(for: databaseURL) }
+
+        let repository = SQLiteConversationRepository(databaseURL: databaseURL)
+        _ = try await repository.summaries()
+
+        let attributes = try FileManager.default.attributesOfItem(
+            atPath: databaseURL.deletingLastPathComponent().path
+        )
+        XCTAssertEqual(
+            attributes[.protectionKey] as? FileProtectionType,
+            .completeUntilFirstUserAuthentication
+        )
+    }
+    #endif
 
     private func makeConversation(
         id: UUID = UUID(),

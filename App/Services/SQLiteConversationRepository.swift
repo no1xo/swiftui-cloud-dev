@@ -512,18 +512,31 @@ actor SQLiteConversationRepository: ConversationRepository {
             prevalidatedLegacyData = data
         }
 
+        let storeDirectory = storeURL.deletingLastPathComponent()
         try fileManager.createDirectory(
-            at: storeURL.deletingLastPathComponent(),
+            at: storeDirectory,
             withIntermediateDirectories: true
         )
+        #if os(iOS)
+        do {
+            try fileManager.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: storeDirectory.path
+            )
+        } catch {
+            throw SQLiteConversationRepositoryError.storeUnavailable
+        }
+        #endif
         let newConnection = try SQLiteConnection(url: storeURL)
         do {
             try Self.migrate(newConnection)
-            let migrationState = try metadataValue(
-                "legacy_archive_migration",
-                using: newConnection
-            )
-            if migrationState != "complete" {
+            try newConnection.withTransaction {
+                let migrationState = try metadataValue(
+                    "legacy_archive_migration",
+                    using: newConnection
+                )
+                guard migrationState != "complete" else { return }
+
                 let legacyData: Data?
                 if let prevalidatedLegacyData {
                     legacyData = prevalidatedLegacyData
@@ -546,49 +559,32 @@ actor SQLiteConversationRepository: ConversationRepository {
                         $0.id.uuidString < $1.id.uuidString
                     }
                     if existing.isEmpty {
-                        try newConnection.withTransaction {
-                            for conversation in expected {
-                                try insertConversationRow(conversation, into: newConnection)
-                                for (ordinal, message) in conversation.messages.enumerated() {
-                                    try insertMessage(
-                                        message,
-                                        conversationID: conversation.id,
-                                        ordinal: ordinal,
-                                        into: newConnection
-                                    )
-                                }
+                        for conversation in expected {
+                            try insertConversationRow(conversation, into: newConnection)
+                            for (ordinal, message) in conversation.messages.enumerated() {
+                                try insertMessage(
+                                    message,
+                                    conversationID: conversation.id,
+                                    ordinal: ordinal,
+                                    into: newConnection
+                                )
                             }
-                            let migrated = try allConversations(using: newConnection)
-                            guard migrated == expected else {
-                                throw SQLiteConversationRepositoryError.legacyMigrationVerificationFailed
-                            }
-                            try setMetadata(
-                                "legacy_archive_migration",
-                                value: "complete",
-                                using: newConnection
-                            )
                         }
-                    } else {
-                        guard existing == expected else {
-                            throw SQLiteConversationRepositoryError.legacyMigrationConflict
-                        }
-                        try newConnection.withTransaction {
-                            try setMetadata(
-                                "legacy_archive_migration",
-                                value: "complete",
-                                using: newConnection
-                            )
-                        }
+                    } else if existing != expected {
+                        throw SQLiteConversationRepositoryError.legacyMigrationConflict
                     }
-                } else {
-                    try newConnection.withTransaction {
-                        try setMetadata(
-                            "legacy_archive_migration",
-                            value: "complete",
-                            using: newConnection
-                        )
+
+                    let migrated = try allConversations(using: newConnection)
+                    guard migrated == expected else {
+                        throw SQLiteConversationRepositoryError.legacyMigrationVerificationFailed
                     }
                 }
+
+                try setMetadata(
+                    "legacy_archive_migration",
+                    value: "complete",
+                    using: newConnection
+                )
             }
 
             connection = newConnection
@@ -643,7 +639,10 @@ actor SQLiteConversationRepository: ConversationRepository {
             do {
                 try FileManager.default.removeItem(at: url)
             } catch {
-                throw SQLiteConversationRepositoryError.legacyCleanupFailed
+                // Another repository instance may have completed the same cleanup.
+                guard !FileManager.default.fileExists(atPath: url.path) else {
+                    throw SQLiteConversationRepositoryError.legacyCleanupFailed
+                }
             }
         }
     }
@@ -697,16 +696,14 @@ actor SQLiteConversationRepository: ConversationRepository {
     }
 
     private static func migrate(_ connection: SQLiteConnection) throws {
-        var version = try connection.scalarInt("PRAGMA user_version")
-        if version == 0 {
-            try connection.withTransaction {
+        try connection.withTransaction {
+            var version = try connection.scalarInt("PRAGMA user_version")
+            if version == 0 {
                 try Self.createVersionOneSchema(in: connection)
                 try connection.execute("PRAGMA user_version = 1")
+                version = 1
             }
-            version = 1
-        }
-        if version == 1 {
-            try connection.withTransaction {
+            if version == 1 {
                 try connection.execute(
                     "ALTER TABLE messages ADD COLUMN ordinal INTEGER NOT NULL DEFAULT 0"
                 )
@@ -734,11 +731,9 @@ actor SQLiteConversationRepository: ConversationRepository {
                     "CREATE INDEX idx_conversations_updated_at ON conversations(updated_at DESC, id ASC)"
                 )
                 try connection.execute("PRAGMA user_version = 2")
+                version = 2
             }
-            version = 2
-        }
-        if version == 2 {
-            try connection.withTransaction {
+            if version == 2 {
                 try connection.execute(
                     """
                     CREATE TABLE repository_metadata (
@@ -748,11 +743,11 @@ actor SQLiteConversationRepository: ConversationRepository {
                     """
                 )
                 try connection.execute("PRAGMA user_version = 3")
+                version = 3
             }
-            version = 3
-        }
-        guard version == 3 else {
-            throw SQLiteConversationRepositoryError.unsupportedSchemaVersion(version)
+            guard version == 3 else {
+                throw SQLiteConversationRepositoryError.unsupportedSchemaVersion(version)
+            }
         }
     }
 
