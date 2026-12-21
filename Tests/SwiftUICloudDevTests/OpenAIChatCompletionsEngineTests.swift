@@ -484,4 +484,106 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
     }
 
+    private struct LlamaCppTestSettings {
+        let baseURL: String
+        let modelID: String
+        let apiKey: String
+
+        static func fromEnvironment() -> LlamaCppTestSettings? {
+            let environment = ProcessInfo.processInfo.environment
+            guard let baseURL = environment["LLAMA_CPP_TEST_BASE_URL"],
+                  let modelID = environment["LLAMA_CPP_TEST_MODEL"],
+                  let apiKey = environment["LLAMA_CPP_TEST_API_KEY"],
+                  !baseURL.isEmpty, !modelID.isEmpty, !apiKey.isEmpty else {
+                return nil
+            }
+            return LlamaCppTestSettings(baseURL: baseURL, modelID: modelID, apiKey: apiKey)
+        }
+    }
+
+    private func llamaCppInferenceRequest(
+        connection: ProviderConnection,
+        modelID: String
+    ) -> InferenceRequest {
+        InferenceRequest(
+            conversationID: UUID(),
+            model: .remote(
+                connectionID: connection.id,
+                provider: .openAICompatible,
+                modelID: modelID
+            ),
+            messages: [
+                InferenceMessage(role: .system, content: "You are a concise assistant. Answer directly."),
+                InferenceMessage(role: .user, content: "Reply with one short sentence confirming that the local inference server is working.")
+            ],
+            configuration: .defaults
+        )
+    }
+
+    func testLiveLlamaCppOpenAICompatibleStreamingAndUsage() async throws {
+        guard let settings = LlamaCppTestSettings.fromEnvironment() else {
+            throw XCTSkip("Set LLAMA_CPP_TEST_BASE_URL, LLAMA_CPP_TEST_MODEL and LLAMA_CPP_TEST_API_KEY to run the live llama.cpp integration test.")
+        }
+        let selectedConnection = ProviderConnection(
+            name: "llama.cpp CI provider",
+            provider: .openAICompatible,
+            baseURL: settings.baseURL,
+            credentialReference: "llama-cpp-ci-key"
+        )
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: settings.apiKey)
+        )
+
+        var streamedText = ""
+        var usage: InferenceUsage?
+        var finishReason: InferenceFinishReason?
+        for try await event in engine.stream(
+            for: llamaCppInferenceRequest(connection: selectedConnection, modelID: settings.modelID)
+        ) {
+            switch event {
+            case .textDelta(let fragment):
+                streamedText += fragment
+            case .usage(let value):
+                usage = value
+            case .completed(let reason):
+                finishReason = reason
+            case .toolCall:
+                XCTFail("A text-only integration prompt must not produce a tool call.")
+            }
+        }
+
+        XCTAssertFalse(streamedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        XCTAssertTrue(finishReason == .stop || finishReason == .length)
+        XCTAssertGreaterThan(usage?.inputTokens ?? 0, 0)
+        XCTAssertGreaterThan(usage?.outputTokens ?? 0, 0)
+    }
+
+    func testLiveLlamaCppOpenAICompatibleRejectsInvalidBearerToken() async throws {
+        guard let settings = LlamaCppTestSettings.fromEnvironment() else {
+            throw XCTSkip("Set LLAMA_CPP_TEST_BASE_URL, LLAMA_CPP_TEST_MODEL and LLAMA_CPP_TEST_API_KEY to run the live llama.cpp integration test.")
+        }
+        let selectedConnection = ProviderConnection(
+            name: "llama.cpp CI provider",
+            provider: .openAICompatible,
+            baseURL: settings.baseURL,
+            credentialReference: "llama-cpp-invalid-key"
+        )
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: settings.apiKey + "-invalid")
+        )
+
+        do {
+            for try await _ in engine.stream(
+                for: llamaCppInferenceRequest(connection: selectedConnection, modelID: settings.modelID)
+            ) {
+                XCTFail("The llama.cpp server must reject an invalid bearer token.")
+            }
+            XCTFail("Expected the live provider to reject invalid authentication.")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .authenticationRequired)
+        }
+    }
+
 }
