@@ -220,7 +220,8 @@ final class SQLiteConversationRepositoryTests: XCTestCase {
 
         XCTAssertEqual(migrated, expected)
         XCTAssertEqual(version, 3)
-        XCTAssertTrue(try await repository.integrityCheck())
+        let integrity = try await repository.integrityCheck()
+        XCTAssertTrue(integrity)
     }
 
     func testLegacyJSONArchiveMigratesOnceAndRemovesLegacyCopiesAfterVerification() async throws {
