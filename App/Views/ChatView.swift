@@ -12,6 +12,7 @@ struct ChatView: View {
     @State private var messages: [ConversationMessage] = []
     @State private var draft = ""
     @State private var isLoadingModels = false
+    @State private var modelRefreshRequestID = UUID()
     @State private var isSending = false
     @State private var errorMessage: String?
     @State private var latestUsage: InferenceUsage?
@@ -193,7 +194,11 @@ struct ChatView: View {
     }
 
     private func refreshModels() async {
+        let requestID = UUID()
+        modelRefreshRequestID = requestID
+
         guard let connection = selectedConnection else {
+            isLoadingModels = false
             if selectedConnectionID == nil {
                 let first = providerRepository.connections.first {
                     $0.isReadyForRequests && ($0.provider == .openAI || $0.provider == .openAICompatible)
@@ -204,10 +209,21 @@ struct ChatView: View {
         }
 
         isLoadingModels = true
-        defer { isLoadingModels = false }
+        defer {
+            if modelRefreshRequestID == requestID {
+                isLoadingModels = false
+            }
+        }
+
         do {
             let fetched = try await ProviderModelCatalog(credentialStore: credentialStore)
                 .fetchModels(for: connection)
+
+            // A slower response for a previously selected connection must not
+            // overwrite the model list belonging to the current selection.
+            guard modelRefreshRequestID == requestID,
+                  selectedConnectionID == connection.id else { return }
+
             models = fetched.filter { $0.apiProtocol == .openAIChatCompletions }
             if !models.contains(where: { $0.modelID == selectedModelID }) {
                 selectedModelID = models.first?.modelID
@@ -216,6 +232,8 @@ struct ChatView: View {
                 errorMessage = "Bu bağlantı için Chat Completions protokolünü kullanan bir model bulunamadı."
             }
         } catch {
+            guard modelRefreshRequestID == requestID,
+                  selectedConnectionID == connection.id else { return }
             models = []
             selectedModelID = nil
             errorMessage = error.localizedDescription
