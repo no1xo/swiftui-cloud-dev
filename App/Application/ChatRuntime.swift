@@ -165,7 +165,17 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
         do {
             try Task.checkCancellation()
             let resourceSnapshot = await resources.snapshot()
-            guard resourceSnapshot.thermalCondition != .critical else {
+            let workload: ResourceWorkload
+            switch command.model {
+            case .local:
+                workload = .localInference
+            case .remote:
+                workload = .remoteInference
+            }
+            guard ResourceThermalPolicy.allowsNewInference(
+                workload: workload,
+                condition: resourceSnapshot.thermalCondition
+            ) else {
                 throw ChatApplicationError.resourcesUnavailable
             }
 
