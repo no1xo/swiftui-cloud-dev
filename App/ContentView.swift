@@ -114,6 +114,13 @@ struct ContentView: View {
                     }
 
                     NavigationLink {
+                        DiagnosticsView()
+                    } label: {
+                        Label("Hata kayıtları", systemImage: "ladybug")
+                            .accessibilityIdentifier("dashboard.diagnostics")
+                    }
+
+                    NavigationLink {
                         ProviderConnectionsView(repository: providerRepository)
                     } label: {
                         Label {
@@ -134,6 +141,7 @@ struct ContentView: View {
         }
         .onAppear {
             applyScreenAwakePreference()
+            DiagnosticLogStore.shared.record(.appLaunched)
         }
         .onChange(of: keepScreenAwake) { _, _ in
             applyScreenAwakePreference()

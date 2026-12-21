@@ -103,6 +103,7 @@ struct ProviderConnectionsView: View {
             do {
                 try repository.removeConnection(id: id)
             } catch {
+                DiagnosticLogStore.shared.record(.providerOperationFailed)
                 errorMessage = UserFacingErrorMessage.message(
                     for: error,
                     fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."
@@ -144,6 +145,7 @@ private struct ProviderConnectionRow: View {
                             do {
                                 try onToggle(newValue)
                             } catch {
+                                DiagnosticLogStore.shared.record(.providerOperationFailed)
                                 errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
                                 isShowingError = true
                             }
@@ -256,6 +258,7 @@ private struct ProviderConnectionRow: View {
             try endpointMetadata.update(updated)
             models[index] = updated
         } catch {
+                DiagnosticLogStore.shared.record(.providerOperationFailed)
             errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
             isShowingError = true
         }
@@ -269,6 +272,7 @@ private struct ProviderConnectionRow: View {
             let discovered = try await catalog.fetchModels(for: connection)
             models = try endpointMetadata.mergeDiscovered(discovered)
         } catch {
+                DiagnosticLogStore.shared.record(.providerOperationFailed)
             errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
             isShowingError = true
         }
@@ -396,6 +400,7 @@ private struct AddProviderConnectionView: View {
             )
             dismiss()
         } catch {
+                DiagnosticLogStore.shared.record(.providerOperationFailed)
             errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
         }
     }

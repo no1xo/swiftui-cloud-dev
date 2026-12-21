@@ -488,6 +488,7 @@ struct ChatView: View {
                   selectedConnectionID == connection.id else { return }
             models = []
             selectedModelID = nil
+            DiagnosticLogStore.shared.record(.modelRefreshFailed)
             errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
         }
     }
@@ -620,6 +621,7 @@ struct ChatView: View {
                 if let index = messages.firstIndex(where: { $0.id == assistantID }) {
                     messages.remove(at: index)
                 }
+                DiagnosticLogStore.shared.record(.chatRequestFailed)
                 errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
             }
         }

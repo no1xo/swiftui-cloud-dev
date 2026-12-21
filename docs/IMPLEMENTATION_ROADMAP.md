@@ -193,3 +193,12 @@ The dedicated iOS UI-test scheme now includes both the unit-test target and dash
 ### Unsigned IPA verification and CI hardening (2026-12-22)
 
 Exact macOS/Xcode run `50916123646` on `3b86d14` completed successfully, including combined unit/dashboard/privacy UI tests, Simulator smoke, unsigned arm64 device build, IPA packaging, and artifact upload. Downloaded artifact `17487844211` was independently inspected: the IPA archive is structurally valid and contains the expected app Info.plist and PrivacyInfo.xcprivacy. The IPA SHA-256 is `17e14c454b941ebb5dd226f5a5054d46c9f5b82ef85ce70a60df7a60c5699513`. Inspection found the CI checksum sidecar used an absolute runner path, making the documented Kali `sha256sum -c SHA256SUMS` fail; the distribution copy was corrected and the workflow now writes a relative IPA filename. Device build has a 12-minute step timeout and failure diagnostics artifact. IPA export is structurally validated; physical iPhone installation and iOS 27 runtime compatibility remain P11 validation, not completed acceptance.
+
+### Temporary in-app diagnostics (2026-12-22)
+
+Implemented on the active P9 branch, pending exact-commit CI:
+- Dashboard route to a local diagnostics screen.
+- Timestamped allowlisted events, bounded JSONL storage (256 KiB), latest 200 entries in UI, system-share export, and clear action.
+- No arbitrary error strings or user-controlled payloads are accepted by the logging API; chat content, credentials, endpoint URLs, and request/response bodies are excluded.
+- Unit tests cover persistence/reload and clear behavior.
+- Scope limitation: this is temporary event logging, not crash reporting or full automatic capture of every error. Device behavior remains subject to P11.

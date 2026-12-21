@@ -14,6 +14,10 @@ final class DashboardNavigationUITests: XCTestCase {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
     }
 
+    func testDashboardOpensDiagnostics() {
+        openDashboardRoute("dashboard.diagnostics", label: "Hata kayıtları", expectedTitle: "Hata kayıtları")
+    }
+
     func testDashboardOpensProviderConnections() {
         openDashboardRoute(
             "dashboard.providerConnections",

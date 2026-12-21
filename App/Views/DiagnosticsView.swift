@@ -1,0 +1,63 @@
+import SwiftUI
+
+struct DiagnosticsView: View {
+    @StateObject private var store = DiagnosticLogStore.shared
+
+    var body: some View {
+        List {
+            Section {
+                Label("Yalnızca cihazda saklanır", systemImage: "lock.shield")
+                    .font(.subheadline)
+                Text("Geçici tanılama kaydı; sohbet metinleri, API anahtarları, istek gövdeleri ve tam hata açıklamaları kaydedilmez. Kayıtlar en fazla 256 KB ile sınırlandırılır.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Son olaylar") {
+                if store.entries.isEmpty {
+                    ContentUnavailableView(
+                        "Henüz kayıt yok",
+                        systemImage: "doc.text.magnifyingglass",
+                        description: Text("Uygulama olayları ve desteklenen hata kodları burada görünür.")
+                    )
+                } else {
+                    ForEach(store.entries) { entry in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(entry.event.displayName).font(.body.weight(.medium))
+                                Spacer()
+                                Text(entry.event.level)
+                                    .font(.caption.monospaced())
+                                    .foregroundColor(entry.event.level == "ERROR" ? .red : .secondary)
+                            }
+                            Text(entry.timestamp.formatted(date: .abbreviated, time: .standard))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+
+            Section {
+                ShareLink(item: store.exportURL) {
+                    Label("Log dosyasını dışa aktar", systemImage: "square.and.arrow.up")
+                        .frame(minHeight: 44)
+                }
+                .disabled(store.entries.isEmpty)
+                .accessibilityIdentifier("diagnostics.export")
+
+                Button(role: .destructive) {
+                    store.clear()
+                } label: {
+                    Label("Tüm kayıtları sil", systemImage: "trash").frame(minHeight: 44)
+                }
+                .disabled(store.entries.isEmpty)
+                .accessibilityIdentifier("diagnostics.clear")
+            }
+        }
+        .navigationTitle("Hata kayıtları")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("diagnostics.logList")
+    }
+}

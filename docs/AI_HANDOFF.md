@@ -925,3 +925,13 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 - The generated `SHA256SUMS` contained an absolute macOS runner path. This is a packaging defect: the hash itself matched, but `sha256sum -c` could not resolve the filename on Kali. The locally distributed package was corrected with a relative filename; the workflow change now generates the sidecar from inside the artifact directory.
 - Follow-up workflow hardening adds a 12-minute timeout to the device build, captures its full Xcode output, and uploads the log on failure. The checksum and timeout changes require exact-commit CI confirmation before they are considered integrated/verified.
 - Do not claim that the IPA has been installed on the iPhone. Device install/launch, real-world journeys, and iOS 27 runtime compatibility remain deferred to P11. The legal onboarding UI and publisher-specific legal inputs also remain P9 release blockers.
+
+
+## 2026-12-22 — Temporary in-app diagnostics
+
+- Added a temporary local diagnostics screen reachable from the dashboard. It displays timestamped, fixed event codes; users can export the JSONL file through the system share sheet or clear it.
+- Log storage is bounded to 256 KiB and the UI shows at most 200 newest entries. Logging failures are swallowed so diagnostics cannot interrupt app behavior.
+- Privacy boundary: the logging API accepts only a closed DiagnosticEvent enum. It does not accept arbitrary strings, errors, URLs, prompts, request/response bodies, credentials, or conversation content.
+- App launch and provider operation failures are recorded. This initial event trail is not a crash reporter or complete automatic tracing system.
+- Targeted unit tests cover persistence/reload and clearing. Exact-commit GitHub-hosted CI evidence is pending.
+- This is temporary P9 instrumentation; reassess/remove or replace after the initial device-debugging period.
