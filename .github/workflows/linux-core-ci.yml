@@ -104,7 +104,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\\n')"
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           git init -q .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
@@ -124,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \\
+          sudo apt-get install --no-install-recommends -y \
             build-essential cmake git libcurl4-openssl-dev libssl-dev pkg-config
 
       - name: Build pinned llama.cpp server and download pinned GGUF model
@@ -143,19 +143,19 @@ jobs:
           git -C "$LLAMA_CPP_DIR" checkout --force --quiet --detach FETCH_HEAD
           test "$(git -C "$LLAMA_CPP_DIR" rev-parse HEAD)" = "$LLAMA_CPP_COMMIT"
 
-          cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" \\
-            -DCMAKE_BUILD_TYPE=Release \\
-            -DGGML_NATIVE=OFF \\
-            -DGGML_OPENMP=ON \\
-            -DLLAMA_BUILD_TESTS=OFF \\
-            -DLLAMA_BUILD_EXAMPLES=OFF \\
+          cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=ON \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
             -DLLAMA_BUILD_SERVER=ON
           cmake --build "$LLAMA_CPP_DIR/build" --config Release --target llama-server --parallel 2
           test -x "$LLAMA_CPP_DIR/build/bin/llama-server"
           "$LLAMA_CPP_DIR/build/bin/llama-server" --version
 
-          curl --fail --location --silent --show-error --retry 3 --retry-all-errors \\
-            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/$MODEL_REVISION/qwen2.5-0.5b-instruct-q4_0.gguf" \\
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors \
+            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/$MODEL_REVISION/qwen2.5-0.5b-instruct-q4_0.gguf" \
             --output "$MODEL_PATH"
           MODEL_BYTES="$(stat -c '%s' "$MODEL_PATH")"
           if [[ "$MODEL_BYTES" -lt 350000000 ]]; then
@@ -181,18 +181,18 @@ jobs:
           swift --version | tee "$RUNNER_TEMP/swift-version.txt"
           grep -F "Swift version 6.4.3" "$RUNNER_TEMP/swift-version.txt"
 
-          "$LLAMA_SERVER_BINARY" \\
-            --model "$LLAMA_MODEL_PATH" \\
-            --alias "$LLAMA_CPP_TEST_MODEL" \\
-            --host 127.0.0.1 \\
-            --port 8080 \\
-            --ctx-size 2048 \\
-            --n-predict 64 \\
-            --threads 2 \\
-            --threads-batch 2 \\
-            --parallel 1 \\
-            --api-key "$LLAMA_CPP_TEST_API_KEY" \\
-            --no-webui \\
+          "$LLAMA_SERVER_BINARY" \
+            --model "$LLAMA_MODEL_PATH" \
+            --alias "$LLAMA_CPP_TEST_MODEL" \
+            --host 127.0.0.1 \
+            --port 8080 \
+            --ctx-size 2048 \
+            --n-predict 64 \
+            --threads 2 \
+            --threads-batch 2 \
+            --parallel 1 \
+            --api-key "$LLAMA_CPP_TEST_API_KEY" \
+            --no-webui \
             > "$RUNNER_TEMP/llama-server.log" 2>&1 &
           LLAMA_SERVER_PID=$!
           cleanup() {
@@ -221,8 +221,8 @@ jobs:
             echo "llama-server did not become healthy within 240 seconds."
             exit 1
           fi
-          curl --fail --silent --show-error \\
-            -H "Authorization: Bearer $LLAMA_CPP_TEST_API_KEY" \\
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $LLAMA_CPP_TEST_API_KEY" \
             http://127.0.0.1:8080/v1/models
 
           timeout 8m swift test --package-path . --filter OpenAIChatCompletionsEngineTests
