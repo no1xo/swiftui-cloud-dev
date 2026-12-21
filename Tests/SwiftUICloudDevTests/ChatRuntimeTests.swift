@@ -324,7 +324,8 @@ final class ChatRuntimeTests: XCTestCase {
             let runtime = ChatRuntime(
                 engine: TypedFailingInferenceEngine(error: engineError),
                 conversations: InMemoryConversationRepository(),
-                resources: FixedResourceMonitor(condition: .nominal)
+                resources: FixedResourceMonitor(condition: .nominal),
+                policy: ChatRuntimePolicy(maximumRetryAttempts: 0)
             )
             do {
                 for try await _ in runtime.send(validCommand(conversationID: UUID())) {}
