@@ -123,8 +123,28 @@ actor FileConversationRepository: ConversationRepository {
         guard var candidate = loadedRecords, candidate.removeValue(forKey: id) != nil else {
             return
         }
-        try persist(candidate)
+        try persistAfterDeletion(candidate)
         loadedRecords = candidate
+    }
+
+    private func persistAfterDeletion(_ records: [UUID: Conversation]) throws {
+        do {
+            let data = try Self.encodedArchive(from: records)
+            try FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+
+            // A recovery backup must not restore records explicitly deleted by the user.
+            if FileManager.default.fileExists(atPath: backupURL.path) {
+                try FileManager.default.removeItem(at: backupURL)
+            }
+            try data.write(to: fileURL, options: .atomic)
+        } catch let error as PersistenceError {
+            throw error
+        } catch {
+            throw PersistenceError.writeFailed
+        }
     }
 
     private func loadIfNeeded() throws {

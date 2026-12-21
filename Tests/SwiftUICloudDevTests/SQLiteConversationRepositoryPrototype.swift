@@ -349,6 +349,20 @@ actor SQLiteConversationRepositoryPrototype: PersistenceBackendPrototype {
 
     func deleteConversation(id: UUID) async throws {
         let connection = try requireConnection()
+        let exists: Bool
+        do {
+            let statement = try connection.prepare(
+                "SELECT 1 FROM conversations WHERE id = ?"
+            )
+            try statement.bind(id.uuidString, at: 1)
+            exists = try statement.step() == SQLITE_ROW
+        }
+        guard exists else { return }
+
+        // A local recovery backup must not resurrect an explicitly deleted record.
+        if FileManager.default.fileExists(atPath: backupURL.path) {
+            try FileManager.default.removeItem(at: backupURL)
+        }
         try connection.withTransaction {
             try deleteMessages(conversationID: id, using: connection)
             let statement = try connection.prepare("DELETE FROM conversations WHERE id = ?")

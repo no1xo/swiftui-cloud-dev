@@ -127,13 +127,24 @@ final class PersistenceBackendPrototypeTests: XCTestCase {
             XCTAssertNil(interruptedResult, "\(kind.label) must not expose an uncommitted aggregate.")
 
             let snapshot = try await source.recoverySnapshot()
+            let localBackupURL = sourceDirectory.appendingPathComponent("SQLitePrototype.backup")
+            if kind == .sqlite {
+                XCTAssertTrue(FileManager.default.fileExists(atPath: localBackupURL.path))
+            }
             try await source.recoverFromCorruption(using: snapshot)
             let recoveredFirst = try await source.conversation(id: first.id)
             let recoveredSecond = try await source.conversation(id: second.id)
             XCTAssertEqual(recoveredFirst, first, "\(kind.label) recovery must preserve messages and order.")
             XCTAssertEqual(recoveredSecond, second)
 
+            if kind == .sqlite {
+                _ = try await source.recoverySnapshot()
+                XCTAssertTrue(FileManager.default.fileExists(atPath: localBackupURL.path))
+            }
             try await source.deleteConversation(id: second.id)
+            if kind == .sqlite {
+                XCTAssertFalse(FileManager.default.fileExists(atPath: localBackupURL.path))
+            }
             let deleted = try await source.conversation(id: second.id)
             XCTAssertNil(deleted)
             let isIntact = try await source.integrityCheck()

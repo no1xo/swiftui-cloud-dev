@@ -56,20 +56,39 @@ final class FileConversationRepositoryTests: XCTestCase {
         XCTAssertEqual(restoredOlder?.title, "Updated older")
     }
 
-    func testDeleteRemovesConversationFromPersistentArchive() async throws {
+    func testDeleteCannotBeUndoneByRestoringPreDeletionBackup() async throws {
         let fileURL = temporaryArchiveURL()
         defer { removeTemporaryDirectory(for: fileURL) }
         let repository = FileConversationRepository(fileURL: fileURL)
-        let conversation = Conversation(title: "Delete me")
+        let deleted = Conversation(title: "Delete permanently")
+        let retained = Conversation(title: "Keep this conversation")
 
-        try await repository.save(conversation)
-        try await repository.deleteConversation(id: conversation.id)
+        try await repository.save(deleted)
+        try await repository.save(retained)
+        let backupURL = fileURL.appendingPathExtension("backup")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: backupURL.path))
 
-        let reopenedRepository = FileConversationRepository(fileURL: fileURL)
-        let deletedConversation = try await reopenedRepository.conversation(id: conversation.id)
-        let remainingSummaries = try await reopenedRepository.summaries()
-        XCTAssertNil(deletedConversation)
-        XCTAssertTrue(remainingSummaries.isEmpty)
+        try await repository.deleteConversation(id: deleted.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
+
+        let reopened = FileConversationRepository(fileURL: fileURL)
+        let deletedRecord = try await reopened.conversation(id: deleted.id)
+        let retainedRecord = try await reopened.conversation(id: retained.id)
+        XCTAssertNil(deletedRecord)
+        XCTAssertEqual(retainedRecord, retained)
+
+        let later = Conversation(title: "A later conversation")
+        try await reopened.save(later)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: backupURL.path))
+        try await reopened.restoreLastKnownGoodBackup()
+
+        let restored = FileConversationRepository(fileURL: fileURL)
+        let deletedAfterRestore = try await restored.conversation(id: deleted.id)
+        let retainedAfterRestore = try await restored.conversation(id: retained.id)
+        let laterAfterRestore = try await restored.conversation(id: later.id)
+        XCTAssertNil(deletedAfterRestore)
+        XCTAssertEqual(retainedAfterRestore, retained)
+        XCTAssertNil(laterAfterRestore)
     }
 
     func testUnsupportedArchiveVersionFailsClosed() async throws {
