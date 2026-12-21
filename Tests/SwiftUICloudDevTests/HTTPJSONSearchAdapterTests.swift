@@ -192,9 +192,20 @@ extension HTTPJSONSearchAdapterTests {
 
         XCTAssertEqual(result.callID, call.callID)
         XCTAssertFalse(result.isError)
-        XCTAssertTrue(result.content.contains("developer.apple.com/documentation/swift/concurrency"))
-        XCTAssertTrue(result.content.contains("Official documentation"))
-        XCTAssertTrue(result.content.contains("2026-12-01"))
+
+        let payloadData = try XCTUnwrap(result.content.data(using: .utf8))
+        let payload = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: payloadData) as? [String: Any]
+        )
+        let results = try XCTUnwrap(payload["results"] as? [[String: Any]])
+        let firstResult = try XCTUnwrap(results.first)
+
+        XCTAssertEqual(
+            firstResult["url"] as? String,
+            "https://developer.apple.com/documentation/swift/concurrency"
+        )
+        XCTAssertEqual(firstResult["snippet"] as? String, "Official documentation")
+        XCTAssertEqual(firstResult["publishedDate"] as? String, "2026-12-01")
         XCTAssertLessThanOrEqual(result.content.utf8.count, ToolSchemaValidator.maximumResultBytes)
     }
 
