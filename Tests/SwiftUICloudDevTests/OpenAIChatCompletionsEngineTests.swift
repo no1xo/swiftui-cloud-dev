@@ -572,7 +572,7 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
             dataTask: task,
             didReceive: Data(#"data: {"choices":[{"index":0,"delta":{"content":"hello""#.utf8)
         )
-        var finalChunk = Data("\"}}]}".utf8)
+        var finalChunk = Data("}}]}".utf8)
         finalChunk.append(0x0A)
         delegate.urlSession(session, dataTask: task, didReceive: finalChunk)
         delegate.urlSession(session, task: task, didCompleteWithError: nil)
