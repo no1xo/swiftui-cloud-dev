@@ -4,8 +4,8 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 **Active development branch:** `scaffold/ios-app`  
-**Current source implementation HEAD:** `2b28833793a58c16ce0726ad7306c21d316d4fcc` (branch also includes workflow-only commit `6077aae39686270ef99789d1d07c51736604e516`) (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
-**Handoff update:** User explicitly directed uninterrupted development until both P3 and P4 are fully complete; P3 is active. P3/P4 integrated implementation is at `776c6aa`. Exact-commit Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis and is running XCTest, with Simulator install/launch pending.  
+**Current source implementation HEAD:** `b3451db364e6af95ca6facc90692298ea761e307` on `scaffold/ios-app`.  
+**Handoff update (2026-12-21):** User explicitly authorized uninterrupted execution through P11, with physical-device and human testing deferred to the final validation stage. Latest exact-commit isim run `50825188172` succeeded; macOS/Xcode run `50825188085` is queued. The latest source commit adds a regression proving remote inference remains available under critical device thermal state; it does not by itself close P5.  
 **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -126,18 +126,34 @@ If a lower-priority source conflicts with a higher-priority one, follow the high
 5. If GitHub-hosted runners cannot provide a required capability, run every independent check they can support, record the exact limitation and alternatives researched, and leave the affected criterion `IMPLEMENTED — AWAITING VERIFICATION` or `BLOCKED`. Never misrepresent Linux/isim evidence as Xcode/macOS simulator or physical-device validation.
 6. Compare platform fidelity, security, reproducibility, cost, and evidence limits. Do not add paid runners/services or weaken workflow permissions as a workaround. Continue independent roadmap work only where dependency order permits.
 
+### G9. Accelerated execution — user-authorized process simplification
+
+The user has explicitly directed faster delivery of a working V1 and continuous execution through P11. This section supersedes process-heavy habits in G1–G5 where they conflict, but does not weaken product, security, privacy, data-integrity, or release gates.
+
+1. **Batch related work:** combine tightly related source changes, focused tests, and necessary documentation into one coherent vertical slice and one commit where practical. Avoid micro-commits that repeatedly trigger the same CI matrix.
+2. **Use risk-based review:** inspect only the active task's affected code, contracts, callers, tests, and likely conflict points. Do not repeatedly rescan the entire repository or unrelated phases.
+3. **Reduce ceremony:** do not create phase essays, routine design documents, or per-subtask handoff entries. Update the handoff at meaningful milestones, phase transitions, material decisions, and blockers. Preserve exact CI evidence and failed-run history.
+4. **Run focused tests first:** execute the smallest relevant unit/regression set, then the required GitHub-hosted CI matrix at a coherent integration checkpoint. Do not rerun unchanged suites without a reason. Keep long stress/soak/benchmark work in P11.
+5. **Exploit safe parallelism:** independent read-only investigation and test preparation may proceed in parallel. Keep conflicting code edits serialized and preserve dependency order. Do not create concurrent commits that race the same branch ref.
+6. **Prefer vertical completion over infrastructure polish:** connect existing components into an end-to-end working user journey before optional optimization, broad refactoring, or nonessential cleanup. No new feature or dependency is authorized by this prioritization.
+7. **Do not wait for routine approvals:** continue through all roadmap work authorized by the user's instruction. If a hard security boundary, material scope change, paid/irreversible external action, or explicit roadmap gate prevents an action, record the precise blocker and continue with independent eligible work.
+8. **P3–P11 execution is continuous:** after each coherent slice is committed, proceed to the next dependency-ready objective. Do not stop merely to report progress. P8's threat-model/security gates and P10's App Store timing remain binding; P10 must not be pulled forward into ordinary V1 engineering.
+9. **Final-stage human/device testing:** defer physical iPhone/iPad testing, human-performed usability testing, long-duration profiling, and broad stress/penetration exercises until software implementation through P10 is complete and the app is technically functional. At P11, execute and record them; do not falsely mark them complete before then.
+10. **Definition of working V1:** all V1-scoped journeys and adapters implemented, exact-commit automated CI green, persistence/provider/file/tool flows integrated, known limitations documented, and no unresolved critical/high correctness or security defect. Simulator success is not physical-device evidence.
+11. **CI efficiency:** preserve GitHub-hosted runners only. Where workflows expose path filters and an objective does not affect a workflow's inputs, do not invent a redundant run; record why it was not applicable. Never weaken required PR CI or workflow permissions to save time.
+
 ## 0. Start here — instructions for the next AI agent
 
 1. Read this document, then inspect the live branch and current GitHub Actions state. This document is a snapshot, not a substitute for checking the repository.
 2. Work only on `scaffold/ios-app`. Do not commit to `main`, force-push, merge, release, or submit to App Store.
 3. The user has authorized autonomous execution of the written roadmap. Never ask for routine approval or clarification. For blocked scope/architecture/dependency decisions, research compliant alternatives and report `BLOCKED` without requesting approval.
-4. Work in one bounded roadmap objective at a time. Record the objective and measurable acceptance criteria in the handoff; implement, run focused tests, inspect the exact diff, commit on the authorized branch, and wait for relevant CI before calling the item verified.
+4. Work in coherent, bounded vertical slices. Batch related changes and focused tests into one commit where practical; inspect only affected code/contracts/tests, then wait for applicable exact-commit CI before calling the slice verified.
 5. Never report a feature as complete merely because source code exists. Require tests and applicable CI/device evidence. Do not claim physical-device, App Store, security-review, or production readiness without evidence.
 6. Use GitHub repository tools and GitHub-hosted Actions only for code changes, commits, CI, builds, and tests. Self-hosted/local runners are unavailable by user decision. Do not ask the user to paste terminal commands or source code.
-7. Keep changes small. Avoid committing while a relevant CI run is still active when possible: workflow concurrency may cancel older runs.
+7. Batch related changes to avoid unnecessary CI churn. Do not push a new commit while relevant CI is active unless a correctness fix is needed; workflow concurrency may cancel older runs.
 8. Do not run large stress, soak, benchmark, or large-dataset tests during ordinary phases. Keep them in the final validation phase unless the user explicitly requests them.
 9. Do not introduce product goals that are not in this handoff or explicitly approved by the user.
-10. Update this handoff's current-state section and roadmap checkboxes after each verified milestone. Include commit SHA and CI run IDs.
+10. Update the handoff at meaningful milestones and phase transitions, not after every micro-task. Include exact commit SHA, CI run IDs, conclusions, and evidence boundaries.
 
 ## 1. Product definition and V1 boundaries
 
@@ -579,7 +595,7 @@ Acceptance: provider adapter conformance tests and real API smoke tests with use
 Acceptance: deterministic file lifecycle tests plus supported-device file import/send/delete smoke tests. Do not claim video/document send support until an adapter implements and tests those payload formats.
 ### P5 — Resource and iOS lifecycle management
 
-**Status: resource assessment/monitor foundations exist; policy and device evidence open.**
+**Status: IN PROGRESS.** Resource assessment/monitor foundations and thermal policy are under implementation. Commit `b3451db364e6af95ca6facc90692298ea761e307` adds `testRuntimeAllowsRemoteInferenceWhenDeviceThermalConditionIsCritical`, verifying that remote inference is not blocked by local device thermal pressure. Exact isim CI `50825188172` passed; macOS/Xcode `50825188085` is queued. This test alone does not establish full P5 acceptance.
 
 - [ ] Centralize RAM, storage, thermal, model residency, and inference scheduling policy.
 - [ ] Observe `ProcessInfo.thermalState` and `thermalStateDidChangeNotification`; do not claim access to reliable CPU/GPU/battery Celsius temperature through public APIs.
@@ -668,7 +684,7 @@ Do not start P10 implementation during ordinary V1 engineering.
 
 ### P11 — Final broad validation and release
 
-**Status: not started; last phase only.**
+**Status: NOT STARTED; final stage only.** Per the user's latest instruction, physical-device testing, human-performed testing, long-duration profiling, and broad stress/security validation must remain deferred until all software phases through P10 are implemented and the application is technically functional. This deferral is sequencing, not acceptance or completion.
 
 - [ ] Full supported device/iOS matrix.
 - [ ] Large archive/data-set and stress/soak tests.
