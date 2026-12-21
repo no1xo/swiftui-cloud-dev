@@ -29,6 +29,7 @@ struct ChatView: View {
     @State private var draftAttachments: [ChatAttachment] = []
     @State private var pendingCloudSend: PendingCloudSend?
     @State private var isConfirmingConversationDeletion = false
+    @FocusState private var isComposerFocused: Bool
 
     private let credentialStore = KeychainCredentialStore()
     private let conversations = SQLiteConversationRepository(
@@ -143,6 +144,13 @@ struct ChatView: View {
                         .accessibilityIdentifier("chat.newConversation")
                 }
                 .disabled(isSending)
+            }
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Bitti") {
+                    isComposerFocused = false
+                }
+                .accessibilityIdentifier("chat.dismissKeyboard")
             }
         }
         .fileExporter(
@@ -366,6 +374,7 @@ struct ChatView: View {
             )
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("Mesajınızı yazın…", text: $draft, axis: .vertical)
+                    .focused($isComposerFocused)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...5)
                     .disabled(isSending || pendingCloudSend != nil)
