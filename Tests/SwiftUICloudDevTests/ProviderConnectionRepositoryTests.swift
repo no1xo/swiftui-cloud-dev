@@ -143,6 +143,7 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
         XCTAssertEqual(reloaded.connections.first?.isEnabled, false)
     }
 
+    @MainActor
     func testModelEndpointMetadataPersistsExplicitCapabilitiesAcrossDiscoveryRefresh() throws {
         let defaults = makeDefaults()
         let storageKey = "ModelEndpointMetadataRepositoryTests.\(UUID().uuidString)"
@@ -188,6 +189,7 @@ final class ProviderConnectionRepositoryTests: XCTestCase {
         XCTAssertEqual(refreshed.modalityCapabilities.documents, .unsupported)
     }
 
+    @MainActor
     func testModelEndpointCapabilitiesAreIsolatedByConnection() throws {
         let defaults = makeDefaults()
         let storageKey = "ModelEndpointMetadataRepositoryTests.\(UUID().uuidString)"

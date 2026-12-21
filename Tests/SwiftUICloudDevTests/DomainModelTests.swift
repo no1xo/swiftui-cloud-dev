@@ -2,6 +2,22 @@ import XCTest
 @testable import SwiftUICloudDev
 
 final class DomainModelTests: XCTestCase {
+    func testOnlyUserMessagesCanOwnAttachments() {
+        let attachment = ChatAttachment(
+            fileName: "assistant.png",
+            mimeType: "image/png",
+            kind: .image,
+            data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        )
+        let message = ConversationMessage(
+            role: .assistant,
+            content: "This should not own an attachment.",
+            attachments: [attachment]
+        )
+
+        XCTAssertNotNil(message.validationError)
+    }
+
     func testLegacyConversationMessageDecodesWithoutAttachmentField() throws {
         let data = Data(#"{"id":"00000000-0000-4000-8000-000000000001","role":"user","content":"Legacy message","createdAt":0}"#.utf8)
         let message = try JSONDecoder().decode(ConversationMessage.self, from: data)

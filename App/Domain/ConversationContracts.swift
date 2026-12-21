@@ -52,23 +52,13 @@ struct ConversationMessage: Identifiable, Codable, Equatable, Sendable {
         guard content.utf8.count <= Self.maximumContentBytes else {
             return "Message content exceeds the maximum supported size."
         }
-        guard attachments.count <= AttachmentLimits.maximumAttachmentsPerMessage else {
-            return AttachmentValidationError.tooManyAttachments.localizedDescription
+        guard attachments.isEmpty || role == .user else {
+            return "Attachments can only be included in user messages."
         }
-        var totalBytes = 0
-        var payloads = Set<Data>()
-        for attachment in attachments {
-            if let error = attachment.validationError {
-                return error.localizedDescription
-            }
-            let (sum, overflow) = totalBytes.addingReportingOverflow(attachment.byteCount)
-            guard !overflow, sum <= AttachmentLimits.maximumTotalBytesPerMessage else {
-                return AttachmentValidationError.totalSizeExceeded.localizedDescription
-            }
-            totalBytes = sum
-            guard payloads.insert(attachment.data).inserted else {
-                return AttachmentValidationError.duplicateAttachment.localizedDescription
-            }
+        do {
+            try AttachmentCompatibility.validatePayloads(attachments)
+        } catch {
+            return error.localizedDescription
         }
         return nil
     }

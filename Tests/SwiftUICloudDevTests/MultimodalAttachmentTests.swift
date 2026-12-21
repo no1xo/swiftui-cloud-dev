@@ -201,6 +201,20 @@ final class MultimodalAttachmentTests: XCTestCase {
         }
     }
 
+    func testDuplicateAttachmentIdentifiersAreRejected() {
+        let identifier = UUID()
+        let attachments = [
+            ChatAttachment(id: identifier, fileName: "first.png", mimeType: "image/png", kind: .image,
+                           data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])),
+            ChatAttachment(id: identifier, fileName: "second.png", mimeType: "image/png", kind: .image,
+                           data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00]))
+        ]
+
+        XCTAssertThrowsError(try AttachmentCompatibility.validatePayloads(attachments)) { error in
+            XCTAssertEqual(error as? AttachmentValidationError, .duplicateAttachment)
+        }
+    }
+
     func testFailedBatchValidationLeavesExistingDraftUnchanged() {
         let existing = [attachment(kind: .image, mimeType: "image/jpeg")]
         let invalid = ChatAttachment(

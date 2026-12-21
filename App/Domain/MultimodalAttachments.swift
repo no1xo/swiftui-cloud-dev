@@ -232,16 +232,26 @@ enum AttachmentCompatibility {
         }
 
         var totalBytes = 0
-        var seenPayloads = Set<Data>()
         for attachment in attachments {
-            if let error = attachment.validationError {
-                throw error
+            guard attachment.byteCount <= AttachmentLimits.maximumBytesPerFile else {
+                throw AttachmentValidationError.fileTooLarge
             }
             let (sum, overflow) = totalBytes.addingReportingOverflow(attachment.byteCount)
             guard !overflow, sum <= AttachmentLimits.maximumTotalBytesPerMessage else {
                 throw AttachmentValidationError.totalSizeExceeded
             }
             totalBytes = sum
+        }
+
+        var seenIdentifiers = Set<UUID>()
+        var seenPayloads = Set<Data>()
+        for attachment in attachments {
+            if let error = attachment.validationError {
+                throw error
+            }
+            guard seenIdentifiers.insert(attachment.id).inserted else {
+                throw AttachmentValidationError.duplicateAttachment
+            }
             guard seenPayloads.insert(attachment.data).inserted else {
                 throw AttachmentValidationError.duplicateAttachment
             }
