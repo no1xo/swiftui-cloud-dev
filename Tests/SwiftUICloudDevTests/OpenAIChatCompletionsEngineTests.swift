@@ -394,6 +394,37 @@ final class OpenAIChatCompletionsEngineTests: XCTestCase {
         )
     }
 
+    func testUntrustedHTTPErrorDetailsNeverEscapeProviderNeutralMapping() async {
+        let selectedConnection = connection()
+        let secret = "https://user:secret@example.test/private?token=hidden"
+        let providerBody = #"{"error":{"message":"Request failed: \(secret)","type":"invalid_request_error","code":"invalid_api_key"}}"#
+        let transport = StubOpenAIStreamingTransport([
+            .response(statusCode: 401, headers: [
+                "www-authenticate": "Bearer realm=\"\(secret)\"",
+                "location": secret,
+                "set-cookie": "session=\(secret)"
+            ]),
+            .line(providerBody)
+        ])
+        let engine = OpenAIChatCompletionsEngine(
+            connection: selectedConnection,
+            credentialStore: EngineCredentialStore(secret: "key"),
+            transport: transport
+        )
+
+        do {
+            for try await _ in engine.stream(for: request(selectedConnection)) {}
+            XCTFail("Expected authentication failure")
+        } catch {
+            XCTAssertEqual(error as? InferenceEngineError, .authenticationRequired)
+            XCTAssertFalse(String(describing: error).contains(secret))
+            XCTAssertEqual(
+                UserFacingErrorMessage.message(for: error, fallback: "Güvenli hata."),
+                "Güvenli hata."
+            )
+        }
+    }
+
     func testMapsAuthenticationFailureToProviderNeutralError() async {
         let selectedConnection = connection()
         let transport = StubOpenAIStreamingTransport([
