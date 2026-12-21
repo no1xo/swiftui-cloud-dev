@@ -54,7 +54,8 @@ enum AppCompositionRoot {
         conversations: any ConversationRepository,
         resources: any ResourceMonitoring,
         transport: any OpenAIStreamingTransport = URLSessionOpenAIStreamingTransport(),
-        approvalCoordinator: (any ToolApprovalRequesting)? = nil
+        approvalCoordinator: (any ToolApprovalRequesting)? = nil,
+        webSearchConfiguration: WebSearchConfiguration? = nil
     ) throws -> AppDependencies {
         guard model.connectionID == connection.id else {
             throw AppCompositionRootError.modelConnectionMismatch
@@ -75,10 +76,22 @@ enum AppCompositionRoot {
             credentialStore: credentialStore,
             transport: transport
         )
+        // Tool calling is enabled only when the selected model has positive
+        // capability evidence and the user explicitly supplied a search configuration.
+        let webSearchEnabled = webSearchConfiguration != nil
+            && model.inferenceCapabilities.toolCalling.isSupported
+        let registeredTools = webSearchEnabled ? [ConfiguredWebSearchTool.definition] : []
+        let toolExecutor: (any ToolExecuting)? = webSearchConfiguration.map {
+            ConfiguredWebSearchTool(configuration: $0)
+        }
+
         return makeDependencies(
             engine: engine,
             conversations: conversations,
             resources: resources,
+            registeredTools: registeredTools,
+            toolUseEnabled: webSearchEnabled,
+            toolExecutor: webSearchEnabled ? toolExecutor : nil,
             approvalCoordinator: approvalCoordinator
         )
     }

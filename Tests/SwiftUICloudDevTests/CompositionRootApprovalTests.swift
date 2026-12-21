@@ -79,9 +79,34 @@ private struct FactoryCredentialStore: CredentialStoring {
     func delete(reference: String) throws {}
 }
 
+
+private final class FactoryRequestCapture: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedRequests: [URLRequest] = []
+
+    func append(_ request: URLRequest) {
+        lock.lock()
+        defer { lock.unlock() }
+        storedRequests.append(request)
+    }
+
+    func lastRequest() -> URLRequest? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedRequests.last
+    }
+}
+
 private struct FactoryOpenAITransport: OpenAIStreamingTransport {
+    let capture: FactoryRequestCapture?
+
+    init(capture: FactoryRequestCapture? = nil) {
+        self.capture = capture
+    }
+
     func events(for request: URLRequest) -> AsyncThrowingStream<OpenAIStreamingTransportEvent, Error> {
-        AsyncThrowingStream { continuation in
+        capture?.append(request)
+        return AsyncThrowingStream { continuation in
             continuation.yield(.response(statusCode: 200, headers: [:]))
             continuation.yield(.line(#"data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"#))
             continuation.yield(.line(""))
@@ -208,6 +233,74 @@ final class CompositionRootApprovalTests: XCTestCase {
 
         XCTAssertEqual(completedMessage?.role, .assistant)
         XCTAssertEqual(completedMessage?.content, "")
+    }
+
+
+    func testProductionFactoryRegistersWebSearchOnlyWhenModelToolCallingIsConfirmed() async throws {
+        let connection = ProviderConnection(
+            name: "Production test",
+            provider: .openAI,
+            credentialReference: "factory-key"
+        )
+        let endpoint = URL(string: "https://search.example.test/api")!
+        let searchConfiguration = try WebSearchConfiguration(endpointURL: endpoint)
+
+        let unknownCapture = FactoryRequestCapture()
+        let unknownModel = ModelEndpoint(
+            connectionID: connection.id,
+            modelID: "gpt-unknown",
+            displayName: "Unknown capability",
+            apiProtocol: .openAIChatCompletions
+        )
+        let unknownDependencies = try AppCompositionRoot.makeOpenAIChatDependencies(
+            connection: connection,
+            model: unknownModel,
+            credentialStore: FactoryCredentialStore(),
+            conversations: CompositionConversationStore(),
+            resources: CompositionResourceMonitor(),
+            transport: FactoryOpenAITransport(capture: unknownCapture),
+            webSearchConfiguration: searchConfiguration
+        )
+        let unknownCommand = SendMessageCommand(
+            conversationID: UUID(),
+            prompt: "Search for a source.",
+            model: .remote(connectionID: connection.id, provider: .openAI, modelID: unknownModel.modelID),
+            configuration: .defaults
+        )
+        for try await _ in unknownDependencies.sendMessage.send(unknownCommand) {}
+        let unknownBody = try XCTUnwrap(unknownCapture.lastRequest()?.httpBody)
+        let unknownJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: unknownBody) as? [String: Any])
+        XCTAssertNil(unknownJSON["tools"], "Unknown tool capability must fail closed.")
+
+        let supportedCapture = FactoryRequestCapture()
+        let supportedModel = ModelEndpoint(
+            connectionID: connection.id,
+            modelID: "gpt-tools",
+            displayName: "Tool-capable model",
+            apiProtocol: .openAIChatCompletions,
+            supportsTools: true
+        )
+        let supportedDependencies = try AppCompositionRoot.makeOpenAIChatDependencies(
+            connection: connection,
+            model: supportedModel,
+            credentialStore: FactoryCredentialStore(),
+            conversations: CompositionConversationStore(),
+            resources: CompositionResourceMonitor(),
+            transport: FactoryOpenAITransport(capture: supportedCapture),
+            webSearchConfiguration: searchConfiguration
+        )
+        let supportedCommand = SendMessageCommand(
+            conversationID: UUID(),
+            prompt: "Search for a source.",
+            model: .remote(connectionID: connection.id, provider: .openAI, modelID: supportedModel.modelID),
+            configuration: .defaults
+        )
+        for try await _ in supportedDependencies.sendMessage.send(supportedCommand) {}
+        let supportedBody = try XCTUnwrap(supportedCapture.lastRequest()?.httpBody)
+        let supportedJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: supportedBody) as? [String: Any])
+        let tools = try XCTUnwrap(supportedJSON["tools"] as? [[String: Any]])
+        let function = try XCTUnwrap(tools.first?["function"] as? [String: Any])
+        XCTAssertEqual(function["name"] as? String, ConfiguredWebSearchTool.definition.name)
     }
 
     func testProductionFactoryRejectsModelFromAnotherConnection() {
