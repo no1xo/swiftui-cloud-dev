@@ -1,4 +1,5 @@
 import Foundation
+@testable import SwiftUICloudDev
 
 enum PersistencePrototypeError: Error, Equatable {
     case invalidArchive

@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+@testable import SwiftUICloudDev
 
 private let sqlitePrototypeTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -22,8 +23,9 @@ private final class SQLitePrototypeStatement {
     }
 
     func bind(_ value: String, at index: Int32) throws {
+        let byteCount = Int32(value.utf8.count)
         let result = value.withCString {
-            sqlite3_bind_text(handle, index, $0, -1, sqlitePrototypeTransient)
+            sqlite3_bind_text(handle, index, $0, byteCount, sqlitePrototypeTransient)
         }
         try check(result)
     }
@@ -59,7 +61,9 @@ private final class SQLitePrototypeStatement {
 
     func string(at index: Int32) -> String? {
         guard let value = sqlite3_column_text(handle, index) else { return nil }
-        return String(cString: UnsafeRawPointer(value).assumingMemoryBound(to: CChar.self))
+        let count = Int(sqlite3_column_bytes(handle, index))
+        let buffer = UnsafeBufferPointer(start: value, count: count)
+        return String(decoding: buffer, as: UTF8.self)
     }
 
     func integer(at index: Int32) -> Int {
@@ -235,8 +239,9 @@ actor SQLiteConversationRepositoryPrototype: PersistenceBackendPrototype {
             at: storeDirectory,
             withIntermediateDirectories: true
         )
-        connection = try SQLitePrototypeConnection(url: storeURL)
-        try migrate()
+        let newConnection = try SQLitePrototypeConnection(url: storeURL)
+        connection = newConnection
+        try Self.migrate(newConnection)
     }
 
     static func seedVersionOneStore(
@@ -405,7 +410,7 @@ actor SQLiteConversationRepositoryPrototype: PersistenceBackendPrototype {
         )
         try snapshot.write(to: storeURL, options: .atomic)
         connection = try SQLitePrototypeConnection(url: storeURL)
-        try migrate()
+        try Self.migrate(try requireConnection())
         guard try integrityCheck() else {
             throw PersistencePrototypeError.invalidStoredConversation
         }
@@ -427,8 +432,7 @@ actor SQLiteConversationRepositoryPrototype: PersistenceBackendPrototype {
         return connection
     }
 
-    private func migrate() throws {
-        let connection = try requireConnection()
+    private static func migrate(_ connection: SQLitePrototypeConnection) throws {
         var version = try connection.scalarInt("PRAGMA user_version")
         if version == 0 {
             try connection.withTransaction {

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+@testable import SwiftUICloudDev
 
 enum SwiftDataPrototypeSchemaV1: VersionedSchema {
     static var versionIdentifier = Schema.Version(1, 0, 0)
@@ -143,7 +144,17 @@ actor SwiftDataConversationRepositoryPrototype: PersistenceBackendPrototype {
             at: storeDirectory,
             withIntermediateDirectories: true
         )
-        try openStore()
+        let schema = Schema(versionedSchema: SwiftDataPrototypeSchemaV2.self)
+        let configuration = ModelConfiguration(schema: schema, url: storeURL)
+        let newContainer = try ModelContainer(
+            for: schema,
+            migrationPlan: SwiftDataPrototypeMigrationPlan.self,
+            configurations: [configuration]
+        )
+        let newContext = ModelContext(newContainer)
+        newContext.autosaveEnabled = false
+        container = newContainer
+        context = newContext
     }
 
     static func seedVersionOneStore(
