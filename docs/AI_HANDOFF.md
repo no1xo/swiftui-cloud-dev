@@ -4,8 +4,8 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
-> **Current source implementation HEAD:** `38e7b79d6b57978fbd092862776f264855cfbfab`  
-> **Handoff update:** User explicitly directed to defer remaining P3 work and advance to P4 to accelerate delivery. P3 context-window classification is verified; HTTP status/Retry-After tests are implemented on `38e7b79d6b57978fbd092862776f264855cfbfab` and exact-commit Linux Core (`50797246029`) passed; isim (`50797246181`) and macOS/Xcode (`50797246076`) remain in progress. P4 independent attachment file-lifecycle work is now active; provider/model attachment capability validation remains deferred because it depends on P3.  
+> **Current source implementation HEAD:** `7e089f1640ced845207c2e5e385897561d157b2a` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
+> **Handoff update:** User explicitly directed to defer remaining P3 work and advance to P4 to accelerate delivery. P3 context-window classification is verified; HTTP status/Retry-After tests are implemented on `38e7b79d6b57978fbd092862776f264855cfbfab` and exact-commit Linux Core (`50797246029`) passed; isim (`50797246181`) and macOS/Xcode (`50797246076`) remain in progress. P4 independent attachment file-lifecycle work is now active. Security-scoped access fail-closed handling and three lifecycle tests are implemented on `7e089f1640ced845207c2e5e385897561d157b2a`; exact isim CI `50798943093` passed (app build and targeted XCTest), while exact macOS/Xcode CI `50798942988` has passed static analysis and is still running XCTest. Provider/model attachment capability validation remains deferred because it depends on P3.  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -781,3 +781,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `38e7b79d6b57978fbd092862776f264855cfbfab` | Added OpenAI-compatible HTTP error mapping regressions for 404 model-not-found, 429 rate limiting with bounded `Retry-After`, rejection of out-of-range retry hints, and 503 service-unavailable retry hints. Exact-commit CI `50797246029` / `50797246181` / `50797246076` is running; acceptance remains pending. |
 
 | 2026-12-21 | User direction | Explicitly defer remaining P3 work and advance to independent P4 attachment/file-lifecycle work to accelerate development. P3 is not marked complete; attachment capability validation remains gated on P3. Existing `38e7b79` exact-commit CI remains in progress on isim (`50797246181`) and macOS/Xcode (`50797246076`); Linux Core (`50797246029`) passed. |
+
+| 2026-12-21 | `7e089f1640ced845207c2e5e385897561d157b2a` | P4 security-scoped file access now fails closed when access cannot be acquired; successful and throwing reads release the scope exactly once. Added three lifecycle regression tests. Exact isim run `50798943093` passed build and targeted XCTest; exact macOS/Xcode run `50798942988` passed static analysis and is still in XCTest (Simulator install/launch pending). Handoff audit confirms attachment bytes remain draft-local and are not yet part of persisted `ConversationMessage` or SQLite storage. |
