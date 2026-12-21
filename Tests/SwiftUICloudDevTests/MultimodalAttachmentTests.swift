@@ -99,6 +99,20 @@ final class MultimodalAttachmentTests: XCTestCase {
         XCTAssertNil(attachment.validationError)
     }
 
+    func testInvalidFilenameErrorExplainsPathAndBidirectionalControlRestrictions() {
+        let attachment = ChatAttachment(
+            fileName: "photo\\u{202E}fdp.exe",
+            mimeType: "application/pdf",
+            kind: .document,
+            data: Data("%PDF-1.7".utf8)
+        )
+
+        XCTAssertEqual(
+            attachment.validationError?.errorDescription,
+            "Dosya adı yol bileşeni, kontrol veya çift yönlü metin kontrol karakteri içeremez ve 255 UTF-8 baytını aşamaz."
+        )
+    }
+
     func testFilenameRejectsPathSeparatorsAndDotDirectoryNames() {
         for fileName in ["../payload.pdf", "folder\\payload.pdf", ".", ".."] {
             let attachment = ChatAttachment(

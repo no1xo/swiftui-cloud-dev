@@ -257,7 +257,7 @@ enum AttachmentValidationError: Error, Equatable, LocalizedError {
         switch self {
         case .inaccessibleFile: return "Dosya için güvenli erişim izni alınamadı. Dosyayı yeniden seçin."
         case .emptyFileName: return "Dosya adı boş olamaz."
-        case .invalidFileName: return "Dosya adı kontrol karakteri içeremez ve 255 baytı aşamaz."
+        case .invalidFileName: return "Dosya adı yol bileşeni, kontrol veya çift yönlü metin kontrol karakteri içeremez ve 255 UTF-8 baytını aşamaz."
         case .emptyFile: return "Boş dosya gönderilemez."
         case .invalidMimeType: return "Dosyanın MIME türü geçersiz."
         case .mimeTypeMismatch: return "Dosya uzantısı ve MIME türü eşleşmiyor."
