@@ -1,3 +1,9 @@
+## 2026-12-22 — Diagnostics commit CI scheduling
+
+- The temporary diagnostics implementation is now on `scaffold/ios-app` at `2f0cd8ea3f27e6e7bcc4b757190be6c6ddd0c404`, directly after `d88708b24e3c32c7d196b6a0c18c6729cd3dd334`.
+- The prior checksum/device-build hardening run `50919816286` ended with its macOS job cancelled; it provides no validation evidence for the diagnostics commit. The parent revision's successful run `50919816244` does not validate child-commit changes.
+- A fresh exact-commit GitHub-hosted CI run is required before accepting the diagnostics implementation. Do not treat branch-ref advancement or the earlier parent CI result as test evidence.
+
 # AI Handoff — SwiftUI Cloud Development
 
 > **Purpose:** This is the operational handoff for a new AI coding agent. Read this file before changing code. It records the repository state observed on 2026-12-21 and separates verified implementation from target architecture and future work.
