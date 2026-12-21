@@ -66,7 +66,7 @@ struct ProviderConnectionsView: View {
             do {
                 try repository.removeConnection(id: id)
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
                 return
             }
         }
@@ -104,7 +104,7 @@ private struct ProviderConnectionRow: View {
                             do {
                                 try onToggle(newValue)
                             } catch {
-                                errorMessage = error.localizedDescription
+                                errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
                                 isShowingError = true
                             }
                         }
@@ -208,7 +208,7 @@ private struct ProviderConnectionRow: View {
             try endpointMetadata.update(updated)
             models[index] = updated
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
             isShowingError = true
         }
     }
@@ -221,7 +221,7 @@ private struct ProviderConnectionRow: View {
             let discovered = try await catalog.fetchModels(for: connection)
             models = try endpointMetadata.mergeDiscovered(discovered)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
             isShowingError = true
         }
     }
@@ -311,7 +311,7 @@ private struct AddProviderConnectionView: View {
             )
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
         }
     }
 }

@@ -148,7 +148,7 @@ struct ChatView: View {
             onCompletion: { result in
                 if case .failure(let error) = result,
                    (error as NSError).code != NSUserCancelledError {
-                    errorMessage = "Arşiv dışa aktarılamadı: \(error.localizedDescription)"
+                    errorMessage = "Arşiv dışa aktarılamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
                 }
             }
         )
@@ -398,7 +398,7 @@ struct ChatView: View {
                 messages = conversation.messages
             }
         } catch {
-            errorMessage = "Sohbet geçmişi okunamadı: \(error.localizedDescription)"
+            errorMessage = "Sohbet geçmişi okunamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
         }
     }
 
@@ -446,7 +446,7 @@ struct ChatView: View {
                   selectedConnectionID == connection.id else { return }
             models = []
             selectedModelID = nil
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
         }
     }
 
@@ -502,7 +502,7 @@ struct ChatView: View {
         do {
             try AttachmentCompatibility.validate(attachments, for: model.modalityCapabilities)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
             return
         }
 
@@ -578,7 +578,7 @@ struct ChatView: View {
                 if let index = messages.firstIndex(where: { $0.id == assistantID }) {
                     messages.remove(at: index)
                 }
-                errorMessage = error.localizedDescription
+                errorMessage = UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi.")
             }
         }
         activeSendTask = sendTask
@@ -613,7 +613,7 @@ struct ChatView: View {
                 )
                 isExportingArchive = true
             } catch {
-                errorMessage = "Konuşmalar dışa aktarılamadı: \(error.localizedDescription)"
+                errorMessage = "Konuşmalar dışa aktarılamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
             }
         }
     }
@@ -638,11 +638,11 @@ struct ChatView: View {
                     }
                 }
             } catch {
-                errorMessage = "Arşiv dosyası okunamadı: \(error.localizedDescription)"
+                errorMessage = "Arşiv dosyası okunamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
             }
         case .failure(let error):
             if (error as NSError).code != NSUserCancelledError {
-                errorMessage = "Arşiv seçilemedi: \(error.localizedDescription)"
+                errorMessage = "Arşiv seçilemedi: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
             }
         }
     }
@@ -662,7 +662,7 @@ struct ChatView: View {
                     messages = conversation.messages
                 }
             } catch {
-                errorMessage = "Arşiv içe aktarılamadı: \(error.localizedDescription)"
+                errorMessage = "Arşiv içe aktarılamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
             }
         }
     }
@@ -680,7 +680,7 @@ struct ChatView: View {
                 latestUsage = nil
                 errorMessage = nil
             } catch {
-                errorMessage = "Konuşma ve ekleri silinemedi: \(error.localizedDescription)"
+                errorMessage = "Konuşma ve ekleri silinemedi: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
             }
         }
     }
