@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 **Active development branch:** `scaffold/ios-app`  
-**Current source implementation HEAD:** `d08f1f1d9e6cf99c26293ed3ff247cdd5c0df6a4` (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
+**Current source implementation HEAD:** `d08f1f1d9e6cf99c26293ed3ff247cdd5c0df6a4` (latest branch head also includes workflow-only commit `6077aae39686270ef99789d1d07c51736604e516`) (latest documentation-only commits: `9de922224b87f36b86f0f68e46a32ad8fb03bd51`, `033d53cf04ef8044ef80d4f890abdb301b697243`)  
 **Handoff update:** User explicitly directed uninterrupted development until both P3 and P4 are fully complete; P3 is active. P3/P4 integrated implementation is at `776c6aa`. Exact-commit Linux Core `50807506157` and isim `50807506134` passed; macOS/Xcode `50807506324` passed static analysis and is running XCTest, with Simulator install/launch pending.  
 **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
@@ -826,3 +826,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `deaa76cd21505a78097f196f756554c9603449e6` | CI progress: exact-commit isim `50809501586` completed successfully. macOS/Xcode `50809501532` passed static analysis, full XCTest, and iOS Simulator install/launch; only GitHub's final job-completion step remains in progress. |
 
 | 2026-12-21 | `d08f1f1d9e6cf99c26293ed3ff247cdd5c0df6a4` | Added a direct unit test of the actual URLSession streaming delegate to verify cross-host HTTP redirects are rejected before a redirected request can proceed. Made the delegate internal for testability; no runtime behavior changed. Exact CI: Linux Core `50811080326` in progress, isim `50811080190` queued, macOS/Xcode `50811080513` queued. |
+
+| 2026-12-21 | `6077aae39686270ef99789d1d07c51736604e516` | Branch received a workflow-only correction to shell line continuations in `.github/workflows/linux-core-ci.yml`; application source remains at `d08f1f1`. This superseded/cancelled the macOS CI run for `d08f1f1`, so the redirect test is being revalidated on branch-head SHA `6077aae`. Current branch-head CI: Linux Core `50811314956` in progress, isim `50811314912` in progress, iOS `50811314926` pending, Supply Chain Security `50811314949` passed. |
