@@ -57,6 +57,23 @@ The following is the intended architecture, not a claim that all features are al
 
 Before implementation of network features, create a per-provider data-flow table covering endpoint, request fields, authentication header, region/hosting where known, provider retention controls, and links to the provider's current privacy terms. Provider terms can change and are not controlled by this app.
 
+## 3A. Verified current implementation data flows (2026-12-21)
+
+This section records source-level behavior observed in the current `scaffold/ios-app` implementation. It is an engineering inventory, not a final legal notice or independent runtime audit.
+
+| Data / operation | Verified current behavior | Boundary / limitation |
+|---|---|---|
+| Provider API keys | Raw keys are stored through the Keychain credential store. Provider connection metadata persists an opaque credential reference, not the raw key. Removing a connection deletes its credential. | Provider credentials are sent to the selected provider in the provider-specific authentication header when making model-list or inference requests. |
+| Provider model discovery | The user explicitly taps model refresh. The app sends a GET request to the selected provider's model-list endpoint, with the key in the required header. Redirects are rejected; the request timeout is 30 seconds and response body is capped at 5 MiB. | The provider, hosting region, retention, and transfer mechanism must be verified against the user's actual provider account and current provider terms. |
+| Chat prompts, context, attachments, and responses | The current ChatView path is cloud-oriented and offers OpenAI/OpenAI-compatible connections. Before each send, the UI identifies the selected connection/provider/model and asks the user to confirm transmission of the prompt, selected attachments, and submitted conversation context. | A local inference execution path is not currently implemented. Do not claim that prompts or attachments are processed locally. The app cannot control provider-side retention or onward processing. |
+| Conversation history and attachment bytes | Conversation records and attachment BLOBs are stored in the app's SQLite conversation store. The app exposes user-triggered archive export/import and confirmation-gated conversation deletion. | This inventory does not establish an OS backup policy or provider-side deletion. Confirm actual platform backup behavior and retention before publication. |
+| Generic web search | Web search is disabled by default. The user supplies and enables an endpoint. Queries are sent using GET; remote endpoints require HTTPS, redirects are rejected, timeout is 15 seconds, and response bodies are capped at 1 MiB. The adapter does not add provider credentials. | The endpoint operator receives the search query and controls its own logs, retention, hosting region, and onward disclosure. No built-in search provider is selected by the app. |
+| Retrieved search content | Search results are bounded and wrapped as untrusted data before being inserted into model context. | This is a prompt-boundary mitigation, not a guarantee that prompt injection is impossible. |
+| Diagnostics and telemetry | A source inspection of the 40 current `App/**/*.swift` files found no direct `print`, `debugPrint`, `NSLog`, `Logger`, or `os_log` calls. UI error surfaces for provider, chat, and attachment flows use typed safe messages or static fallbacks. | This is source inspection, not device log capture or an independent audit of OS logs, third-party services, or future dependencies. No analytics/advertising SDK is currently specified in the app source. |
+| Required-reason API declaration | The bundled `PrivacyInfo.xcprivacy` declares UserDefaults access with reason `CA92.1`; CI validates the manifest in the built app bundle. | Manifest correctness does not replace a full data inventory, privacy policy, or App Store privacy disclosure. |
+
+The following items remain unverified and must not be guessed in a public notice: publisher/controller identity and contact details; actual provider account regions and transfer mechanisms; provider-side retention/deletion controls; OS backup treatment; final retention periods; legal bases for each processing purpose; and any support, crash-reporting, analytics, or backend service introduced outside the inspected source.
+
 ## 4. Required legal documents before public release
 
 ### A. KVKK disclosure notice (Aydınlatma Metni)
