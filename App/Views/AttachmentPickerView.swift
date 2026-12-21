@@ -22,6 +22,7 @@ struct AttachmentPickerView: View {
                 isPresentingImporter = true
             } label: {
                 Label("Dosya, görsel veya video ekle", systemImage: "paperclip")
+                    .frame(minWidth: 44, minHeight: 44)
             }
             .disabled(isDisabled || attachments.count >= AttachmentLimits.maximumAttachmentsPerMessage)
             .accessibilityLabel("Dosya, görsel veya video ekle")
@@ -45,6 +46,7 @@ struct AttachmentPickerView: View {
                             attachments.removeAll { $0.id == attachment.id }
                         } label: {
                             Image(systemName: "xmark.circle.fill")
+                                .frame(minWidth: 44, minHeight: 44)
                         }
                         .accessibilityLabel("\(attachment.fileName) ekini kaldır")
                         .accessibilityIdentifier("chat.removeAttachment.\(attachment.id.uuidString)")
