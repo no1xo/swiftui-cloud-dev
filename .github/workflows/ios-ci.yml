@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - scaffold/ios-app
+      - fix/ios-device-build-timeout
     paths:
       - "App/**"
       - "Tests/**"
