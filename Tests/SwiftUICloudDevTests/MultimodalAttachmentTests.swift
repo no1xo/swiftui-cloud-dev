@@ -177,6 +177,30 @@ final class MultimodalAttachmentTests: XCTestCase {
         }
     }
 
+    func testGIFValidationAcceptsSingleFrameAndRejectsAnimation() throws {
+        let staticGIF = Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")!
+        let staticAttachment = ChatAttachment(
+            fileName: "still.gif",
+            mimeType: "image/gif",
+            kind: .image,
+            data: staticGIF
+        )
+        XCTAssertNil(staticAttachment.validationError)
+
+        let bytes = [UInt8](staticGIF)
+        let imageStart = try XCTUnwrap(bytes.firstIndex(of: 0x2C))
+        let trailer = try XCTUnwrap(bytes.lastIndex(of: 0x3B))
+        let imageFrame = Array(bytes[imageStart..<trailer])
+        let animatedGIF = Data(Array(bytes[..<trailer]) + imageFrame + [0x3B])
+        let animatedAttachment = ChatAttachment(
+            fileName: "animated.gif",
+            mimeType: "image/gif",
+            kind: .image,
+            data: animatedGIF
+        )
+        XCTAssertEqual(animatedAttachment.validationError, .contentTypeMismatch)
+    }
+
     func testMIMETypeMustMatchActualFileSignature() {
         let mislabeledPNG = ChatAttachment(
             fileName: "photo.png",
@@ -309,7 +333,7 @@ final class MultimodalAttachmentTests: XCTestCase {
         switch mimeType {
         case "image/jpeg": data = Data([0xFF, 0xD8, 0xFF, 0xD9])
         case "image/png": data = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-        case "image/gif": data = Data("GIF89a".utf8)
+        case "image/gif": data = Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")!
         case "image/webp": data = Data("RIFF0000WEBP".utf8)
         case "video/mp4": data = Data([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0, 0, 0, 0])
         case "video/webm": data = Data([0x1A, 0x45, 0xDF, 0xA3])

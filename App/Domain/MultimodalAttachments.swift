@@ -118,7 +118,7 @@ struct ChatAttachment: Identifiable, Codable, Equatable, Sendable {
         case "image/png":
             return data.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         case "image/gif":
-            return data.starts(with: Array("GIF87a".utf8)) || data.starts(with: Array("GIF89a".utf8))
+            return Self.isNonAnimatedGIF(data)
         case "image/webp":
             return data.count >= 12
                 && data.prefix(4) == Data("RIFF".utf8)
@@ -146,6 +146,65 @@ struct ChatAttachment: Identifiable, Codable, Equatable, Sendable {
         default:
             return false
         }
+    }
+
+    private static func isNonAnimatedGIF(_ data: Data) -> Bool {
+        guard data.count >= 13 else { return false }
+        let signature = data.prefix(6)
+        guard signature == Data("GIF87a".utf8) || signature == Data("GIF89a".utf8) else {
+            return false
+        }
+
+        var offset = 13
+        let logicalScreenFlags = data[10]
+        if logicalScreenFlags & 0x80 != 0 {
+            let entries = 1 << (Int(logicalScreenFlags & 0x07) + 1)
+            let tableBytes = entries * 3
+            guard tableBytes <= data.count - offset else { return false }
+            offset += tableBytes
+        }
+
+        var imageCount = 0
+        func skipSubBlocks() -> Bool {
+            while offset < data.count {
+                let length = Int(data[offset])
+                offset += 1
+                if length == 0 { return true }
+                guard length <= data.count - offset else { return false }
+                offset += length
+            }
+            return false
+        }
+
+        while offset < data.count {
+            let marker = data[offset]
+            offset += 1
+            switch marker {
+            case 0x3B:
+                return imageCount == 1 && offset == data.count
+            case 0x21:
+                guard offset < data.count else { return false }
+                offset += 1
+                guard skipSubBlocks() else { return false }
+            case 0x2C:
+                imageCount += 1
+                guard imageCount == 1, data.count - offset >= 9 else { return false }
+                let imageFlags = data[offset + 8]
+                offset += 9
+                if imageFlags & 0x80 != 0 {
+                    let entries = 1 << (Int(imageFlags & 0x07) + 1)
+                    let tableBytes = entries * 3
+                    guard tableBytes <= data.count - offset else { return false }
+                    offset += tableBytes
+                }
+                guard offset < data.count else { return false }
+                offset += 1 // LZW minimum code size
+                guard skipSubBlocks() else { return false }
+            default:
+                return false
+            }
+        }
+        return false
     }
 
     private static func mimeType(_ mimeType: String, matches kind: AttachmentKind) -> Bool {
