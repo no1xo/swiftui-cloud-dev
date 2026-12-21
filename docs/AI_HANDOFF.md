@@ -559,6 +559,9 @@ Acceptance: provider adapter conformance tests and real API smoke tests with use
 
 ### P4 — Attachments and file lifecycle
 
+**Architecture audit (source baseline `7e089f1640ced845207c2e5e385897561d157b2a`):** `ChatAttachment` currently owns bytes as in-memory `Data`; `ConversationMessage` contains text only; `ChatView` does not compose `AttachmentPickerView`; the SQLite repository persists conversation text and has no attachment-blob table or file-store contract. Therefore current attachment import is draft-local only: it must not be described as persisted or sent. The importer stages values in a local array and appends to the binding only after every selected URL succeeds, so failures do not partially append attachments; no temporary files are created by this path. The remaining retention/deletion design must explicitly define draft cancellation, message persistence, conversation deletion, and orphan cleanup before wiring attachments into conversations. Do not implement provider transmission/capability claims while P3 remains deferred.
+
+
 **Status: ACTIVE by explicit user direction to advance past remaining P3 work. Execute independent attachment lifecycle items first; provider/model capability validation remains deferred until P3 is resumed.**
 
 **Current bounded objective (IN PROGRESS; source baseline `38e7b79d6b57978fbd092862776f264855cfbfab`):** Make security-scoped file access fail closed and deterministic. Expected paths: `App/Domain/MultimodalAttachments.swift`, `App/Views/AttachmentPickerView.swift`, and `Tests/SwiftUICloudDevTests/MultimodalAttachmentTests.swift`. Acceptance: denied access never invokes the read operation and never calls stop; granted access calls stop exactly once after success and after a thrown read; picker keeps the scope for metadata lookup and bounded read; import remains all-or-nothing. Preserve existing byte/MIME/name validation and add no dependencies or public product behavior.
