@@ -22,6 +22,9 @@ struct PrivacyDataFlowView: View {
                 Text("Sağlayıcıya aktarılan verilerin saklanması, kullanımı ve silinmesi sağlayıcının koşullarına ve hesap ayarlarına bağlıdır. Uygulama sağlayıcının sistemlerindeki verileri silemez.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                Text("Verinin işlendiği ülke veya bölge sağlayıcıya ve hesabınıza bağlıdır. Uygulama bu konumu doğrulamaz veya sağlayıcı tarafındaki uluslararası aktarımı yönetmez.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Bu cihazda saklananlar") {
@@ -57,7 +60,10 @@ struct PrivacyDataFlowView: View {
                     Label("Web araması ayarlarını yönet", systemImage: "magnifyingglass")
                 }
                 .accessibilityIdentifier("privacy.manageWebSearch")
-            }
+
+                Text("Konuşma ve ekleri silmek için Sohbet ekranındaki Arşiv menüsünü açıp “Bu konuşmayı ve eklerini sil” seçeneğini kullanın. Açılan onay penceresinde kalıcı silme işlemini ayrıca onaylayın.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
 
             Section {
                 Text("Bu teknik özet, KVKK aydınlatma metninin, gizlilik politikasının veya kullanım koşullarının yerine geçmez. Yayın öncesinde gerçek yayıncı bilgileri, sağlayıcı aktarım koşulları ve hukuk danışmanı tarafından incelenmiş metinler ayrıca sunulmalıdır.")
