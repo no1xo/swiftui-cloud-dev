@@ -411,7 +411,7 @@ actor SQLiteConversationRepositoryPrototype: PersistenceBackendPrototype {
         try snapshot.write(to: storeURL, options: .atomic)
         connection = try SQLitePrototypeConnection(url: storeURL)
         try Self.migrate(try requireConnection())
-        guard try integrityCheck() else {
+        guard try await integrityCheck() else {
             throw PersistencePrototypeError.invalidStoredConversation
         }
     }
