@@ -46,3 +46,9 @@ GitHub Actions builds the iOS app and runs XCTest on a macOS runner. A successfu
 - Do not claim a provider integration is operational until real API requests and error paths are implemented and tested.
 - Do not store raw provider credentials in Codable models, logs, or chat history.
 - Keep local inference and cloud inference distinct in routing, privacy disclosure, and usage accounting.
+
+## License
+
+**Proprietary — All Rights Reserved.** This repository is public for development and CI purposes; it is not an open-source release. No permission is granted to use, copy, modify, redistribute, sublicense, or commercially exploit this software, except for the limited rights GitHub's Terms of Service expressly grant to users of public repositories. See [LICENSE](LICENSE).
+
+Third-party dependencies, models, model weights, and other externally licensed materials remain subject to their respective licences.
