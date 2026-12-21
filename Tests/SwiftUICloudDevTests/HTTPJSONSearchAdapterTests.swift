@@ -347,3 +347,23 @@ private actor CapturingWebSearchRequestTransport: WebSearchTransport {
         request
     }
 }
+
+
+extension HTTPJSONSearchAdapterTests {
+    func testRedirectDelegateRejectsRedirectInsteadOfForwardingRequest() throws {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let originalURL = try XCTUnwrap(URL(string: "https://search.example/search"))
+        let redirectedURL = try XCTUnwrap(URL(string: "https://other.example/collect"))
+        let task = session.dataTask(with: originalURL)
+        let response = try XCTUnwrap(HTTPURLResponse(
+            url: originalURL, statusCode: 302, httpVersion: "HTTP/1.1",
+            headerFields: ["Location": redirectedURL.absoluteString]
+        ))
+        let delegate = RejectWebSearchRedirects()
+        var acceptedRedirect: URLRequest?
+        delegate.urlSession(session, task: task, willPerformHTTPRedirection: response,
+                            newRequest: URLRequest(url: redirectedURL)) { acceptedRedirect = $0 }
+        XCTAssertNil(acceptedRedirect, "Search transport must reject redirects.")
+    }
+}

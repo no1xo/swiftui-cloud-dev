@@ -6,7 +6,6 @@ import os
 /// depending on the host machine's current resource state.
 struct IOSResourceMonitor: ResourceMonitoring {
     private let memoryProvider: @Sendable () -> UInt64?
-    private let storageProvider: @Sendable () -> UInt64?
     private let thermalProvider: @Sendable () -> ResourceThermalCondition
     private let lowPowerModeProvider: @Sendable () -> Bool
     private let thermalChangesProvider: @Sendable () -> AsyncStream<ResourceThermalCondition>
@@ -14,9 +13,6 @@ struct IOSResourceMonitor: ResourceMonitoring {
     init(
         memoryProvider: @escaping @Sendable () -> UInt64? = {
             Self.readAvailableMemoryBytes()
-        },
-        storageProvider: @escaping @Sendable () -> UInt64? = {
-            Self.readAvailableStorageBytes()
         },
         thermalProvider: @escaping @Sendable () -> ResourceThermalCondition = {
             Self.readThermalCondition()
@@ -29,7 +25,6 @@ struct IOSResourceMonitor: ResourceMonitoring {
         }
     ) {
         self.memoryProvider = memoryProvider
-        self.storageProvider = storageProvider
         self.thermalProvider = thermalProvider
         self.lowPowerModeProvider = lowPowerModeProvider
         self.thermalChangesProvider = thermalChangesProvider
@@ -42,7 +37,6 @@ struct IOSResourceMonitor: ResourceMonitoring {
     func snapshot() async -> ResourceSnapshot {
         ResourceSnapshot(
             availableMemoryBytes: memoryProvider(),
-            availableStorageBytes: storageProvider(),
             thermalCondition: thermalProvider(),
             isLowPowerModeEnabled: lowPowerModeProvider()
         )
@@ -54,20 +48,6 @@ struct IOSResourceMonitor: ResourceMonitoring {
         let availableBytes = os_proc_available_memory()
         guard availableBytes > 0 else { return nil }
         return UInt64(availableBytes)
-    }
-
-    /// Uses the important-usage capacity estimate for the volume containing
-    /// the app sandbox. Negative or unavailable values fail closed to nil.
-    private static func readAvailableStorageBytes() -> UInt64? {
-        let containerURL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
-        guard let values = try? containerURL.resourceValues(
-            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
-        ),
-        let capacity = values.volumeAvailableCapacityForImportantUsage,
-        capacity > 0 else {
-            return nil
-        }
-        return UInt64(capacity)
     }
 
     /// Emits thermal-state transitions from the public ProcessInfo notification.

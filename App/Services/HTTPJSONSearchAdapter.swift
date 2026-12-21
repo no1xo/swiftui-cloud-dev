@@ -11,7 +11,7 @@ protocol WebSearchTransport: Sendable {
     func send(_ request: URLRequest, maximumResponseBytes: Int) async throws -> (Data, HTTPURLResponse)
 }
 
-private final class RejectWebSearchRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+final class RejectWebSearchRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,

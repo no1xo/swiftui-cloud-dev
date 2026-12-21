@@ -5,7 +5,6 @@ final class IOSResourceMonitorTests: XCTestCase {
     func testSnapshotReturnsInjectedLiveResourceValues() async {
         let monitor = IOSResourceMonitor(
             memoryProvider: { 4_000_000_000 },
-            storageProvider: { 20_000_000_000 },
             thermalProvider: { .fair },
             lowPowerModeProvider: { true }
         )
@@ -13,7 +12,6 @@ final class IOSResourceMonitorTests: XCTestCase {
         let snapshot = await monitor.snapshot()
 
         XCTAssertEqual(snapshot.availableMemoryBytes, 4_000_000_000)
-        XCTAssertEqual(snapshot.availableStorageBytes, 20_000_000_000)
         XCTAssertEqual(snapshot.thermalCondition, .fair)
         XCTAssertTrue(snapshot.isLowPowerModeEnabled)
     }
@@ -21,7 +19,6 @@ final class IOSResourceMonitorTests: XCTestCase {
     func testUnavailableResourceValuesRemainUnknown() async {
         let monitor = IOSResourceMonitor(
             memoryProvider: { nil },
-            storageProvider: { nil },
             thermalProvider: { .unknown },
             lowPowerModeProvider: { false }
         )
@@ -29,7 +26,6 @@ final class IOSResourceMonitorTests: XCTestCase {
         let snapshot = await monitor.snapshot()
 
         XCTAssertNil(snapshot.availableMemoryBytes)
-        XCTAssertNil(snapshot.availableStorageBytes)
         XCTAssertEqual(snapshot.thermalCondition, .unknown)
         XCTAssertFalse(snapshot.isLowPowerModeEnabled)
     }
@@ -37,7 +33,6 @@ final class IOSResourceMonitorTests: XCTestCase {
     func testThermalStateChangesAreForwardedFromInjectedProvider() async {
         let monitor = IOSResourceMonitor(
             memoryProvider: { 1_000 },
-            storageProvider: { 2_000 },
             thermalProvider: { .nominal },
             lowPowerModeProvider: { false },
             thermalChangesProvider: {

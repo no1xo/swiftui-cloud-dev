@@ -43,14 +43,12 @@ enum ResourceThermalPolicy {
 
 struct ResourceSnapshot: Equatable, Sendable {
     let availableMemoryBytes: UInt64?
-    let availableStorageBytes: UInt64?
     let thermalCondition: ResourceThermalCondition
     let isLowPowerModeEnabled: Bool
     let capturedAt: Date
 
     init(
         availableMemoryBytes: UInt64?,
-        availableStorageBytes: UInt64?,
         thermalCondition: ResourceThermalCondition = .unknown,
         isLowPowerModeEnabled: Bool = false,
         capturedAt: Date = Date()
