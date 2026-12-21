@@ -8,6 +8,33 @@ enum ResourceThermalCondition: String, Sendable {
     case unknown
 }
 
+enum ResourceWorkload: Sendable {
+    case localInference
+    case remoteInference
+}
+
+/// Deterministic admission policy for new inference work.
+/// Thermal restrictions protect on-device compute without unnecessarily
+/// blocking requests executed by a remote provider.
+enum ResourceThermalPolicy {
+    static func allowsNewInference(
+        workload: ResourceWorkload,
+        condition: ResourceThermalCondition
+    ) -> Bool {
+        switch workload {
+        case .remoteInference:
+            return true
+        case .localInference:
+            switch condition {
+            case .nominal, .fair:
+                return true
+            case .serious, .critical, .unknown:
+                return false
+            }
+        }
+    }
+}
+
 struct ResourceSnapshot: Equatable, Sendable {
     let availableMemoryBytes: UInt64?
     let availableStorageBytes: UInt64?
