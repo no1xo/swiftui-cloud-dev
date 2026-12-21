@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
-> **Observed implementation HEAD when written:** `be67b955158cd1c7200d1c485bc4f244723fb893`  
+> **Observed implementation HEAD when written:** `429443f85fa799246f2a982039210e3ac6b42f39`  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -275,7 +275,7 @@ The file list above is an orientation map, not a claim that every target feature
 
 ## 3. Current implementation — evidence-based snapshot
 
-Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `be67b955158cd1c7200d1c485bc4f244723fb893`; this handoff-only update records the exact-commit CI evidence below.
+Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `429443f85fa799246f2a982039210e3ac6b42f39`; exact-commit CI evidence is recorded below.
 
 ### 3.1 Implemented foundations
 
@@ -288,7 +288,7 @@ Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `be67b955158
 - Provider connection metadata and Keychain credential storage.
 - Provider model catalog and explicit model capability declarations. Unknown capabilities remain disabled.
 - OpenAI-compatible Chat Completions inference engine and tool-call adapters.
-- Tool contracts, capability/risk classification, tool-call gate, sequential orchestrator, and loop/runtime tests.
+- Tool contracts, capability/risk classification, tool-call gate, sequential orchestrator, per-tool timeout/cancellation contract, and loop/runtime tests.
 - Optional generic HTTP JSON Search configuration and adapter:
   - disabled unless the user opts in and a valid endpoint is configured;
   - HTTPS required for remote endpoints; HTTP exceptions restricted to localhost/loopback;
@@ -309,7 +309,7 @@ Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `be67b955158
 - Real local MLX inference adapter.
 - Gemini and Claude integrations (explicitly deferred until after V1).
 - Full production-grade multi-provider routing and capability discovery.
-- Production-complete chat runtime: deadlines, bounded retries, normalized provider failures, complete approval/execution/continuation semantics for all tool categories, and exhaustive cancellation/timeout conformance remain to be finished.
+- Production-complete chat runtime remains open: race-proof concurrent-send verification, comprehensive network/tool cancellation conformance, UI terminal-state verification, and end-to-end acceptance across all tool categories remain to be finished.
 - Final persistence backend decision and complete migration/deletion/context-manager acceptance.
 - Complete context-window handling that preserves full history and reports provider rejection transparently.
 - Full device resource scheduling and physical-device thermal/memory validation.
@@ -321,21 +321,24 @@ Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `be67b955158
 
 ### 3.3 Latest CI state at snapshot
 
-Commit: `afb4902b4c2df3eff6a6fb5c95ef90882d99333c`.
+Implementation commit: `429443f85fa799246f2a982039210e3ac6b42f39`.
 
-| Workflow | Run ID | Observed result | Notes |
+| Workflow | Run ID | Final result | Evidence |
 |---|---:|---|---|
-| Linux iOS Compatibility CI (isim) | `50709445453` | **Failed** | App build passed; test compilation failed in `WebSearchSettingsRepositoryTests.swift:69`: Linux isim's `UserDefaults` has no `removePersistentDomain(forName:)`. Fix the test fixture cleanup portably, then rerun. |
-| iOS CI (macOS 26 / Xcode 26.6) | `50709445397` | In progress at snapshot | Static analysis and XCTest build/test step completed successfully; simulator install/launch step was still running. Do not record full CI success until run conclusion is green. |
+| Linux Core CI | `50714919224` | **success** | GitHub-hosted Ubuntu 24.04 / Swift 6.4.3; 44 core tests and 3 boundary tests passed with zero failures. |
+| Linux iOS Compatibility CI (isim) | `50714919236` | **success** | GitHub-hosted Ubuntu 26.04 / isim 0.36.0; iOS compatibility build and targeted XCTest passed; 172 tests, zero failures. |
+| iOS CI | `50714919214` | **success** | GitHub-hosted macOS 26 / Xcode 26.6; static analysis, 172 XCTest (zero failures), iOS Simulator install, and app launch all passed. |
 
-Failure details:
-- Linux failure is a **test helper API compatibility issue**, not an app compile failure. The app target built successfully.
-- A warning exists in `App/Views/AttachmentPickerView.swift:130`: `FileHandle.read(upToCount:)` is non-optional under the Linux compatibility implementation, making `?? Data()` redundant there.
-- Test warnings include mutable state in Sendable test doubles and URLProtocol Sendable conformance.
-- isim build emitted privacy-manifest warnings for DiskSpace and UserDefaults required-reason APIs. Resolve with the correct Apple privacy manifest declarations and verified reason codes before App Store submission; do not guess reason codes.
-- The macOS workflow had passed static analysis and the unit-test step at snapshot, but simulator launch was not yet complete.
+P1 per-tool timeout implementation:
+- `498a4b2dbe3d7d389d29d06529597c29d5dcbd23`: added the 15-second default per-tool timeout to `ChatRuntimePolicy`, cancellation-aware execution contract, explicit `toolTimedOut` application error, and timeout/cancellation regression tests.
+- `429443f85fa799246f2a982039210e3ac6b42f39`: preserved `ToolOrchestratorError.timedOut` through the orchestrator instead of converting it into a generic tool result, allowing ChatRuntime to surface the typed timeout error.
+- Verified tests include `ToolOrchestratorTests.testToolTimeoutCancelsExecutorAndReturnsTimedOut` and `ToolRuntimeLoopTests.testRuntimeReportsToolTimeoutAndReleasesConversationSlot`; both passed in Linux Core, isim, and macOS CI.
 
-**Immediate next engineering task:** fix the portable cleanup in `Tests/SwiftUICloudDevTests/WebSearchSettingsRepositoryTests.swift` (currently calls `defaults.removePersistentDomain(forName: suite)`; use a supported cleanup strategy such as removing only known keys or an appropriate platform-conditional test helper), add/adjust a focused regression test if needed, and rerun Linux iOS compatibility CI. Do not change unrelated app behavior in that fix.
+Evidence boundary: all three exact-commit workflows ran on GitHub-hosted runners. macOS Simulator validation is not physical-device validation. No physical-device or App Store readiness claim is made.
+
+Historical P0 failures remain recorded above in the P0 history and are not reclassified as successes. The current P1 timeout commit is green on all three workflows.
+
+**Immediate next engineering task:** strengthen the existing same-conversation request exclusion test into a synchronized multi-request race test. Start eight requests together for one conversation and prove exactly one is accepted while the other seven receive `requestAlreadyRunning`. Keep the change confined to `Tests/SwiftUICloudDevTests/ChatRuntimeTests.swift`, then run the exact-commit GitHub-hosted CI.
 
 ## 4. Repository map
 
@@ -491,7 +494,7 @@ Evidence boundary: GitHub-hosted macOS simulator validation is not physical-devi
 - [ ] Normalize provider errors into app-owned error types without leaking secrets or raw response bodies.
 - [ ] Complete tool-call approval, sequential execution, tool-result insertion, and assistant continuation.
 - [ ] Ensure read-only tools and side-effecting tools have distinct policies; side-effecting/destructive operations require explicit confirmation.
-- [ ] Enforce maximum tool calls/rounds, output bytes, per-tool timeout, and loop detection.
+- [x] Enforce maximum tool calls/rounds, output bytes, per-tool timeout, and loop detection. Per-tool timeout evidence: commits `498a4b2dbe3d7d389d29d06529597c29d5dcbd23` and `429443f85fa799246f2a982039210e3ac6b42f39`; exact-commit runs `50714919224`, `50714919236`, and `50714919214` passed.
 - [ ] Verify cancellation reaches the network task/tool executor and all terminal paths reset UI/session state.
 - [ ] Ensure incomplete/length-limited provider output is not persisted as a successful final assistant message.
 - [ ] Preserve full message history; no silent context trimming or app-owned token quota.
@@ -704,3 +707,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 
 | 2026-12-21 | `22866b16e66f4d5ad09f316227db3b630d4b156f` | Corrected the current-shell PATH for the isolated LLVM alias. Supply Chain CI passed; Linux Core and macOS iOS CI are running; the isim workflow produced a failure without exposed job records and remains under investigation. |
 | 2026-12-21 | `be67b955158cd1c7200d1c485bc4f244723fb893` | Removed duplicated trailing content from the isim workflow. Exact-commit Supply Chain (`50713468299`), Linux Core (`50713468427`), macOS iOS CI (`50713468375`), and isim compatibility (`50713468364`) all passed. P0 verified; macOS simulator install/launch and targeted XCTest passed. Historical failed runs retained with evidence limits. |
+| 2026-12-21 | `498a4b2dbe3d7d389d29d06529597c29d5dcbd23` | P1 implementation: added bounded per-tool timeout, explicit timeout error semantics, cancellation-aware executor contract, and timeout/recovery regression tests. Exact-commit CI evidence is recorded on the following correction commit. |
+| 2026-12-21 | `429443f85fa799246f2a982039210e3ac6b42f39` | Preserved typed tool-timeout errors through ToolOrchestrator. Exact-commit Linux Core (`50714919224`), isim (`50714919236`), and macOS iOS CI (`50714919214`) all passed; macOS Simulator install/launch passed. P1 timeout acceptance verified; concurrent-send race verification remains next. |

@@ -227,34 +227,42 @@ final class ChatRuntimeTests: XCTestCase {
         XCTAssertEqual(continuationMessages.last?.content, "lookup-result")
     }
 
-    func testRuntimeRejectsConcurrentRequestForSameConversation() async throws {
+    func testRuntimeAllowsOnlyOneOfSimultaneousRequestsForSameConversation() async throws {
         let conversationID = UUID()
+        let participantCount = 8
         let engine = BlockingInferenceEngine()
         let runtime = ChatRuntime(
             engine: engine,
             conversations: InMemoryConversationRepository(),
             resources: FixedResourceMonitor(condition: .nominal)
         )
-        let firstConsumer = Task {
-            do {
-                for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
-            } catch {
-                // Cancellation is expected after the duplicate-request assertion.
+        let barrier = RuntimeStartBarrier(participantCount: participantCount)
+        let consumers = (0..<participantCount).map { _ in
+            Task<Bool, Never> {
+                await barrier.wait()
+                do {
+                    for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+                    return true
+                } catch let error as ChatApplicationError {
+                    return error != .requestAlreadyRunning
+                } catch {
+                    // The single accepted request is cancelled after the race is observed.
+                    return true
+                }
             }
         }
 
         await fulfillment(of: [engine.started], timeout: 2)
-
-        do {
-            for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
-            XCTFail("A second request for the same conversation must be rejected.")
-        } catch let error as ChatApplicationError {
-            XCTAssertEqual(error, .requestAlreadyRunning)
-        }
-
         await runtime.cancel(conversationID: conversationID)
         await fulfillment(of: [engine.terminated], timeout: 2)
-        await firstConsumer.value
+
+        var acceptedCount = 0
+        for consumer in consumers {
+            if await consumer.value {
+                acceptedCount += 1
+            }
+        }
+        XCTAssertEqual(acceptedCount, 1, "Exactly one concurrent request may own a conversation.")
     }
 
     func testCancellingRuntimeRequestTerminatesInferenceStream() async throws {
@@ -580,6 +588,25 @@ final class ChatRuntimeTests: XCTestCase {
             ),
             configuration: .defaults
         )
+    }
+}
+
+private actor RuntimeStartBarrier {
+    private let participantCount: Int
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(participantCount: Int) {
+        self.participantCount = participantCount
+    }
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            waiters.append(continuation)
+            guard waiters.count == participantCount else { return }
+            let ready = waiters
+            waiters.removeAll()
+            ready.forEach { $0.resume() }
+        }
     }
 }
 
