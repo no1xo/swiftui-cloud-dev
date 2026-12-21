@@ -327,7 +327,7 @@ final class ChatRuntime: SendMessageUseCase, @unchecked Sendable {
                     inferenceMessages.append(
                         InferenceMessage(
                             role: .tool,
-                            content: result.content,
+                            content: result.modelContextContent,
                             toolCallID: result.callID
                         )
                     )

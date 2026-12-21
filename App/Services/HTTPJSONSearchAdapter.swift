@@ -54,7 +54,9 @@ struct HTTPJSONSearchAdapter: Sendable {
     static let maximumQueryBytes = 512
     static let maximumResponseBytes = 1 * 1_024 * 1_024
     static let maximumTitleBytes = 512
+    static let maximumURLBytes = 2_048
     static let maximumSnippetBytes = 1_200
+    static let maximumPublishedDateBytes = 128
 
     private let configuration: WebSearchConfiguration
     private let transport: any WebSearchTransport
@@ -103,14 +105,22 @@ struct HTTPJSONSearchAdapter: Sendable {
         return decoded.results.prefix(configuration.maximumResults).compactMap { item in
             guard let title = Self.boundedText(item.title, maximumBytes: Self.maximumTitleBytes),
                   let rawURL = item.url,
+                  rawURL.utf8.count <= Self.maximumURLBytes,
+                  !rawURL.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
                   let url = URL(string: rawURL),
-                  let scheme = url.scheme?.lowercased(),
+                  let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  let scheme = components.scheme?.lowercased(),
                   (scheme == "https" || scheme == "http"),
-                  url.host != nil else {
+                  let host = components.host, !host.isEmpty,
+                  components.user == nil,
+                  components.password == nil else {
                 return nil
             }
             let snippet = Self.boundedText(item.snippet ?? "", maximumBytes: Self.maximumSnippetBytes) ?? ""
-            return WebSearchResult(title: title, url: url, snippet: snippet, publishedDate: item.publishedDate)
+            let publishedDate = item.publishedDate.flatMap {
+                Self.boundedText($0, maximumBytes: Self.maximumPublishedDateBytes)
+            }
+            return WebSearchResult(title: title, url: url, snippet: snippet, publishedDate: publishedDate)
         }
     }
 

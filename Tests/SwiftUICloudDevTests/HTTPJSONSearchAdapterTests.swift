@@ -118,6 +118,46 @@ final class HTTPJSONSearchAdapterTests: XCTestCase {
         XCTAssertEqual(results[1].url.host, "two.example")
     }
 
+    func testDropsCredentialBearingAndOversizedSourceURLsAndBoundsPublishedDate() async throws {
+        let longDate = String(repeating: "d", count: HTTPJSONSearchAdapter.maximumPublishedDateBytes + 1)
+        let longURL = "https://example.com/" + String(repeating: "p", count: HTTPJSONSearchAdapter.maximumURLBytes)
+        let json = """
+        {
+          "results": [
+            {"title":"Credential URL","url":"https://user:secret@example.com/path"},
+            {"title":"Oversized URL","url":"\(longURL)"},
+            {"title":"Control URL","url":"https://example.com/path\\nmalicious"},
+            {"title":"Valid","url":"https://example.com/valid","publishedDate":"\(longDate)"}
+          ]
+        }
+        """
+        let configuration = try WebSearchConfiguration(endpointURL: URL(string: "https://search.example/search")!)
+        let adapter = HTTPJSONSearchAdapter(
+            configuration: configuration,
+            transport: StubHTTPJSONSearchTransport(json: json)
+        )
+
+        let results = try await adapter.search("test")
+
+        XCTAssertEqual(results.map(\\.title), ["Valid"])
+        XCTAssertNil(results[0].publishedDate)
+    }
+
+    func testRejectsOversizedTransportResponse() async throws {
+        let configuration = try WebSearchConfiguration(endpointURL: URL(string: "https://search.example/search")!)
+        let adapter = HTTPJSONSearchAdapter(
+            configuration: configuration,
+            transport: StubHTTPJSONSearchTransport(json: #"{"results":[]}"#, responseTooLarge: true)
+        )
+
+        do {
+            _ = try await adapter.search("test")
+            XCTFail("Expected response size rejection")
+        } catch {
+            XCTAssertEqual(error as? WebSearchError, .responseTooLarge)
+        }
+    }
+
     func testMapsHTTPAndMalformedJSONErrorsWithoutLeakingResponseBody() async throws {
         let configuration = try WebSearchConfiguration(endpointURL: URL(string: "https://search.example/search")!)
         let failing = HTTPJSONSearchAdapter(
