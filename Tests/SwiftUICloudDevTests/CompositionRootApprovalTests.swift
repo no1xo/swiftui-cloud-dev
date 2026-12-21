@@ -259,7 +259,8 @@ final class CompositionRootApprovalTests: XCTestCase {
             conversations: CompositionConversationStore(),
             resources: CompositionResourceMonitor(),
             transport: FactoryOpenAITransport(capture: unknownCapture),
-            webSearchConfiguration: searchConfiguration
+            webSearchConfiguration: searchConfiguration,
+            webSearchToolExecutor: CompositionToolExecutor()
         )
         let unknownCommand = SendMessageCommand(
             conversationID: UUID(),
@@ -300,7 +301,7 @@ final class CompositionRootApprovalTests: XCTestCase {
         let supportedJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: supportedBody) as? [String: Any])
         let tools = try XCTUnwrap(supportedJSON["tools"] as? [[String: Any]])
         let function = try XCTUnwrap(tools.first?["function"] as? [String: Any])
-        XCTAssertEqual(function["name"] as? String, ConfiguredWebSearchTool.definition.name)
+        XCTAssertEqual(function["name"] as? String, WebSearchToolContract.definition.name)
     }
 
     func testProductionFactoryRejectsModelFromAnotherConnection() {

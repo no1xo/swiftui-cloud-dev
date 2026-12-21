@@ -155,22 +155,7 @@ private struct HTTPJSONSearchResponse: Decodable {
 /// A read-only, explicitly configured search tool for the app-owned tool registry.
 /// The endpoint is supplied by the user; this adapter never chooses a remote service.
 struct ConfiguredWebSearchTool: ToolExecuting {
-    static let definition = ToolDefinition(
-        name: "web_search",
-        description: "Search the web using the user's configured search endpoint. Returns titles, source URLs, snippets, and publication dates when available.",
-        inputSchema: .object([
-            "type": .string("object"),
-            "properties": .object([
-                "query": .object([
-                    "type": .string("string"),
-                    "maxLength": .number(Double(HTTPJSONSearchAdapter.maximumQueryBytes))
-                ])
-            ]),
-            "required": .array([.string("query")]),
-            "additionalProperties": .bool(false)
-        ]),
-        capability: .readOnly
-    )
+    static let definition = WebSearchToolContract.definition
 
     private let adapter: HTTPJSONSearchAdapter
 

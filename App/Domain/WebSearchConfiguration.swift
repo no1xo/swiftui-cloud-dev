@@ -57,3 +57,24 @@ struct WebSearchConfiguration: Equatable, Sendable {
         }
     }
 }
+
+
+/// Provider-neutral schema for the explicitly configured, read-only web search capability.
+enum WebSearchToolContract {
+    static let definition = ToolDefinition(
+        name: "web_search",
+        description: "Search the web using the user's configured search endpoint. Returns titles, source URLs, snippets, and publication dates when available.",
+        inputSchema: .object([
+            "type": .string("object"),
+            "properties": .object([
+                "query": .object([
+                    "type": .string("string"),
+                    "maxLength": .number(Double(512))
+                ])
+            ]),
+            "required": .array([.string("query")]),
+            "additionalProperties": .bool(false)
+        ]),
+        capability: .readOnly
+    )
+}
