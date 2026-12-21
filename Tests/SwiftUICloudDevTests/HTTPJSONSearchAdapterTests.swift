@@ -139,7 +139,7 @@ final class HTTPJSONSearchAdapterTests: XCTestCase {
 
         let results = try await adapter.search("test")
 
-        XCTAssertEqual(results.map(\\.title), ["Valid"])
+        XCTAssertEqual(results.map(\.title), ["Valid"])
         XCTAssertNil(results[0].publishedDate)
     }
 
