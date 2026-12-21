@@ -113,7 +113,7 @@ final class PersistenceBackendPrototypeTests: XCTestCase {
             let legacy = fixture(
                 id: UUID(uuidString: "00000000-0000-4000-8000-000000000010")!,
                 title: "Legacy conversation",
-                messageCount: 1
+                messageCount: 4
             )
 
             switch kind {

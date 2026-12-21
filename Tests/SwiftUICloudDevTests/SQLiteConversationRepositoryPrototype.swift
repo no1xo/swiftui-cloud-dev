@@ -447,6 +447,23 @@ actor SQLiteConversationRepositoryPrototype: PersistenceBackendPrototype {
                     "ALTER TABLE messages ADD COLUMN ordinal INTEGER NOT NULL DEFAULT 0"
                 )
                 try connection.execute(
+                    """
+                    UPDATE messages
+                    SET ordinal = (
+                        SELECT COUNT(*) - 1
+                        FROM messages AS earlier
+                        WHERE earlier.conversation_id = messages.conversation_id
+                          AND (
+                              earlier.created_at < messages.created_at
+                              OR (
+                                  earlier.created_at = messages.created_at
+                                  AND earlier.id <= messages.id
+                              )
+                          )
+                    )
+                    """
+                )
+                try connection.execute(
                     "CREATE INDEX idx_messages_conversation_ordinal ON messages(conversation_id, ordinal, id)"
                 )
                 try connection.execute(

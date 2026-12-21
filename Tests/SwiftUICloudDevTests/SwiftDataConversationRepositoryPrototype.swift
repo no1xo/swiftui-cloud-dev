@@ -118,9 +118,28 @@ enum SwiftDataPrototypeMigrationPlan: SchemaMigrationPlan {
 
     static var stages: [MigrationStage] {
         [
-            .lightweight(
+            .custom(
                 fromVersion: SwiftDataPrototypeSchemaV1.self,
-                toVersion: SwiftDataPrototypeSchemaV2.self
+                toVersion: SwiftDataPrototypeSchemaV2.self,
+                willMigrate: nil,
+                didMigrate: { context in
+                    let records = try context.fetch(
+                        FetchDescriptor<SwiftDataPrototypeSchemaV2.MessageRecord>()
+                    )
+                    let grouped = Dictionary(grouping: records, by: \.conversationID)
+                    for messages in grouped.values {
+                        let ordered = messages.sorted {
+                            if $0.createdAt != $1.createdAt {
+                                return $0.createdAt < $1.createdAt
+                            }
+                            return $0.id < $1.id
+                        }
+                        for (ordinal, message) in ordered.enumerated() {
+                            message.ordinal = ordinal
+                        }
+                    }
+                    try context.save()
+                }
             )
         ]
     }
