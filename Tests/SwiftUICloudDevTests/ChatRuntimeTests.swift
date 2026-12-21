@@ -40,32 +40,34 @@ final class ChatRuntimeTests: XCTestCase {
         ])
     }
 
-    func testInvalidRequestDoesNotPersistNewUserMessage() async throws {
+    func testRuntimePassesCompleteConversationHistoryWithoutMessageCountCap() async throws {
         let conversationID = UUID()
         let repository = InMemoryConversationRepository()
-        let existingMessages = (0..<InferenceRequest.maximumMessages).map { index in
-            ConversationMessage(role: .user, content: "Existing message \(index)")
+        let existingMessages = (0..<300).map { index in
+            ConversationMessage(
+                role: index.isMultiple(of: 2) ? .user : .assistant,
+                content: "Historical message \(index)"
+            )
         }
-        try await repository.save(Conversation(id: conversationID, messages: existingMessages))
+        try await repository.save(
+            Conversation(id: conversationID, messages: existingMessages)
+        )
 
+        let engine = HistoryCapturingInferenceEngine()
         let runtime = ChatRuntime(
-            engine: DeterministicInferenceEngine(events: [.completed(.stop)]),
+            engine: engine,
             conversations: repository,
             resources: FixedResourceMonitor(condition: .nominal)
         )
 
-        do {
-            for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
-            XCTFail("A request exceeding the message limit must be rejected.")
-        } catch let error as ChatApplicationError {
-            guard case .invalidCommand = error else {
-                return XCTFail("Expected invalidCommand, received \(error).")
-            }
-        }
+        for try await _ in runtime.send(validCommand(conversationID: conversationID)) {}
+
+        XCTAssertEqual(engine.capturedMessages?.count, 301)
+        XCTAssertEqual(engine.capturedMessages?.first?.content, "Historical message 0")
+        XCTAssertEqual(engine.capturedMessages?.last?.content, "What is dependency injection?")
 
         let stored = try await repository.conversation(id: conversationID)
-        XCTAssertEqual(stored?.messages.count, InferenceRequest.maximumMessages)
-        XCTAssertEqual(stored?.messages.last?.content, "Existing message \(InferenceRequest.maximumMessages - 1)")
+        XCTAssertEqual(stored?.messages.count, 302)
     }
 
     func testRuntimeDoesNotPersistAssistantWhenEngineOmitsCompletion() async throws {
@@ -535,6 +537,25 @@ private final class RetrySequenceInferenceEngine: InferenceEngine, @unchecked Se
 private struct ImmediateRuntimeSleeper: RuntimeSleeper {
     func sleep(for duration: Duration) async throws {
         try Task.checkCancellation()
+    }
+}
+
+private final class HistoryCapturingInferenceEngine: InferenceEngine, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedMessages: [InferenceMessage]?
+
+    var identifier: String { "history-capturing-test" }
+
+    var capturedMessages: [InferenceMessage]? {
+        lock.withLock { storedMessages }
+    }
+
+    func stream(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        lock.withLock { storedMessages = request.messages }
+        return AsyncThrowingStream { continuation in
+            continuation.yield(.completed(.stop))
+            continuation.finish()
+        }
     }
 }
 
