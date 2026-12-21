@@ -137,7 +137,7 @@ jobs:
           if [[ -z "$LLVM_NM" || ! -x "$LLVM_NM" ]]; then
             echo "llvm-nm executable was not found in the Ubuntu llvm-21 package."
             dpkg-query -W llvm-21 || true
-            dpkg-query -L llvm-21 2>/dev/null | grep -E '/llvm-nm(-21)?
+            dpkg-query -L llvm-21 2>/dev/null | grep 'llvm-nm' || true
           ISIM_LLVM_BIN="$RUNNER_TEMP/isim-llvm-bin"
           mkdir -p "$ISIM_LLVM_BIN"
           ln -sfn "$LLVM_NM" "$ISIM_LLVM_BIN/llvm-nm"
