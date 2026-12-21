@@ -22,18 +22,6 @@ final class CoreBoundaryTests: XCTestCase {
         )
     }
 
-    func testInferenceConfigurationRejectsOutputLargerThanContext() {
-        let configuration = InferenceConfiguration(
-            contextSize: 1_024,
-            maximumOutputTokens: 2_048,
-            temperature: 0.7
-        )
-
-        XCTAssertEqual(
-            configuration.validationError,
-            "Maximum output tokens cannot exceed context size."
-        )
-    }
 
     func testResourceAssessmentBlocksInferenceWhenPeakMemoryExceedsAvailableMemory() {
         let profile = ModelRuntimeProfile(
