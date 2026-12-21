@@ -471,7 +471,7 @@ final class ChatRuntimeTests: XCTestCase {
         }
 
         let stored = try await repository.conversation(id: conversationID)
-        XCTAssertEqual(stored?.messages.map(\\.role), [.user])
+        XCTAssertEqual(stored?.messages.map(\.role), [.user])
         XCTAssertEqual(stored?.messages.first?.content, "What is dependency injection?")
     }
 
