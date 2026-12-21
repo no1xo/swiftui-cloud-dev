@@ -66,7 +66,7 @@ struct ChatAttachment: Identifiable, Equatable, Sendable {
             0x2066, 0x2067, 0x2068, 0x2069
         ]
         guard fileName != ".", fileName != "..",
-              !fileName.contains("/"), !fileName.contains("\\\\"),
+              !fileName.contains("/"), !fileName.contains("\\"),
               fileName.utf8.count <= AttachmentLimits.maximumFileNameBytes,
               fileName.unicodeScalars.allSatisfy({
                   !CharacterSet.controlCharacters.contains($0)
