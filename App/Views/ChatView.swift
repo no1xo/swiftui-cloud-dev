@@ -607,21 +607,21 @@ struct ChatView: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            let didStartAccessing = url.startAccessingSecurityScopedResource()
-            defer {
-                if didStartAccessing {
-                    url.stopAccessingSecurityScopedResource()
-                }
-            }
             do {
-                let resourceValues = try url.resourceValues(forKeys: [.fileSizeKey])
-                guard let fileSize = resourceValues.fileSize else {
-                    throw CocoaError(.fileReadUnknown)
+                pendingArchiveImport = try SecurityScopedFileAccess.withAccess(
+                    to: url,
+                    startAccessing: { $0.startAccessingSecurityScopedResource() },
+                    stopAccessing: { $0.stopAccessingSecurityScopedResource() }
+                ) {
+                    do {
+                        return try BoundedFileReader.read(
+                            from: url,
+                            maximumBytes: ConversationArchiveCodec.maximumArchiveBytes
+                        )
+                    } catch BoundedFileReadError.exceededLimit {
+                        throw SQLiteConversationRepositoryError.archiveTooLarge
+                    }
                 }
-                guard fileSize <= ConversationArchiveCodec.maximumArchiveBytes else {
-                    throw SQLiteConversationRepositoryError.archiveTooLarge
-                }
-                pendingArchiveImport = try Data(contentsOf: url, options: .mappedIfSafe)
             } catch {
                 errorMessage = "Arşiv dosyası okunamadı: \(error.localizedDescription)"
             }

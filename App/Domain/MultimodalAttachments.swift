@@ -335,6 +335,30 @@ enum AttachmentCompatibility {
     }
 }
 
+enum BoundedFileReadError: Error, Equatable {
+    case exceededLimit
+}
+
+enum BoundedFileReader {
+    static func read(from url: URL, maximumBytes: Int) throws -> Data {
+        guard maximumBytes >= 0 else { throw BoundedFileReadError.exceededLimit }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+
+        var data = Data()
+        while true {
+            let remaining = maximumBytes - data.count
+            let chunk = try handle.read(upToCount: min(64 * 1024, max(1, remaining + 1))) ?? Data()
+            guard !chunk.isEmpty else { break }
+            data.append(chunk)
+            if data.count > maximumBytes {
+                throw BoundedFileReadError.exceededLimit
+            }
+        }
+        return data
+    }
+}
+
 /// Executes file operations only while a security-scoped URL is accessible.
 enum SecurityScopedFileAccess {
     static func withAccess<T>(

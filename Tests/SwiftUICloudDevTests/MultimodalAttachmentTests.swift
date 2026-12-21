@@ -272,6 +272,31 @@ final class MultimodalAttachmentTests: XCTestCase {
         }
     }
 
+    func testBoundedFileReaderAcceptsExactLimitAndRejectsOneByteOver() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bounded-reader-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let exactURL = directory.appendingPathComponent("exact.bin")
+        let exactBytes = Data(repeating: 0xA5, count: 64 * 1024)
+        try exactBytes.write(to: exactURL)
+        XCTAssertEqual(
+            try BoundedFileReader.read(from: exactURL, maximumBytes: exactBytes.count),
+            exactBytes
+        )
+
+        let oversizedURL = directory.appendingPathComponent("oversized.bin")
+        var oversizedBytes = exactBytes
+        oversizedBytes.append(0xFF)
+        try oversizedBytes.write(to: oversizedURL)
+        XCTAssertThrowsError(
+            try BoundedFileReader.read(from: oversizedURL, maximumBytes: exactBytes.count)
+        ) { error in
+            XCTAssertEqual(error as? BoundedFileReadError, .exceededLimit)
+        }
+    }
+
     func testSecurityScopedAccessDenialNeverRunsOperationOrStopsAccess() {
         let url = URL(fileURLWithPath: "/tmp/denied.txt")
         var operationCalled = false

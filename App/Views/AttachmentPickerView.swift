@@ -131,22 +131,13 @@ struct AttachmentPickerView: View {
     }
 
     private func readBoundedData(from url: URL, maximumBytes: Int) throws -> Data {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-
-        var data = Data()
-        while true {
-            let remaining = maximumBytes - data.count
-            let chunk = try handle.read(upToCount: min(64 * 1024, remaining + 1)) ?? Data()
-            if chunk.isEmpty { break }
-            data.append(chunk)
-            if data.count > maximumBytes {
-                throw maximumBytes == AttachmentLimits.maximumBytesPerFile
-                    ? AttachmentValidationError.fileTooLarge
-                    : AttachmentValidationError.totalSizeExceeded
-            }
+        do {
+            return try BoundedFileReader.read(from: url, maximumBytes: maximumBytes)
+        } catch BoundedFileReadError.exceededLimit {
+            throw maximumBytes == AttachmentLimits.maximumBytesPerFile
+                ? AttachmentValidationError.fileTooLarge
+                : AttachmentValidationError.totalSizeExceeded
         }
-        return data
     }
 
     private func makeAttachment(url: URL, type: UTType, data: Data) -> ChatAttachment? {
