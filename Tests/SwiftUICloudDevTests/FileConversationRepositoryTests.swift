@@ -174,8 +174,10 @@ extension FileConversationRepositoryTests {
             XCTAssertEqual(error, .importWouldOverwriteExistingData)
         }
 
-        XCTAssertEqual(try await repository.conversation(id: existing.id), existing)
-        XCTAssertNil(try await repository.conversation(id: incoming.id))
+        let preservedExisting = try await repository.conversation(id: existing.id)
+        let absentIncoming = try await repository.conversation(id: incoming.id)
+        XCTAssertEqual(preservedExisting, existing)
+        XCTAssertNil(absentIncoming)
     }
 
     func testInvalidImportLeavesExistingArchiveUntouched() async throws {
@@ -192,7 +194,8 @@ extension FileConversationRepositoryTests {
             XCTAssertEqual(error, .corruptedArchive)
         }
 
-        XCTAssertEqual(try await repository.conversation(id: existing.id), existing)
+        let restoredExisting = try await repository.conversation(id: existing.id)
+        XCTAssertEqual(restoredExisting, existing)
     }
 
     func testExplicitImportReplacementReplacesEntireArchive() async throws {
@@ -213,7 +216,9 @@ extension FileConversationRepositoryTests {
         try await destination.save(oldConversation)
         try await destination.importArchive(archive, replacingExisting: true)
 
-        XCTAssertNil(try await destination.conversation(id: oldConversation.id))
-        XCTAssertEqual(try await destination.conversation(id: newConversation.id), newConversation)
+        let removedOld = try await destination.conversation(id: oldConversation.id)
+        let restoredNew = try await destination.conversation(id: newConversation.id)
+        XCTAssertNil(removedOld)
+        XCTAssertEqual(restoredNew, newConversation)
     }
 }
