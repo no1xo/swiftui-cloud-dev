@@ -1,4 +1,6 @@
+import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct ChatView: View {
@@ -18,6 +20,10 @@ struct ChatView: View {
     @State private var isSending = false
     @State private var errorMessage: String?
     @State private var latestUsage: InferenceUsage?
+    @State private var archiveDocument = ConversationArchiveDocument(data: Data())
+    @State private var isExportingArchive = false
+    @State private var isImportingArchive = false
+    @State private var pendingArchiveImport: Data?
 
     private let credentialStore = KeychainCredentialStore()
     private let conversations = SQLiteConversationRepository(
@@ -104,6 +110,23 @@ struct ChatView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        prepareArchiveExport()
+                    } label: {
+                        Label("Konuşmaları dışa aktar", systemImage: "square.and.arrow.up")
+                    }
+                    Button {
+                        isImportingArchive = true
+                    } label: {
+                        Label("Arşivden içe aktar", systemImage: "square.and.arrow.down")
+                    }
+                } label: {
+                    Label("Arşiv", systemImage: "archivebox")
+                }
+                .disabled(isSending || isExportingArchive || isImportingArchive)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     startNewConversation()
                 } label: {
@@ -111,6 +134,41 @@ struct ChatView: View {
                 }
                 .disabled(isSending)
             }
+        }
+        .fileExporter(
+            isPresented: $isExportingArchive,
+            document: archiveDocument,
+            contentType: .json,
+            defaultFilename: "swiftui-cloud-dev-conversations",
+            onCompletion: { result in
+                if case .failure(let error) = result,
+                   (error as NSError).code != NSUserCancelledError {
+                    errorMessage = "Arşiv dışa aktarılamadı: \(error.localizedDescription)"
+                }
+            }
+        )
+        .fileImporter(
+            isPresented: $isImportingArchive,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: false,
+            onCompletion: handleArchiveImportSelection
+        )
+        .confirmationDialog(
+            "Arşiv içe aktarılsın mı?",
+            isPresented: Binding(
+                get: { pendingArchiveImport != nil },
+                set: { if !$0 { pendingArchiveImport = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Mevcut konuşmaları değiştir", role: .destructive) {
+                confirmArchiveImport()
+            }
+            Button("İptal", role: .cancel) {
+                pendingArchiveImport = nil
+            }
+        } message: {
+            Text("Arşiv doğrulandıktan sonra mevcut tüm konuşmaların yerini alacak. Bu işlem geri alınamaz.")
         }
         .task {
             await loadConversation()
@@ -389,6 +447,68 @@ struct ChatView: View {
         messages[index] = message
     }
 
+    private func prepareArchiveExport() {
+        Task {
+            do {
+                archiveDocument = ConversationArchiveDocument(
+                    data: try await conversations.exportArchive()
+                )
+                isExportingArchive = true
+            } catch {
+                errorMessage = "Konuşmalar dışa aktarılamadı: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func handleArchiveImportSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let didStartAccessing = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStartAccessing {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            do {
+                let resourceValues = try url.resourceValues(forKeys: [.fileSizeKey])
+                guard let fileSize = resourceValues.fileSize else {
+                    throw CocoaError(.fileReadUnknown)
+                }
+                guard fileSize <= ConversationArchiveCodec.maximumArchiveBytes else {
+                    throw SQLiteConversationRepositoryError.archiveTooLarge
+                }
+                pendingArchiveImport = try Data(contentsOf: url, options: .mappedIfSafe)
+            } catch {
+                errorMessage = "Arşiv dosyası okunamadı: \(error.localizedDescription)"
+            }
+        case .failure(let error):
+            if (error as NSError).code != NSUserCancelledError {
+                errorMessage = "Arşiv seçilemedi: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func confirmArchiveImport() {
+        guard let archive = pendingArchiveImport else { return }
+        pendingArchiveImport = nil
+        Task {
+            do {
+                try await conversations.importArchive(archive, replacingExisting: true)
+                let summaries = try await conversations.summaries()
+                activeConversationID = summaries.first?.id.uuidString ?? UUID().uuidString
+                messages = []
+                latestUsage = nil
+                if let id = UUID(uuidString: activeConversationID),
+                   let conversation = try await conversations.conversation(id: id) {
+                    messages = conversation.messages
+                }
+            } catch {
+                errorMessage = "Arşiv içe aktarılamadı: \(error.localizedDescription)"
+            }
+        }
+    }
+
     private func startNewConversation() {
         activeConversationID = UUID().uuidString
         messages = []
@@ -408,5 +528,26 @@ struct ChatView: View {
             ?? FileManager.default.temporaryDirectory
         return root.appendingPathComponent("SwiftUICloudDev", isDirectory: true)
             .appendingPathComponent("conversations-v1.json")
+    }
+}
+
+private struct ConversationArchiveDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+
+    let data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        self.data = data
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }
