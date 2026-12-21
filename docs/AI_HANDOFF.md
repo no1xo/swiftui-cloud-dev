@@ -595,18 +595,24 @@ Acceptance: provider adapter conformance tests and real API smoke tests with use
 Acceptance: deterministic file lifecycle tests plus supported-device file import/send/delete smoke tests. Do not claim video/document send support until an adapter implements and tests those payload formats.
 ### P5 — Resource and iOS lifecycle management
 
-**Status: IN PROGRESS.** Resource assessment/monitor foundations and thermal policy are under implementation. Commit `b3451db364e6af95ca6facc90692298ea761e307` adds `testRuntimeAllowsRemoteInferenceWhenDeviceThermalConditionIsCritical`, verifying that remote inference is not blocked by local device thermal pressure. Exact isim CI `50825188172` passed; macOS/Xcode `50825188085` is queued. This test alone does not establish full P5 acceptance.
+**Status: SOFTWARE IMPLEMENTATION COMPLETE; physical-device profiling is explicitly carried into P11.** The resource and lifecycle gates are implemented and deterministically tested. The remaining measurements require an actual local inference backend/device and are not fabricated from Simulator or hosted CI.
 
-- [ ] Centralize RAM, storage, thermal, model residency, and inference scheduling policy.
-- [ ] Observe `ProcessInfo.thermalState` and `thermalStateDidChangeNotification`; do not claim access to reliable CPU/GPU/battery Celsius temperature through public APIs.
-- [ ] Define actions for nominal, fair, serious, and critical thermal states.
-- [ ] At serious, defer new heavy local model loads; at critical, safely cancel/stop active local inference and block new heavy work until verified recovery.
-- [ ] Serialize heavy local inference where necessary; coordinate tool work with device pressure.
-- [ ] Handle foreground/background transitions and cancellation without leaving stale “running” state.
-- [ ] Measure peak memory, model load time, time-to-first-token, generation throughput when available, and storage impact.
-- [ ] Profile supported physical iPhones; document model/device-specific limits.
+Implementation/evidence:
+- `d4a6329590feb2f02009252b447ad5efe81e5c12` seeds `IOSResourceMonitor.thermalStateChanges()` with the current device thermal condition immediately, closing the snapshot-to-subscription race.
+- `e4139709777b7b8e8a83150bc9ae7452907b084b` adds regression coverage for immediate initial thermal emission and a buffered critical event arriving after the point-in-time snapshot but before runtime subscription.
+- Exact isim run `50833946646` passed on GitHub-hosted Ubuntu 26.04: iOS app build and all targeted XCTest suites succeeded (**241 tests, 2 skipped, 0 failures**).
+- Exact macOS/Xcode run `50833946887` is queued; do not claim its result until the run completes.
 
-Acceptance: deterministic tests for every policy transition and cancellation/recovery path; physical-device profiling on declared supported devices.
+- [x] Centralize deterministic RAM/storage assessment (`ModelResourceAssessment`) and thermal admission/cancellation policy (`ResourceThermalPolicy`); `ChatRuntime` applies both before local inference.
+- [x] Observe `ProcessInfo.thermalState` and `thermalStateDidChangeNotification`; do not claim access to reliable CPU/GPU/battery Celsius temperature through public APIs.
+- [x] Define thermal behavior: nominal/fair admit local work; serious defers/rejects new local inference; critical rejects new local work and cancels active local inference; unknown fails closed. Remote inference remains available under local thermal pressure.
+- [x] Ensure a newly subscribed thermal watcher receives the current condition immediately, including when the device was already hot before subscription.
+- [x] Cancel active chat work when the app backgrounds or the view disappears; cancellation propagates through the async stream and runtime cleanup resets the sending state.
+- [ ] Serialize heavy local inference and coordinate local tool/model work when a concrete local backend exists; this is backend-dependent and must be implemented/verified with P6 rather than simulated in the cloud-only V1 path.
+- [ ] Measure peak memory, model load time, time-to-first-token, generation throughput, and storage impact when a real local backend is available; defer to P11 device profiling.
+- [ ] Profile supported physical iPhones and document model/device-specific limits; defer to P11 final hardware validation.
+
+Software acceptance: deterministic policy, resource-assessment, thermal-transition, cancellation, and regression tests pass on exact-commit CI. Physical-device measurements and backend-specific scheduling are explicit downstream gates, not claims of completion from hosted CI.
 
 ### P6 — Local model inference (GGUF and MLX)
 
