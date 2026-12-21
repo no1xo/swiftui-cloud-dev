@@ -4,7 +4,7 @@
 >
 > **Repository:** `no1xo/swiftui-cloud-dev`  
 > **Active development branch:** `scaffold/ios-app`  
-> **Observed implementation HEAD when written:** `19371134fc182b07a110b9f656d5781b32de0a27`  
+> **Observed implementation HEAD when written:** `1c769a6c5f3cc30c9f68d6400607569766764463`  
 > **Document status:** living handoff; update it whenever implementation status or project decisions change.
 
 ## GOVERNANCE — binding policy for every AI agent
@@ -275,7 +275,7 @@ The file list above is an orientation map, not a claim that every target feature
 
 ## 3. Current implementation — evidence-based snapshot
 
-Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `19371134fc182b07a110b9f656d5781b32de0a27`; the latest fully green implementation baseline and the current branch validation are recorded below.
+Snapshot is based on branch `scaffold/ios-app`, implementation HEAD `1c769a6c5f3cc30c9f68d6400607569766764463`; exact-commit hosted CI evidence is recorded below.
 
 ### 3.1 Implemented foundations
 
@@ -345,7 +345,15 @@ Current branch HEAD validation:
 - Linux Core CI was not triggered because this test-only path is not included in that workflow's path filter.
 - The same-conversation race-test objective is verified on both applicable platforms. Physical-device validation remains outside this evidence.
 
-**Next bounded P1 correction:** close the cancellation-before-worker-registration race in `ChatRuntime.send`. A cancellation can set `terminationReasons[requestID]` and cancel the reservation placeholder before the worker task is installed; task registration must re-check that no termination reason exists and cancel the worker otherwise. Keep the change within the existing state machine and add no new dependency or contract.
+Current branch HEAD validation:
+- Commit `1c769a6c5f3cc30c9f68d6400607569766764463` closes the cancellation-before-worker-registration race in `ChatRuntime.send`: registration re-checks both the active request identity and the termination-reason map, then cancels a worker that lost the race.
+- Linux Core CI run `50717455064`: **success**.
+- isim compatibility run `50717455087`: **success**; pinned isim build and targeted XCTest completed.
+- macOS 26 / Xcode 26.6 iOS CI run `50717455109`: **success**; static analysis, XCTest, simulator install, and app launch passed.
+- Existing cancellation, deadline, request-slot recovery, and eight-way same-conversation race tests passed in the exact-commit test runs. No new dependency or public contract was introduced.
+- Evidence boundary: CI verifies the existing deterministic cancellation/race suite and the code path; it does not claim physical-device validation or a separately forced scheduler interleaving for the pre-registration window.
+
+**Next bounded P1 objective:** verify end-to-end cancellation propagation through the OpenAI URLSession streaming task and tool executor, and verify terminal UI/session cleanup. Keep the scope to existing runtime/adapter/UI behavior and deterministic tests; do not add a user-facing cancel feature or change public contracts.
 
 ## 4. Repository map
 
@@ -496,13 +504,13 @@ Evidence boundary: GitHub-hosted macOS simulator validation is not physical-devi
 
 **Status: partially implemented; production acceptance open.**
 
-- [ ] Review `ChatRuntime` state machine and enforce one active request per conversation under races.
+- [x] Review `ChatRuntime` state machine and enforce one active request per conversation under races. Eight-way synchronized test: commit `19371134fc182b07a110b9f656d5781b32de0a27`; registration cancellation correction: `1c769a6c5f3cc30c9f68d6400607569766764463`; exact-commit CI for the correction: Linux Core `50717455064`, isim `50717455087`, macOS iOS CI `50717455109` all passed.
 - [ ] Define request deadline behavior and bounded retry policy; retries must not duplicate user-visible or external side effects.
 - [ ] Normalize provider errors into app-owned error types without leaking secrets or raw response bodies.
 - [ ] Complete tool-call approval, sequential execution, tool-result insertion, and assistant continuation.
 - [ ] Ensure read-only tools and side-effecting tools have distinct policies; side-effecting/destructive operations require explicit confirmation.
 - [x] Enforce maximum tool calls/rounds, output bytes, per-tool timeout, and loop detection. Per-tool timeout evidence: commits `498a4b2dbe3d7d389d29d06529597c29d5dcbd23` and `429443f85fa799246f2a982039210e3ac6b42f39`; exact-commit runs `50714919224`, `50714919236`, and `50714919214` passed.
-- [ ] Verify cancellation reaches the network task/tool executor and all terminal paths reset UI/session state.
+- [ ] Verify cancellation reaches the network task/tool executor and all terminal paths reset UI/session state. Next bounded P1 objective; inspect transport `onTermination`, executor cancellation, and ChatView terminal-state cleanup.
 - [ ] Ensure incomplete/length-limited provider output is not persisted as a successful final assistant message.
 - [ ] Preserve full message history; no silent context trimming or app-owned token quota.
 - [ ] Add deterministic tests for concurrency races, timeout, cancellation, malformed tool calls, provider failures, and continuation.
@@ -717,3 +725,5 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 | 2026-12-21 | `498a4b2dbe3d7d389d29d06529597c29d5dcbd23` | P1 implementation: added bounded per-tool timeout, explicit timeout error semantics, cancellation-aware executor contract, and timeout/recovery regression tests. Exact-commit CI evidence is recorded on the following correction commit. |
 | 2026-12-21 | `429443f85fa799246f2a982039210e3ac6b42f39` | Preserved typed tool-timeout errors through ToolOrchestrator. Exact-commit Linux Core (`50714919224`), isim (`50714919236`), and macOS iOS CI (`50714919214`) all passed; macOS Simulator install/launch passed. P1 timeout acceptance verified; concurrent-send race verification remains next. |
 | 2026-12-21 | `19371134fc182b07a110b9f656d5781b32de0a27` | Replaced sequential duplicate-send coverage with a synchronized eight-way same-conversation request race test. Exact-commit isim (`50716392599`) and macOS iOS CI (`50716392598`) both passed; each ran 172 tests with zero failures, and macOS Simulator install/launch passed. Early cancellation during worker-task registration identified for the next bounded correction. |
+
+| 2026-12-21 | `1c769a6c5f3cc30c9f68d6400607569766764463` | Closed the ChatRuntime cancellation-before-worker-registration race by checking the termination reason before installing the worker task. Exact-commit Linux Core (`50717455064`), isim (`50717455087`), and macOS iOS CI (`50717455109`) passed; Xcode XCTest and simulator install/launch passed. Next P1 objective is end-to-end cancellation propagation and terminal UI/session cleanup. |
