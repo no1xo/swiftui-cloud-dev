@@ -78,6 +78,8 @@ struct DiagnosticsView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .frame(maxWidth: 840)
+        .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Hata kayıtları")
         .navigationBarTitleDisplayMode(.inline)
