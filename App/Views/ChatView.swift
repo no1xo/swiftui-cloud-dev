@@ -64,7 +64,7 @@ struct ChatView: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 14) {
+                        LazyVStack(alignment: .leading, spacing: 16) {
                             ForEach(messages) { message in
                                 messageBubble(message)
                             }
@@ -72,7 +72,10 @@ struct ChatView: View {
                                 .frame(height: 1)
                                 .id("chat.bottomAnchor")
                         }
-                        .padding()
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 24)
+                        .frame(maxWidth: 920)
+                        .frame(maxWidth: .infinity)
                     }
                     .onAppear {
                         proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
@@ -98,6 +101,7 @@ struct ChatView: View {
 
             composer
         }
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Sohbet")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: Binding(
@@ -305,6 +309,9 @@ struct ChatView: View {
                 configurationControls
             }
         }
+        .frame(maxWidth: 920)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 
     private var configurationSummary: String {
@@ -428,7 +435,10 @@ struct ChatView: View {
                 }
             }
         }
-        .padding(.horizontal)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 16)
         .padding(.vertical, 10)
     }
 
@@ -441,8 +451,12 @@ struct ChatView: View {
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("Mesajınızı yazın…", text: $draft, axis: .vertical)
                     .focused($isComposerFocused)
-                    .textFieldStyle(.roundedBorder)
-                    .lineLimit(1...5)
+                    .textFieldStyle(.plain)
+                    .lineLimit(1...6)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .frame(minHeight: 48)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .disabled(isSending || pendingCloudSend != nil)
                     .accessibilityLabel("Mesaj")
                     .accessibilityHint("Bulut sağlayıcısına göndermek için mesajınızı yazın.")
@@ -471,7 +485,12 @@ struct ChatView: View {
                 }
             }
         }
-        .padding()
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 920)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 
     private func messageBubble(_ message: ConversationMessage) -> some View {
@@ -490,10 +509,19 @@ struct ChatView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(12)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .frame(maxWidth: 720, alignment: .leading)
-            .background(message.role == .user ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.10))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .background(
+                message.role == .user
+                    ? Color.accentColor.opacity(0.13)
+                    : Color(uiColor: .secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(message.role == .user ? 0.04 : 0.06), lineWidth: 1)
+            }
             if message.role == .user { Spacer(minLength: 28) }
         }
     }
