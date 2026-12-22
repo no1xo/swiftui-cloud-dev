@@ -168,7 +168,7 @@ jobs:
             CODE_SIGN_IDENTITY=-
 
       - name: Run unit tests
-        timeout-minutes: 5
+        timeout-minutes: 8
         shell: bash
         run: |
           set -euo pipefail
