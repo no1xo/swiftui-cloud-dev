@@ -187,6 +187,54 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertTrue(sendButton.isHittable, "Send action must remain reachable at the largest accessibility text size.")
     }
 
+
+    func testProviderConnectionFormRemainsAccessibleAtAccessibilityDynamicType() {
+        app.terminate()
+        launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
+        openDashboardRoute(
+            "dashboard.providerConnections",
+            label: "Sağlayıcı bağlantıları",
+            expectedTitle: "Sağlayıcılar"
+        )
+        tapIdentifier("providers.addConnection", label: "Bağlantı ekle")
+        XCTAssertTrue(app.navigationBars["Yeni bağlantı"].waitForExistence(timeout: 5))
+
+        let providerPicker = app.descendants(matching: .any)
+            .matching(identifier: "providers.providerPicker").firstMatch
+        let connectionName = app.textFields["providers.connectionName"]
+        let apiKey = app.secureTextFields["providers.apiKey"]
+
+        XCTAssertTrue(providerPicker.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilHittable(connectionName))
+        XCTAssertTrue(scrollUntilHittable(apiKey))
+        XCTAssertTrue(app.buttons["providers.saveConnection"].exists)
+    }
+
+    func testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType() {
+        app.terminate()
+        launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
+        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
+
+        let enabled = app.switches["webSearch.enabled"]
+        let endpoint = app.textFields["webSearch.endpointURL"]
+        let queryParameter = app.textFields["webSearch.queryParameter"]
+
+        XCTAssertTrue(scrollUntilHittable(enabled))
+        XCTAssertTrue(scrollUntilHittable(endpoint))
+        XCTAssertTrue(scrollUntilHittable(queryParameter))
+        XCTAssertTrue(app.buttons["webSearch.testEndpoint"].exists)
+    }
+
+    private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
+        for _ in 0..<8 {
+            if element.exists && element.isHittable {
+                return true
+            }
+            app.swipeUp()
+        }
+        return element.exists && element.isHittable
+    }
+
     private func scrollUntilExists(_ element: XCUIElement) -> Bool {
         for _ in 0..<5 {
             if element.exists {
