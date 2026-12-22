@@ -3,32 +3,50 @@ import XCTest
 
 @MainActor
 final class DiagnosticLogStoreTests: XCTestCase {
-    func testRecordsPersistAndReload() {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let file = directory.appendingPathComponent("diagnostics.jsonl")
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let store = DiagnosticLogStore(fileURL: file)
+    func testEntriesRemainInMemoryAndAreNotReloadedByAnotherStore() {
+        let store = DiagnosticLogStore()
         store.record(.providerOperationFailed)
+
         XCTAssertEqual(store.entries.count, 1)
         XCTAssertEqual(store.entries.first?.event, .providerOperationFailed)
 
-        let reloaded = DiagnosticLogStore(fileURL: file)
-        XCTAssertEqual(reloaded.entries.count, 1)
-        XCTAssertEqual(reloaded.entries.first?.event, .providerOperationFailed)
+        let newSessionStore = DiagnosticLogStore()
+        XCTAssertTrue(newSessionStore.entries.isEmpty)
     }
 
-    func testClearRemovesPersistedEntries() {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let file = directory.appendingPathComponent("diagnostics.jsonl")
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let store = DiagnosticLogStore(fileURL: file)
+    func testClearRemovesInMemoryEntries() {
+        let store = DiagnosticLogStore()
         store.record(.appLaunched)
+
         store.clear()
+
         XCTAssertTrue(store.entries.isEmpty)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertEqual(store.exportText, "")
+    }
+
+    func testExportProducesJSONLinesWithRecordedEvents() throws {
+        let store = DiagnosticLogStore()
+        store.record(.appLaunched)
+        store.record(.chatRequestFailed)
+
+        let lines = store.exportText.split(separator: "\n")
+        XCTAssertEqual(lines.count, 2)
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let exportedEntries = try lines.map {
+            try decoder.decode(DiagnosticLogEntry.self, from: Data($0.utf8))
+        }
+
+        XCTAssertEqual(exportedEntries.map(\.event), [.appLaunched, .chatRequestFailed])
+    }
+
+    func testStoreRetainsOnlyMostRecentEntries() {
+        let store = DiagnosticLogStore()
+        for _ in 0..<250 {
+            store.record(.appLaunched)
+        }
+
+        XCTAssertEqual(store.entries.count, 200)
     }
 }

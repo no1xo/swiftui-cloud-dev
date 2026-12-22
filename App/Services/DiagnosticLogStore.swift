@@ -19,7 +19,7 @@ enum DiagnosticEvent: String, Codable, Equatable {
     }
 }
 
-struct DiagnosticLogEntry: Identifiable, Codable {
+struct DiagnosticLogEntry: Identifiable, Codable, Equatable {
     let id: UUID
     let timestamp: Date
     let event: DiagnosticEvent
@@ -31,75 +31,41 @@ struct DiagnosticLogEntry: Identifiable, Codable {
     }
 }
 
-/// Local-only temporary diagnostics. Never accepts free-form error or user data.
+/// Session-scoped diagnostics. Never accepts free-form error or user data.
 @MainActor
 final class DiagnosticLogStore: ObservableObject {
     static let shared = DiagnosticLogStore()
+
     @Published private(set) var entries: [DiagnosticLogEntry] = []
 
-    private let fileURL: URL
     private let maximumBytes = 256 * 1024
     private let maximumDisplayedEntries = 200
 
-    init(fileURL: URL? = nil) {
-        if let fileURL {
-            self.fileURL = fileURL
-        } else {
-            let directory = FileManager.default.urls(
-                for: .applicationSupportDirectory, in: .userDomainMask
-            ).first ?? FileManager.default.temporaryDirectory
-            self.fileURL = directory
-                .appendingPathComponent("SwiftUICloudDev", isDirectory: true)
-                .appendingPathComponent("diagnostics.jsonl")
-        }
-        loadEntries()
-    }
-
-    var exportURL: URL { fileURL }
-
     func record(_ event: DiagnosticEvent) {
-        do {
-            try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            var data = (try? Data(contentsOf: fileURL)) ?? Data()
-            data.append(try encoder.encode(DiagnosticLogEntry(event: event)))
-            data.append(0x0A)
+        entries.insert(DiagnosticLogEntry(event: event), at: 0)
 
-            var lines = String(decoding: data, as: UTF8.self).split(separator: "\n")
-            while lines.count > maximumDisplayedEntries * 2 ||
-                Data(lines.joined(separator: "\n").utf8).count > maximumBytes {
-                guard !lines.isEmpty else { break }
-                lines.removeFirst()
-            }
-            try Data(lines.joined(separator: "\n").utf8).write(to: fileURL, options: .atomic)
-            loadEntries()
-        } catch {
-            // Diagnostics must never interrupt normal application behavior.
+        while entries.count > maximumDisplayedEntries || exportData.count > maximumBytes {
+            guard !entries.isEmpty else { break }
+            entries.removeLast()
         }
     }
 
     func clear() {
-        try? FileManager.default.removeItem(at: fileURL)
-        entries = []
+        entries.removeAll(keepingCapacity: false)
     }
 
-    private func loadEntries() {
-        guard let data = try? Data(contentsOf: fileURL) else {
-            entries = []
-            return
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        entries = Array(
-            String(decoding: data, as: UTF8.self)
-                .split(separator: "\n")
-                .suffix(maximumDisplayedEntries)
-                .compactMap { try? decoder.decode(DiagnosticLogEntry.self, from: Data($0.utf8)) }
-                .reversed()
-        )
+    /// JSONL text is generated on demand and is never written to persistent storage.
+    var exportText: String {
+        String(decoding: exportData, as: UTF8.self)
+    }
+
+    private var exportData: Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return entries.reversed().compactMap { try? encoder.encode($0) }
+            .reduce(into: Data()) { result, line in
+                result.append(line)
+                result.append(0x0A)
+            }
     }
 }
