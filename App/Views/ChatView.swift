@@ -416,10 +416,20 @@ struct ChatView: View {
                     isConfigurationExpanded.toggle()
                 }
             } label: {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 12) {
+                    Image(systemName: selectedConnection == nil ? "cloud.slash.fill" : "cloud.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 40, height: 40)
+                        .background(
+                            Color.accentColor.opacity(0.12),
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        )
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("Bağlantı ve model")
                             .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
                         Text(configurationSummary)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -430,14 +440,19 @@ struct ChatView: View {
                     Image(systemName: isConfigurationExpanded ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
+                        .frame(width: 36, height: 36)
+                        .background(Color.primary.opacity(0.05), in: Circle())
+                        .accessibilityHidden(true)
                 }
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
-                .padding(.horizontal)
-                .padding(.vertical, 10)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("chat.configurationToggle")
             .accessibilityLabel(isConfigurationExpanded ? "Bağlantı ve model ayarlarını gizle" : "Bağlantı ve model ayarlarını göster")
+            .accessibilityHint("Seçili bulut bağlantısını ve modelini değiştirir.")
 
             if isConfigurationExpanded {
                 configurationControls
