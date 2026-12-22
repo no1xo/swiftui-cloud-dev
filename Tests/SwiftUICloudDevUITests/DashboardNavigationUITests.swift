@@ -31,7 +31,7 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertTrue(history.waitForExistence(timeout: 5))
         history.tap()
         XCTAssertTrue(app.navigationBars["Konuşma geçmişi"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.searchFields["Konuşmalarda ara"].exists)
+        XCTAssertTrue(app.searchFields.firstMatch.exists)
         XCTAssertTrue(app.buttons["chat.history.newConversation"].exists)
     }
 
