@@ -15,7 +15,7 @@ struct DiagnosticsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Tanılama")
                             .font(.headline)
-                        Text("\\(store.entries.count) geçici olay")
+                        Text("\(store.entries.count) geçici olay")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
