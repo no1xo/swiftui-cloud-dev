@@ -139,6 +139,8 @@ struct ContentView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .frame(maxWidth: 840)
+            .frame(maxWidth: .infinity)
             .navigationTitle("Kontrol Paneli")
         }
         .onAppear {
