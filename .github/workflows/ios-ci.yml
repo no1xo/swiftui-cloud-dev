@@ -79,7 +79,7 @@ jobs:
           UNPACK_DIR="$RUNNER_TEMP/xcodegen-unpacked"
           INSTALL_DIR="$RUNNER_TEMP/xcodegen-bin"
 
-          curl --fail --location --silent --show-error \
+          python3 .github/scripts/idle_watchdog.py -- curl --fail --location --silent --show-error \
             "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip" \
             --output "$ARCHIVE"
           echo "${XCODEGEN_SHA256}  ${ARCHIVE}" | shasum --algorithm 256 --check
@@ -125,7 +125,7 @@ jobs:
           echo "$INSTALL_DIR/bin" >> "$GITHUB_PATH"
 
       - name: Generate Xcode project
-        run: xcodegen generate --spec project.yml
+        run: python3 .github/scripts/idle_watchdog.py -- xcodegen generate --spec project.yml
 
       - name: Select iPhone simulator
         shell: bash
@@ -201,7 +201,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild test-without-building \
+          python3 .github/scripts/idle_watchdog.py -- xcodebuild test-without-building \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDevUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
@@ -254,7 +254,7 @@ jobs:
             exit 1
           fi
 
-          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          python3 .github/scripts/idle_watchdog.py -- xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           python3 .github/scripts/idle_watchdog.py -- xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
           LAUNCH_OUTPUT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" "$BUNDLE_ID")"
           printf '%s\\n' "$LAUNCH_OUTPUT"
