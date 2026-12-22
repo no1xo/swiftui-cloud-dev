@@ -82,7 +82,7 @@ jobs:
         timeout-minutes: 15
         run: |
           set -euo pipefail
-          python3 .github/scripts/idle_watchdog.py -- xcodebuild build-for-testing \
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \
             -project "$XCODE_PROJECT" \
             -scheme "$UI_TEST_SCHEME" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
@@ -176,7 +176,7 @@ jobs:
         timeout-minutes: 15
         run: |
           set -euo pipefail
-          python3 .github/scripts/idle_watchdog.py -- xcodebuild build-for-testing \
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \
             -project "$XCODE_PROJECT" \
             -scheme "$UI_TEST_SCHEME" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \

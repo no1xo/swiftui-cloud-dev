@@ -1,15 +1,17 @@
-## 2026-12-22 — Latest verified checkpoint
+## 2026-12-22 — Current execution checkpoint (after commit 330ba8d)
 
-- Active branch `scaffold/ios-app` HEAD: `c79dc630f35d56ac6b2c7e0380b8837c9aa1346a`.
-- Exact-commit Linux isim run `50957045752` (run 237) and macOS/Xcode run `50957045786` (run 452) both completed successfully on GitHub-hosted runners.
-- macOS/Xcode passed static analysis, combined unit/dashboard/privacy UI tests, bundled PrivacyInfo validation, iOS Simulator install/launch, screenshot upload, unsigned arm64 device build, IPA packaging, and IPA upload. The dashboard heading accessibility assertion that failed on the preceding commit is now green on this exact revision.
-- Linux isim passed XcodeGen/project generation, iOS app build, and targeted XCTest. Neither workflow constitutes physical-device acceptance.
-- Artifacts: Simulator screenshot ID `17505686973` (671,272 bytes; expires 2026-12-29 02:58:01 UTC); unsigned IPA ZIP ID `17505398941` (781,136 bytes; expires 2026-12-29 02:59:28 UTC).
-- The downloaded IPA artifact and inner IPA passed ZIP integrity checks. IPA SHA-256: `79fb312b7864207acc4dfc725e4c3b182acbc8ef136d247d04182536cf9e7639`. Its relative-path `SHA256SUMS` entry matches. Verified bundle ID `com.no1xo.SwiftUICloudDev`, minimum iOS 17.0, iPhoneOS platform, arm64 Mach-O executable, bundled `PrivacyInfo.xcprivacy`, and no embedded provisioning profile.
-- Diagnostics are verified as session-memory-only: allowlisted event enum, maximum 200 entries/256 KiB, JSONL generated only on demand for sharing, no persistent diagnostics file. Targeted tests cover session isolation, clear, export, and entry bound.
-- Physical iPhone installation, user journeys, and iOS 27 runtime compatibility remain deferred to P11. No App Store submission, StoreKit, paid signing, or licensing flow is authorized.
+- Current branch HEAD at inspection: `330ba8d89f36edbcef2930d6de1b1662f58bf7d9` (`scaffold/ios-app`). The former root path `docs/AI_HANDOFF.md` is absent in the current tree; the only surviving handoff copy is `docs/archive/AI_HANDOFF.md`, which is being maintained as the current living handoff rather than inventing a second competing document.
+- Exact-commit Supply Chain Security run `51138543764` passed.
+- Exact-commit iOS CI run `51138543836` failed. GitHub-hosted macOS 26 Intel runner evidence confirms device build/unsigned IPA package/upload and static analysis passed. Unit-test product build was terminated by the 180-second no-output watchdog (job `157931655854`); UI test shard dashboard-chat build was terminated by the same watchdog (job `157931656155`). Settings/accessibility UI shard (job `157931655880`) ran nine tests; eight passed and `testDashboardOpensWebSearch` failed because the test queried a SwiftUI TextField through a generic `.any` descendants query, while the adjacent Dynamic Type test successfully queries it through `app.textFields`.
+- This checkpoint is historical evidence for `330ba8d`, not a green validation result. The previous Linux APT source parsing correction is present in the current workflow; no Linux isim run was triggered for this commit. No physical-device validation is claimed.
+- Active bounded objective: stabilize the P9 iOS CI acceptance gate without changing product behavior: use the native XCUI element queries for the web-search TextField and Toggle, and relax only the build-for-testing inactivity watchdog to 600 seconds while retaining each step's 15-minute hard timeout. The 180-second watchdog remains for active tests and bounded simulator operations.
+- Changed paths expected: `Tests/SwiftUICloudDevUITests/DashboardNavigationUITests.swift`, `.github/workflows/ios-ci.yml`, and this handoff. Focused validation: exact-commit GitHub-hosted macOS/Xcode iOS CI; inspect every failed job log and verify all unit/UI tests, static analysis, Simulator smoke, and unsigned IPA steps.
+- Runner evidence: `macos-26-intel` is a GitHub-hosted macOS runner; the CI gate uses `ubuntu-latest`. No self-hosted/local runner is used. Official GitHub runner documentation confirms these labels designate hosted runner images; see https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax and https://docs.github.com/en/actions/concepts/runners/github-hosted-runners.
+- Authorization: `AUTONOMOUS ROADMAP AUTHORIZATION` — Stage 9 P9 UI automation and bounded Simulator/CI steps. No scope, architecture, product behavior, dependency, security, or privacy-policy change.
 
 # AI Handoff — SwiftUI Cloud Development
+
+
 
 > **Purpose:** This is the operational handoff for a new AI coding agent. Read this file before changing code. It records the repository state observed on 2026-12-21 and separates verified implementation from target architecture and future work.
 >
@@ -954,3 +956,12 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 - Exact CI run 51043589297 for commit 90d6ba66abc2eaac8f45d60d7c0f66a912df2876 completed successfully: static analysis, unit/dashboard/privacy UI tests, Simulator launch/screenshot, unsigned arm64 device build, IPA packaging, and artifact upload all passed.
 - First UI slice adds a searchable chat-history sheet backed by the existing SQLite summaries() API, active-conversation indication, and a new-chat action. Search is title-only; pinning is deferred because no pinning field/schema exists.
 - Continue with adaptive workspace navigation and chat/provider/settings visual hierarchy. Do not add local inference, voice, Lens, or Image Studio capabilities; do not change deployment target.
+
+
+## 2026-12-22 — P9 iOS CI test-gate correction
+
+- Updated `testDashboardOpensWebSearch` to query the endpoint as `app.textFields["webSearch.endpointURL"]` and the opt-in control as `app.switches["webSearch.enabled"]`, matching the actual XCUI element types and the already-passing Dynamic Type coverage.
+- Updated only the two `xcodebuild build-for-testing` watchdog invocations to a 600-second no-output threshold. Their existing 15-minute step timeouts remain the hard upper bound. This avoids treating legitimate quiet Xcode compilation as a hung process; test execution and simulator operations retain their 180-second inactivity watchdog.
+- Exact source/workflow validation is pending the new branch-head GitHub-hosted iOS CI. Do not mark P9 verified until the complete exact-commit run passes.
+- Preserved failed evidence: prior iOS CI `51138543836` failed; unit job `157931655854` and dashboard-chat UI build job `157931656155` hit the 180-second watchdog, while settings/accessibility job `157931655880` had the single web-search endpoint query failure described above. Supply Chain Security `51138543764` passed.
+- No application runtime behavior changed. No Linux/isim, physical-device, App Store, or iOS 27 acceptance is inferred from this correction.
