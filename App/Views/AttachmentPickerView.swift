@@ -24,6 +24,7 @@ struct AttachmentPickerView: View {
                 Label("Dosya, görsel veya video ekle", systemImage: "paperclip")
                     .frame(minWidth: 44, minHeight: 44)
             }
+            .buttonStyle(.bordered)
             .disabled(isDisabled || attachments.count >= AttachmentLimits.maximumAttachmentsPerMessage)
             .accessibilityLabel("Dosya, görsel veya video ekle")
             .accessibilityHint("Mesaja en fazla \(AttachmentLimits.maximumAttachmentsPerMessage) dosya ekleyebilirsiniz.")
@@ -31,9 +32,12 @@ struct AttachmentPickerView: View {
 
             if !attachments.isEmpty {
                 ForEach(attachments) { attachment in
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         Image(systemName: iconName(for: attachment.kind))
-                            .foregroundStyle(.secondary)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 36, height: 36)
+                            .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(attachment.fileName)
                                 .accessibilityLabel("Ek dosya: \(attachment.fileName)")
@@ -51,6 +55,9 @@ struct AttachmentPickerView: View {
                         .accessibilityLabel("\(attachment.fileName) ekini kaldır")
                         .accessibilityIdentifier("chat.removeAttachment.\(attachment.id.uuidString)")
                     }
+                    .padding(8)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityElement(children: .contain)
                 }
             }
         }
