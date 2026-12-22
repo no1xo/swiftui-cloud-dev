@@ -19,9 +19,9 @@ struct ProviderConnectionsView: View {
                         .frame(width: 48, height: 48)
                         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\\(repository.connections.count) bağlantı")
+                        Text("\(repository.connections.count) bağlantı")
                             .font(.headline)
-                        Text("\\(repository.connections.filter(\\.isEnabled).count) etkin · API anahtarları Keychain’de")
+                        Text("\(repository.connections.filter(\.isEnabled).count) etkin · API anahtarları Keychain’de")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
