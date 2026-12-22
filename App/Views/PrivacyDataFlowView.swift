@@ -80,6 +80,8 @@ struct PrivacyDataFlowView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .frame(maxWidth: 840)
+        .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Veri ve gizlilik")
         .navigationBarTitleDisplayMode(.inline)
