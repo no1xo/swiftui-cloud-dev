@@ -9,6 +9,17 @@ final class DashboardNavigationUITests: XCTestCase {
         app.launch()
     }
 
+    func testDashboardShowsWorkspaceSummary() {
+        let header = app.descendants(matching: .any)
+            .matching(identifier: "dashboard.header")
+            .firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Çalışma alanı"].exists)
+        XCTAssertTrue(app.staticTexts["Araçlar ve gizlilik"].exists)
+        XCTAssertTrue(app.buttons["dashboard.keepScreenAwake"].exists
+                      || app.otherElements["dashboard.keepScreenAwake"].exists)
+    }
+
     func testDashboardOpensChat() {
         captureDashboardScreenshot()
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
