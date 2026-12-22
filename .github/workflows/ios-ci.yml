@@ -139,6 +139,17 @@ jobs:
           echo "Selected simulator: $SIMULATOR_UDID"
           echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
 
+      - name: Boot iPhone simulator before test execution
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! xcrun simctl list devices | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'; then
+            xcrun simctl boot "$SIMULATOR_UDID"
+          fi
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          xcrun simctl list devices | grep -F "$SIMULATOR_UDID" | grep -F '(Booted)'
+
       - name: Run Xcode static analysis
         timeout-minutes: 15
         shell: bash
@@ -168,7 +179,7 @@ jobs:
             CODE_SIGN_IDENTITY=-
 
       - name: Run unit tests
-        timeout-minutes: 8
+        timeout-minutes: 5
         shell: bash
         run: |
           set -euo pipefail
