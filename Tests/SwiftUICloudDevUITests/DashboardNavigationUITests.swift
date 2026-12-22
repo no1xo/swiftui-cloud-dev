@@ -16,8 +16,7 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertTrue(header.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Çalışma alanı"].exists)
         XCTAssertTrue(app.staticTexts["Araçlar ve gizlilik"].exists)
-        XCTAssertTrue(app.buttons["dashboard.keepScreenAwake"].exists
-                      || app.otherElements["dashboard.keepScreenAwake"].exists)
+        XCTAssertTrue(app.switches["dashboard.keepScreenAwake"].exists)
     }
 
     func testDashboardOpensChat() {

@@ -103,10 +103,7 @@ struct ContentView: View {
                 }
 
                 Section("Uygulama") {
-                    Button {
-                        keepScreenAwake.toggle()
-                        applyScreenAwakePreference()
-                    } label: {
+                    Toggle(isOn: $keepScreenAwake) {
                         HStack(spacing: 12) {
                             dashboardIcon("sun.max.fill")
                             VStack(alignment: .leading, spacing: 3) {
@@ -118,22 +115,11 @@ struct ContentView: View {
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            Spacer(minLength: 8)
-                            Text(keepScreenAwake ? "Açık" : "Kapalı")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(keepScreenAwake ? Color.accentColor : Color.secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(
-                                    (keepScreenAwake ? Color.accentColor : Color.secondary)
-                                        .opacity(0.12),
-                                    in: Capsule()
-                                )
                         }
-                        .contentShape(Rectangle())
                         .frame(minHeight: 48)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .tint(.accentColor)
                     .accessibilityHint("Uygulama ön plandayken otomatik ekran kilidini açıp kapatır.")
                     .accessibilityIdentifier("dashboard.keepScreenAwake")
                 }
