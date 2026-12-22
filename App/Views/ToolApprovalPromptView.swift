@@ -16,6 +16,14 @@ struct ToolApprovalPromptView: View {
         return value
     }
 
+    private var capabilityTint: Color {
+        switch prepared.capability {
+        case .readOnly: return .green
+        case .externalSideEffect: return .orange
+        case .destructive: return .red
+        }
+    }
+
     private var capabilityDescription: String {
         switch prepared.capability {
         case .readOnly:
@@ -31,13 +39,17 @@ struct ToolApprovalPromptView: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Araç izni gerekiyor", systemImage: "hand.raised.fill")
                 .font(.headline)
+                .foregroundStyle(Color.accentColor)
 
             Text(prepared.call.name)
                 .font(.subheadline.weight(.semibold))
 
             Text(capabilityDescription)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(capabilityTint)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(capabilityTint.opacity(0.12), in: Capsule())
 
             Text("İşlem parametreleri")
                 .font(.caption.weight(.semibold))
@@ -57,25 +69,23 @@ struct ToolApprovalPromptView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            HStack {
+            HStack(spacing: 12) {
                 Button("Reddet", role: .cancel, action: onDeny)
                     .buttonStyle(.bordered)
-                    .frame(minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .accessibilityIdentifier("toolApproval.deny")
-
-                Spacer()
 
                 Button("Onayla", action: onApprove)
                     .buttonStyle(.borderedProminent)
-                    .frame(minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .accessibilityIdentifier("toolApproval.approve")
             }
         }
-        .padding()
-        .background(.background, in: RoundedRectangle(cornerRadius: 16))
+        .padding(20)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(.quaternary, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(.primary.opacity(0.07), lineWidth: 1)
         }
         .accessibilityElement(children: .contain)
     }
