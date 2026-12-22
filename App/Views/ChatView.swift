@@ -19,6 +19,7 @@ struct ChatView: View {
     @State private var isLoadingModels = false
     @State private var modelRefreshRequestID = UUID()
     @State private var isSending = false
+    @State private var isConfigurationExpanded = false
     @State private var activeSendTask: Task<Void, Never>?
     @State private var errorMessage: String?
     @State private var latestUsage: InferenceUsage?
@@ -61,13 +62,26 @@ struct ChatView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        ForEach(messages) { message in
-                            messageBubble(message)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 14) {
+                            ForEach(messages) { message in
+                                messageBubble(message)
+                            }
+                            Color.clear
+                                .frame(height: 1)
+                                .id("chat.bottomAnchor")
+                        }
+                        .padding()
+                    }
+                    .onAppear {
+                        proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
+                    }
+                    .onChange(of: messages.count) { _, _ in
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
                         }
                     }
-                    .padding()
                 }
             }
 
@@ -217,8 +231,7 @@ struct ChatView: View {
             }
             Button("İptal", role: .cancel) {
                 pendingArchiveImport = nil
-            }
-        } message: {
+            }        } message: {
             Text("Arşiv doğrulandıktan sonra mevcut tüm konuşmaların yerini alacak. Bu işlem geri alınamaz.")
         }
         .task {
@@ -259,6 +272,54 @@ struct ChatView: View {
     }
 
     private var configurationPanel: some View {
+        VStack(spacing: 0) {
+            Button {
+                withAnimation(.snappy(duration: 0.2)) {
+                    isConfigurationExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Bağlantı ve model")
+                            .font(.subheadline.weight(.semibold))
+                        Text(configurationSummary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: isConfigurationExpanded ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("chat.configurationToggle")
+            .accessibilityLabel(isConfigurationExpanded ? "Bağlantı ve model ayarlarını gizle" : "Bağlantı ve model ayarlarını göster")
+
+            if isConfigurationExpanded {
+                configurationControls
+            }
+        }
+    }
+
+    private var configurationSummary: String {
+        guard let connection = selectedConnection else {
+            return providerRepository.connections.isEmpty
+                ? "Önce sağlayıcı bağlantısı ekleyin"
+                : "Bir bulut bağlantısı seçin"
+        }
+        guard let model = selectedModel else {
+            return "\(connection.name) · Model seçilmedi"
+        }
+        return "\(connection.name) · \(model.displayName)"
+    }
+
+    private var configurationControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             if providerRepository.connections.isEmpty {
                 Text("Önce Ayarlar > Sağlayıcı bağlantıları bölümünden OpenAI bağlantısı ekleyin.")
@@ -387,23 +448,27 @@ struct ChatView: View {
                     .accessibilityHint("Bulut sağlayıcısına göndermek için mesajınızı yazın.")
                     .accessibilityIdentifier("chat.messageComposer")
 
-                Button(action: sendMessage) {
-                    Group {
-                        if isSending {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "arrow.up.circle.fill")
-                                .font(.title2)
-                        }
+                if isSending {
+                    Button(role: .destructive, action: cancelActiveSend) {
+                        Label("Durdur", systemImage: "stop.fill")
+                            .frame(minWidth: 44, minHeight: 44)
                     }
-                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityLabel("Yanıt üretimini durdur")
+                    .accessibilityHint("Etkin isteği iptal eder.")
+                    .accessibilityIdentifier("chat.cancelSend")
+                } else {
+                    Button(action: sendMessage) {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.title2)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .disabled(pendingCloudSend != nil
+                              || (draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draftAttachments.isEmpty)
+                              || selectedConnection?.isReadyForRequests != true || selectedModel?.inferenceCapabilities.streaming.isSupported != true)
+                    .accessibilityLabel("Mesajı gönder")
+                    .accessibilityHint("Gönderimden önce bulut sağlayıcısına aktarılacak içerik için onay istenir.")
+                    .accessibilityIdentifier("chat.sendMessage")
                 }
-                .disabled(isSending || pendingCloudSend != nil
-                          || (draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && draftAttachments.isEmpty)
-                          || selectedConnection?.isReadyForRequests != true || selectedModel?.inferenceCapabilities.streaming.isSupported != true)
-                .accessibilityLabel("Mesajı gönder")
-                .accessibilityHint("Gönderimden önce bulut sağlayıcısına aktarılacak içerik için onay istenir.")
-                .accessibilityIdentifier("chat.sendMessage")
             }
         }
         .padding()
@@ -437,8 +502,7 @@ struct ChatView: View {
         guard let id = UUID(uuidString: activeConversationID) else { return }
         do {
             if let conversation = try await conversations.conversation(id: id) {
-                messages = conversation.messages
-            }
+                messages = conversation.messages            }
         } catch {
             errorMessage = "Sohbet geçmişi okunamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
         }
@@ -657,8 +721,7 @@ struct ChatView: View {
                 )
                 isExportingArchive = true
             } catch {
-                errorMessage = "Konuşmalar dışa aktarılamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"
-            }
+                errorMessage = "Konuşmalar dışa aktarılamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))"            }
         }
     }
 
