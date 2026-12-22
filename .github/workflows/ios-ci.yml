@@ -13,6 +13,7 @@ on:
       - "*.xcconfig"
       - "docs/**"
       - ".github/workflows/ios-ci.yml"
+      - ".github/scripts/**"
   pull_request:
     branches:
       - main
@@ -145,17 +146,18 @@ jobs:
         run: |
           set -euo pipefail
           if ! xcrun simctl list devices | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'; then
-            xcrun simctl boot "$SIMULATOR_UDID"
+            python3 .github/scripts/idle_watchdog.py -- xcrun simctl boot "$SIMULATOR_UDID"
           fi
-          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          python3 .github/scripts/idle_watchdog.py -- xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           xcrun simctl list devices | grep -F "$SIMULATOR_UDID" | grep -F '(Booted)'
 
       - name: Run Xcode static analysis
+        # Child processes are terminated after 180 seconds without output.
         timeout-minutes: 15
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild analyze \
+          python3 .github/scripts/idle_watchdog.py -- xcodebuild analyze \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDev \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
@@ -169,7 +171,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "Using simulator: $SIMULATOR_UDID"
-          xcodebuild build-for-testing \
+          python3 .github/scripts/idle_watchdog.py -- xcodebuild build-for-testing \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDevUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
@@ -183,7 +185,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild test-without-building \
+          python3 .github/scripts/idle_watchdog.py -- xcodebuild test-without-building \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDevUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
@@ -253,8 +255,8 @@ jobs:
           fi
 
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
-          xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
-          LAUNCH_OUTPUT="$(xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" "$BUNDLE_ID")"
+          python3 .github/scripts/idle_watchdog.py -- xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
+          LAUNCH_OUTPUT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" "$BUNDLE_ID")"
           printf '%s\\n' "$LAUNCH_OUTPUT"
           if [[ "$LAUNCH_OUTPUT" != *"$BUNDLE_ID:"* ]]; then
             echo "Simulator did not report a successful app launch."
@@ -262,7 +264,7 @@ jobs:
           fi
 
           SCREENSHOT_PATH="$RUNNER_TEMP/SwiftUICloudDev-Simulator.png"
-          xcrun simctl io "$SIMULATOR_UDID" screenshot "$SCREENSHOT_PATH"
+          python3 .github/scripts/idle_watchdog.py -- xcrun simctl io "$SIMULATOR_UDID" screenshot "$SCREENSHOT_PATH"
           test -s "$SCREENSHOT_PATH"
           echo "Captured simulator screenshot: $SCREENSHOT_PATH"
 
@@ -282,7 +284,7 @@ jobs:
           DERIVED_DATA="$RUNNER_TEMP/DeviceDerivedData"
           DEVICE_PRODUCTS="$DERIVED_DATA/Build/Products/Release-iphoneos"
           BUILD_LOG="$RUNNER_TEMP/ios-device-build.log"
-          xcodebuild build \
+          python3 .github/scripts/idle_watchdog.py -- xcodebuild build \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDev \
             -configuration Release \
