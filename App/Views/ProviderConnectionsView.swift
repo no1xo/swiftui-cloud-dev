@@ -60,6 +60,8 @@ struct ProviderConnectionsView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .frame(maxWidth: 840)
+        .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Sağlayıcılar")
         .toolbar {
@@ -386,6 +388,8 @@ private struct AddProviderConnectionView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Yeni bağlantı")
         .navigationBarTitleDisplayMode(.inline)
