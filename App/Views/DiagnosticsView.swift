@@ -6,6 +6,26 @@ struct DiagnosticsView: View {
     var body: some View {
         List {
             Section {
+                HStack(spacing: 12) {
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 48, height: 48)
+                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Tanılama")
+                            .font(.headline)
+                        Text("\\(store.entries.count) geçici olay")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("diagnostics.summary")
+            }
+            Section {
                 Label("Yalnızca cihazda saklanır", systemImage: "lock.shield")
                     .font(.subheadline)
                 Text("Geçici tanılama kaydı; sohbet metinleri, API anahtarları, istek gövdeleri ve tam hata açıklamaları kaydedilmez. Kayıtlar en fazla 256 KB ile sınırlandırılır.")
@@ -56,6 +76,9 @@ struct DiagnosticsView: View {
                 .accessibilityIdentifier("diagnostics.clear")
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Hata kayıtları")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("diagnostics.logList")
