@@ -11,6 +11,26 @@ struct ProviderConnectionsView: View {
 
     var body: some View {
         List {
+            Section {
+                HStack(spacing: 12) {
+                    Image(systemName: "point.3.connected.trianglepath.dotted")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 48, height: 48)
+                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\\(repository.connections.count) bağlantı")
+                            .font(.headline)
+                        Text("\\(repository.connections.filter(\\.isEnabled).count) etkin · API anahtarları Keychain’de")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("providers.summary")
+            }
             if repository.connections.isEmpty {
                 ContentUnavailableView(
                     "Henüz bağlantı yok",
@@ -38,6 +58,9 @@ struct ProviderConnectionsView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Sağlayıcılar")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -129,11 +152,12 @@ private struct ProviderConnectionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(connection.name)
                         .font(.headline)
-                    Text(connection.provider.displayName)
-                        .font(.subheadline)
+                    Text(connection.provider.displayName.uppercased())
+                        .font(.caption2.weight(.semibold))
+                        .tracking(0.5)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -165,9 +189,12 @@ private struct ProviderConnectionRow: View {
                     .accessibilityLabel("Sağlayıcı adresi: \(connection.endpointOrigin)")
             }
 
-            Label("API anahtarı Keychain'de", systemImage: "lock.fill")
-                .font(.caption2)
+            Label("Keychain ile korunuyor", systemImage: "lock.shield.fill")
+                .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color(uiColor: .tertiarySystemGroupedBackground), in: Capsule())
 
             Button {
                 Task { await refreshModels() }
@@ -182,6 +209,8 @@ private struct ProviderConnectionRow: View {
                     Text(isLoading ? "Modeller alınıyor…" : "Modelleri yenile")
                 }
             }
+            .buttonStyle(.bordered)
+            .controlSize(.regular)
             .disabled(isLoading || !connection.isReadyForRequests)
             .frame(minHeight: 44, alignment: .leading)
             .accessibilityLabel("Modelleri yenile: \(connection.name)")
@@ -211,7 +240,7 @@ private struct ProviderConnectionRow: View {
                 }
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 12)
         .alert("Model listesi alınamadı", isPresented: $isShowingError) {
             Button("Tamam", role: .cancel) { errorMessage = nil }
         } message: {
@@ -356,6 +385,8 @@ private struct AddProviderConnectionView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Yeni bağlantı")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
