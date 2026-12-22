@@ -47,15 +47,39 @@ final class DashboardNavigationUITests: XCTestCase {
     func testStartingNewConversationClearsUnsentDraft() {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
 
-        let composer = app.textFields["chat.messageComposer"]
+        let composer = app.descendants(matching: .any)
+            .matching(identifier: "chat.messageComposer")
+            .firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         composer.tap()
-        composer.typeText("unsent draft")
-        XCTAssertEqual(composer.value as? String, "unsent draft")
 
+        // Send one character at a time and wait for SwiftUI's multiline
+        // TextField to publish each value before injecting the next key.
+        // A single bulk typeText call intermittently loses keystrokes on CI.
+        let expectedDraft = "unsent draft"
+        var enteredDraft = ""
+        for character in expectedDraft {
+            enteredDraft.append(character)
+            composer.typeText(String(character))
+            let valueUpdated = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "value == %@", enteredDraft),
+                object: composer
+            )
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [valueUpdated], timeout: 2),
+                .completed,
+                "Composer did not accept the expected draft prefix."
+            )
+        }
+
+        app.buttons["chat.dismissKeyboard"].tap()
         app.buttons["chat.newConversation"].tap()
 
-        XCTAssertNotEqual(composer.value as? String, "unsent draft")
+        let draftCleared = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value != %@", expectedDraft),
+            object: composer
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [draftCleared], timeout: 5), .completed)
     }
 
     func testChatConfigurationPanelExpandsAndCollapses() {
@@ -111,7 +135,15 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
+        tapIdentifier("dashboard.webSearch", label: "Web araması")
+
+        let endpoint = app.descendants(matching: .any)
+            .matching(identifier: "webSearch.endpointURL")
+            .firstMatch
+        XCTAssertTrue(endpoint.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(identifier: "webSearch.enabled")
+            .firstMatch.exists)
     }
 
     func testPrivacyScreenOpensProviderManagement() {

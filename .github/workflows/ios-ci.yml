@@ -29,7 +29,7 @@ jobs:
   build-and-test:
     name: Build and test (macOS 26 / Xcode 26.6)
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Check out repository with Git
@@ -151,13 +151,13 @@ jobs:
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
 
-      - name: Build and run unit + dashboard/privacy UI tests
-        timeout-minutes: 20
+      - name: Build unit and UI test products
+        timeout-minutes: 8
         shell: bash
         run: |
           set -euo pipefail
           echo "Using simulator: $SIMULATOR_UDID"
-          xcodebuild test \
+          xcodebuild build-for-testing \
             -project SwiftUICloudDev.xcodeproj \
             -scheme SwiftUICloudDevUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
@@ -165,6 +165,49 @@ jobs:
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
+
+      - name: Run unit tests
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building \
+            -project SwiftUICloudDev.xcodeproj \
+            -scheme SwiftUICloudDevUITests \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            -only-testing:SwiftUICloudDevTests \
+            -resultBundlePath "$RUNNER_TEMP/SwiftUICloudDev-UnitTests.xcresult" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=-
+
+      - name: Run dashboard and privacy UI tests
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building \
+            -project SwiftUICloudDev.xcodeproj \
+            -scheme SwiftUICloudDevUITests \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            -only-testing:SwiftUICloudDevUITests \
+            -resultBundlePath "$RUNNER_TEMP/SwiftUICloudDev-UI-Tests.xcresult" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=-
+
+      - name: Upload XCTest result bundles
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-xctest-results
+          path: |
+            ${{ runner.temp }}/SwiftUICloudDev-UnitTests.xcresult
+            ${{ runner.temp }}/SwiftUICloudDev-UI-Tests.xcresult
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Verify bundled privacy manifest
         shell: bash
