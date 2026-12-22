@@ -60,11 +60,6 @@ def main() -> int:
                     selector.unregister(key.fileobj)
             return_code = process.poll()
             if return_code is not None:
-                # Drain any bytes buffered after process exit.
-                tail = process.stdout.read()
-                if tail:
-                    sys.stdout.buffer.write(tail)
-                    sys.stdout.buffer.flush()
                 return return_code
     except KeyboardInterrupt:
         print("\n[idle-watchdog] interrupted; terminating process group.", flush=True)
