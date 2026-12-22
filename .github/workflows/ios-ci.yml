@@ -20,7 +20,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-ci-${{ github.ref }}
+  group: ios-ci-v2-${{ github.ref }}
   cancel-in-progress: true
 env:
   XCODE_PROJECT: SwiftUICloudDev.xcodeproj
