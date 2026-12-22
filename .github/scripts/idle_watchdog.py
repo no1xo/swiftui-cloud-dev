@@ -73,10 +73,14 @@ def main() -> int:
     try:
         process.wait(timeout=10)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        pass
+    # Kill the whole process group even if the direct child exited first;
+    # descendants must not survive a watchdog timeout.
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    if process.poll() is None:
         process.wait()
     return 124
 
