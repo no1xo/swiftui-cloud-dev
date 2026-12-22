@@ -87,6 +87,8 @@ struct WebSearchSettingsView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Web araması")
         .navigationBarTitleDisplayMode(.inline)
