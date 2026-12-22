@@ -117,7 +117,7 @@ jobs:
           test -x "$INSTALL_DIR/bin/xcodegen"
           test -d "$INSTALL_DIR/share/xcodegen/SettingPresets"
           VERSION_OUTPUT="$("$INSTALL_DIR/bin/xcodegen" --version 2>&1)"
-          printf '%s\\n' "$VERSION_OUTPUT"
+          printf '%s\n' "$VERSION_OUTPUT"
           if [[ "$VERSION_OUTPUT" != *"$XCODEGEN_VERSION"* ]]; then
             echo "Expected XcodeGen $XCODEGEN_VERSION, got: $VERSION_OUTPUT"
             exit 1
@@ -133,10 +133,10 @@ jobs:
         run: |
           set -euo pipefail
           SIMULATOR_DEVICES="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices available)"
-          SIMULATOR_UDID="$(printf '%s\\n' "$SIMULATOR_DEVICES" | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          SIMULATOR_UDID="$(printf '%s\n' "$SIMULATOR_DEVICES" | awk -F '[()]' '/iPhone/ { print $2; exit }')"
           if [[ -z "$SIMULATOR_UDID" ]]; then
             echo "No available iPhone simulator was found."
-            printf '%s\\n' "$SIMULATOR_DEVICES"
+            printf '%s\n' "$SIMULATOR_DEVICES"
             exit 1
           fi
           echo "Selected simulator: $SIMULATOR_UDID"
@@ -148,12 +148,12 @@ jobs:
         run: |
           set -euo pipefail
           SIMULATOR_DEVICES="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices)"
-          if ! printf '%s\\n' "$SIMULATOR_DEVICES" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'; then
+          if ! printf '%s\n' "$SIMULATOR_DEVICES" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'; then
             python3 .github/scripts/idle_watchdog.py -- xcrun simctl boot "$SIMULATOR_UDID"
           fi
           python3 .github/scripts/idle_watchdog.py -- xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           SIMULATOR_DEVICES="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices)"
-          printf '%s\\n' "$SIMULATOR_DEVICES" | grep -F "$SIMULATOR_UDID" | grep -F '(Booted)'
+          printf '%s\n' "$SIMULATOR_DEVICES" | grep -F "$SIMULATOR_UDID" | grep -F '(Booted)'
 
       - name: Run Xcode static analysis
         # Child processes are terminated after 180 seconds without output.
@@ -261,7 +261,7 @@ jobs:
           python3 .github/scripts/idle_watchdog.py -- xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           python3 .github/scripts/idle_watchdog.py -- xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
           LAUNCH_OUTPUT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" "$BUNDLE_ID")"
-          printf '%s\\n' "$LAUNCH_OUTPUT"
+          printf '%s\n' "$LAUNCH_OUTPUT"
           if [[ "$LAUNCH_OUTPUT" != *"$BUNDLE_ID:"* ]]; then
             echo "Simulator did not report a successful app launch."
             exit 1
