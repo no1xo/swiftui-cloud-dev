@@ -85,6 +85,10 @@ struct ChatView: View {
                             proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
                         }
                     }
+                    .onChange(of: messages.last?.content) { _, _ in
+                        // Stream updates are coalesced; avoid animating every layout pass.
+                        proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
+                    }
                 }
             }
 
@@ -692,16 +696,23 @@ struct ChatView: View {
                     modalityCapabilities: model.modalityCapabilities
                 )
 
+                let streamPump = AssistantStreamPump { delta in
+                    appendAssistantDelta(delta, id: assistantID)
+                }
+                streamPump.start()
+                defer { streamPump.finish() }
+
                 for try await event in dependencies.sendMessage.send(command) {
                     switch event {
                     case .textDelta(let delta):
-                        appendAssistantDelta(delta, id: assistantID)
+                        streamPump.append(delta)
                     case .usage(let usage):
                         latestUsage = usage
                     case .completed(let message):
+                        streamPump.finish()
                         replaceAssistantMessage(message, id: assistantID)
                     case .toolApprovalRequired:
-                        // No tools are registered in this production composition yet.
+                        // Approval is surfaced through ToolApprovalCoordinator.
                         break
                     }
                 }
