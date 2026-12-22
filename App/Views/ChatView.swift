@@ -66,12 +66,26 @@ struct ChatView: View {
             Divider()
 
             if messages.isEmpty {
-                ContentUnavailableView(
-                    "Sohbet başlatın",
-                    systemImage: "bubble.left.and.bubble.right",
-                    description: Text("Bir OpenAI veya OpenAI uyumlu bağlantı ve model seçerek mesaj gönderin.")
-                )
+                VStack(spacing: 16) {
+                    ContentUnavailableView(
+                        "Sohbet başlatın",
+                        systemImage: "bubble.left.and.bubble.right",
+                        description: Text("Bir OpenAI veya OpenAI uyumlu bağlantı ve model seçerek mesaj gönderin.")
+                    )
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            isConfigurationExpanded = true
+                        }
+                    } label: {
+                        Label("Bağlantı ve model seç", systemImage: "slider.horizontal.3")
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityHint("Bulut bağlantısı ve model ayarlarını açar.")
+                    .accessibilityIdentifier("chat.emptyState.configure")
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(24)
             } else {
                 ScrollViewReader { proxy in
                     GeometryReader { viewport in

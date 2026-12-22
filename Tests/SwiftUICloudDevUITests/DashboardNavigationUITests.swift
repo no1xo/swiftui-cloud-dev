@@ -92,6 +92,21 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [draftCleared], timeout: 5), .completed)
     }
 
+    func testEmptyChatOffersDirectAccessToConnectionConfiguration() {
+        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+
+        let configure = app.buttons["chat.emptyState.configure"]
+        XCTAssertTrue(configure.waitForExistence(timeout: 5))
+        configure.tap()
+
+        let expandedToggle = app.buttons["chat.configurationToggle"]
+        let expandedLabel = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını gizle"),
+            object: expandedToggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [expandedLabel], timeout: 5), .completed)
+    }
+
     func testChatConfigurationPanelExpandsAndCollapses() {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
 
