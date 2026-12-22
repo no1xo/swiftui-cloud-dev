@@ -50,10 +50,14 @@ struct WebSearchSettingsView: View {
                     HStack {
                         if isTestingEndpoint {
                             ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Image(systemName: "checkmark.shield")
                         }
                         Text("Uç noktayı test et")
                     }
                 }
+                .buttonStyle(.bordered)
                 .disabled(isTestingEndpoint || repository.validationMessage != nil || repository.configuration == nil)
                 .frame(minHeight: 44, alignment: .leading)
                 .accessibilityLabel("Uç noktayı test et")
@@ -63,7 +67,10 @@ struct WebSearchSettingsView: View {
                 if let endpointTestMessage {
                     Text(endpointTestMessage)
                         .font(.footnote)
-                        .foregroundStyle(endpointTestMessage.hasPrefix("Başarılı") ? .green : .secondary)
+                        .foregroundStyle(endpointTestMessage.hasPrefix("Başarılı") ? Color.green : Color.secondary)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .accessibilityIdentifier("webSearchEndpointTestResult")
                 }
             }
@@ -79,6 +86,8 @@ struct WebSearchSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Web araması")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
