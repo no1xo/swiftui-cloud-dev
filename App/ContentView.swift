@@ -74,7 +74,7 @@ struct ContentView: View {
             detailContent
                 .navigationTitle(selectedSection?.title ?? "Kontrol Paneli")
                 .navigationBarTitleDisplayMode(.inline)
-                .accessibilityIdentifier("workspace.detail")
+
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
