@@ -141,6 +141,7 @@ jobs:
               SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensProviderManagement
               SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensWebSearchManagement
               SwiftUICloudDevUITests/DashboardNavigationUITests/testChatComposerRemainsAccessibleAtAccessibilityDynamicType
+              SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationRemainsAccessibleAtAccessibilityDynamicType
               SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderConnectionFormRemainsAccessibleAtAccessibilityDynamicType
               SwiftUICloudDevUITests/DashboardNavigationUITests/testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType
     env:
