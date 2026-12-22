@@ -203,6 +203,27 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
 
+    func testChatConfigurationRemainsAccessibleAtAccessibilityDynamicType() {
+        app.terminate()
+        launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
+        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+
+        let configurationToggle = app.buttons["chat.configurationToggle"]
+        XCTAssertTrue(configurationToggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(configurationToggle.isHittable)
+        XCTAssertEqual(configurationToggle.label, "Bağlantı ve model ayarlarını göster")
+
+        configurationToggle.tap()
+
+        let setupGuidance = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "Önce Ayarlar")
+        ).firstMatch
+        XCTAssertTrue(
+            setupGuidance.waitForExistence(timeout: 5),
+            "The expanded configuration panel must expose provider setup guidance at the largest accessibility text size."
+        )
+    }
+
     func testProviderConnectionFormRemainsAccessibleAtAccessibilityDynamicType() {
         app.terminate()
         launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
