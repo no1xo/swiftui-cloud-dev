@@ -946,3 +946,11 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 - `Tests/SwiftUICloudDevTests/DiagnosticLogStoreTests.swift` covers session isolation, clear behavior, JSONL export, and the 200-entry cap.
 - Arbitrary error strings, URLs, prompts, request/response bodies, credentials, and conversation content are not accepted by the logging API.
 - This is temporary event logging, not a crash reporter or complete automatic tracing system. Physical-device behavior remains subject to P11.
+
+
+## 2026-12-22 — Token-inspired UI work authorized
+
+- User approved a Token-inspired visual direction within the existing P9 UI/UX scope. Preserve iOS 17, cloud-provider architecture, SQLite conversation storage, Keychain credentials, explicit cloud transmission/tool approvals, and approved feature boundaries.
+- Exact CI run 51043589297 for commit 90d6ba66abc2eaac8f45d60d7c0f66a912df2876 completed successfully: static analysis, unit/dashboard/privacy UI tests, Simulator launch/screenshot, unsigned arm64 device build, IPA packaging, and artifact upload all passed.
+- First UI slice adds a searchable chat-history sheet backed by the existing SQLite summaries() API, active-conversation indication, and a new-chat action. Search is title-only; pinning is deferred because no pinning field/schema exists.
+- Continue with adaptive workspace navigation and chat/provider/settings visual hierarchy. Do not add local inference, voice, Lens, or Image Studio capabilities; do not change deployment target.

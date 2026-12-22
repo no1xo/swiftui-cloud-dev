@@ -25,6 +25,16 @@ final class DashboardNavigationUITests: XCTestCase {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
     }
 
+    func testChatHistoryDrawerOpensAndShowsSearch() {
+        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+        let history = app.buttons["chat.history"]
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        history.tap()
+        XCTAssertTrue(app.navigationBars["Konuşma geçmişi"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.searchFields["Konuşmalarda ara"].exists)
+        XCTAssertTrue(app.buttons["chat.history.newConversation"].exists)
+    }
+
     func testChatComposerExposesAccessibleNativeControls() {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
 

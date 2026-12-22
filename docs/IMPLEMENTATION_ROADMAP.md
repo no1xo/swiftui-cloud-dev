@@ -211,3 +211,11 @@ Verified on exact branch commit `c79dc630f35d56ac6b2c7e0380b8837c9aa1346a` by ma
 - Chat content, credentials, endpoint URLs, request/response bodies, arbitrary error strings, and full error descriptions are excluded by the closed event enum.
 - Targeted unit tests cover session isolation, clearing, JSONL export, and the 200-entry limit.
 - Scope limitation: this is temporary event logging, not crash reporting or complete automatic capture of every error. Physical-device behavior remains subject to P11.
+
+
+### Token-inspired workspace UI direction (2026-12-22)
+
+- Approved direction: adopt a cohesive workspace-oriented visual hierarchy inspired by Token while preserving the existing cloud-provider product scope, security approval flows, SQLite/Keychain architecture, and iOS 17 deployment target.
+- First bounded UI slice: chat history entry point, searchable local conversation list, current-conversation indication, and one-tap new conversation from the history sheet. Search is over existing persisted conversation titles; no pinning metadata or schema migration is introduced in this slice.
+- Acceptance: history sheet opens from chat, accessible search control is present, new-chat action remains available, persisted summaries load from the existing repository, and exact-commit macOS UI/unit CI passes.
+- Follow-on: adaptive iPhone/iPad workspace navigation, chat header/composer visual refinement, consistent provider/settings/privacy presentation, and accessibility/Dynamic Type review. No Token-only local inference, voice, Lens, or image-generation features are in scope.

@@ -30,6 +30,9 @@ struct ChatView: View {
     @State private var draftAttachments: [ChatAttachment] = []
     @State private var pendingCloudSend: PendingCloudSend?
     @State private var isConfirmingConversationDeletion = false
+    @State private var isShowingHistory = false
+    @State private var conversationSummaries: [ConversationSummary] = []
+    @State private var historySearchText = ""
     @FocusState private var isComposerFocused: Bool
 
     private let credentialStore = KeychainCredentialStore()
@@ -46,6 +49,12 @@ struct ChatView: View {
 
     private var selectedModel: ModelEndpoint? {
         models.first(where: { $0.modelID == selectedModelID })
+    }
+
+    private var filteredConversationSummaries: [ConversationSummary] {
+        let query = historySearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return conversationSummaries }
+        return conversationSummaries.filter { $0.title.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -131,6 +140,17 @@ struct ChatView: View {
             }
         }
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    Task { await refreshConversationSummaries() }
+                    isShowingHistory = true
+                } label: {
+                    Label("Geçmiş", systemImage: "sidebar.left")
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .disabled(isSending)
+                .accessibilityIdentifier("chat.history")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button {
@@ -176,6 +196,9 @@ struct ChatView: View {
                 }
                 .accessibilityIdentifier("chat.dismissKeyboard")
             }
+        }
+        .sheet(isPresented: $isShowingHistory) {
+            conversationHistorySheet
         }
         .fileExporter(
             isPresented: $isExportingArchive,
@@ -244,6 +267,7 @@ struct ChatView: View {
         }
         .task {
             await loadConversation()
+            await refreshConversationSummaries()
             await refreshModels()
         }
         .onChange(of: scenePhase) { _, phase in
@@ -279,6 +303,78 @@ struct ChatView: View {
         }
     }
 
+    private var conversationHistorySheet: some View {
+        NavigationStack {
+            Group {
+                if filteredConversationSummaries.isEmpty {
+                    ContentUnavailableView(
+                        historySearchText.isEmpty ? "Henüz konuşma yok" : "Sonuç bulunamadı",
+                        systemImage: historySearchText.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
+                        description: Text(historySearchText.isEmpty
+                            ? "Gönderdiğiniz ve cihazda saklanan konuşmalar burada görünür."
+                            : "Başlığı farklı bir ifadeyle arayın.")
+                    )
+                } else {
+                    List {
+                        ForEach(filteredConversationSummaries) { summary in
+                            Button { openConversation(summary) } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "bubble.left")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 36, height: 36)
+                                        .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 11))
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(summary.title).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(2)
+                                        HStack(spacing: 8) {
+                                            Text(summary.updatedAt, style: .relative)
+                                            Text("·")
+                                            Text("\(summary.messageCount) mesaj")
+                                        }.font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                    if summary.id.uuidString == activeConversationID {
+                                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
+                                    }
+                                }.contentShape(Rectangle()).frame(minHeight: 54)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("chat.history.\(summary.id.uuidString)")
+                        }
+                    }.listStyle(.plain)
+                }
+            }
+            .navigationTitle("Konuşma geçmişi")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $historySearchText, prompt: "Konuşmalarda ara")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { startNewConversation(); isShowingHistory = false } label: {
+                        Label("Yeni sohbet", systemImage: "square.and.pencil")
+                    }.accessibilityIdentifier("chat.history.newConversation")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Bitti") { isShowingHistory = false }.accessibilityIdentifier("chat.history.dismiss")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func refreshConversationSummaries() async {
+        do { conversationSummaries = try await conversations.summaries() }
+        catch { errorMessage = "Konuşma geçmişi okunamadı: \(UserFacingErrorMessage.message(for: error, fallback: "İşlem tamamlanamadı. Ayrıntılar gizlilik nedeniyle gösterilmedi."))" }
+    }
+
+    private func openConversation(_ summary: ConversationSummary) {
+        guard !isSending else { return }
+        activeConversationID = summary.id.uuidString
+        messages = []
+        latestUsage = nil
+        isShowingHistory = false
+        Task { await loadConversation() }
+    }
     private var configurationPanel: some View {
         VStack(spacing: 0) {
             Button {
@@ -716,6 +812,7 @@ struct ChatView: View {
                         break
                     }
                 }
+                await refreshConversationSummaries()
             } catch is CancellationError {
                 if let index = messages.firstIndex(where: { $0.id == assistantID }) {
                     messages.remove(at: index)
@@ -819,6 +916,7 @@ struct ChatView: View {
         Task {
             do {
                 try await conversations.deleteConversation(id: conversationID)
+                await refreshConversationSummaries()
                 activeConversationID = UUID().uuidString
                 messages = []
                 draft = ""
