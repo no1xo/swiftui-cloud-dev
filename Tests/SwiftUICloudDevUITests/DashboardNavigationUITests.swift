@@ -68,6 +68,24 @@ final class DashboardNavigationUITests: XCTestCase {
         )
     }
 
+    func testProviderScreenShowsConnectionSummary() {
+        openDashboardRoute(
+            "dashboard.providerConnections",
+            label: "Sağlayıcı bağlantıları",
+            expectedTitle: "Sağlayıcılar"
+        )
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(identifier: "providers.summary")
+            .firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testDiagnosticsScreenShowsSummary() {
+        openDashboardRoute("dashboard.diagnostics", label: "Hata kayıtları", expectedTitle: "Hata kayıtları")
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(identifier: "diagnostics.summary")
+            .firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testDashboardOpensWebSearch() {
         openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
     }
