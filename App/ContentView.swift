@@ -71,12 +71,10 @@ struct ContentView: View {
             .navigationTitle("Çalışma alanı")
             .accessibilityIdentifier("workspace.sidebar")
         } detail: {
-            NavigationStack {
-                detailContent
-                    .navigationTitle(selectedSection?.title ?? "Kontrol Paneli")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .accessibilityIdentifier("workspace.detail")
+            detailContent
+                .navigationTitle(selectedSection?.title ?? "Kontrol Paneli")
+                .navigationBarTitleDisplayMode(.inline)
+                .accessibilityIdentifier("workspace.detail")
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
