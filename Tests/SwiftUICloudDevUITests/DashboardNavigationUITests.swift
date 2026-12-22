@@ -5,7 +5,17 @@ final class DashboardNavigationUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        launchApp()
+    }
+
+    private func launchApp(contentSizeCategory: String? = nil) {
         app = XCUIApplication()
+        if let contentSizeCategory {
+            app.launchArguments += [
+                "-UIPreferredContentSizeCategoryName",
+                contentSizeCategory
+            ]
+        }
         app.launch()
     }
 
@@ -156,6 +166,25 @@ final class DashboardNavigationUITests: XCTestCase {
         openDashboardRoute("dashboard.privacyDataFlow", label: "Veri ve gizlilik", expectedTitle: "Veri ve gizlilik")
         tapIdentifier("privacy.manageWebSearch", label: "Web araması ayarlarını yönet")
         XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
+    }
+
+    func testChatComposerRemainsAccessibleAtAccessibilityDynamicType() {
+        app.terminate()
+        launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
+        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+
+        let composer = app.descendants(matching: .any)
+            .matching(identifier: "chat.messageComposer")
+            .firstMatch
+        let attachmentButton = app.buttons["chat.addAttachment"]
+        let sendButton = app.buttons["chat.sendMessage"]
+
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        XCTAssertTrue(attachmentButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(sendButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(composer.isHittable, "Composer must remain reachable at the largest accessibility text size.")
+        XCTAssertTrue(attachmentButton.isHittable, "Attachment action must remain reachable at the largest accessibility text size.")
+        XCTAssertTrue(sendButton.isHittable, "Send action must remain reachable at the largest accessibility text size.")
     }
 
     private func scrollUntilExists(_ element: XCUIElement) -> Bool {
