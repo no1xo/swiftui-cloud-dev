@@ -15,7 +15,8 @@ final class DashboardNavigationUITests: XCTestCase {
             .firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Çalışma alanı"].exists)
-        XCTAssertTrue(scrollUntilExists(app.staticTexts["Araçlar ve gizlilik"]))
+        let toolsAndPrivacyHeading = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Araçlar ve gizlilik")).firstMatch
+        XCTAssertTrue(scrollUntilExists(toolsAndPrivacyHeading))
         XCTAssertTrue(scrollUntilExists(app.switches["dashboard.keepScreenAwake"]))
     }
 
