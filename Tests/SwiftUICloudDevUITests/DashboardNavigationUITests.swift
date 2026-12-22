@@ -44,6 +44,20 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["chat.newConversation"].exists)
     }
 
+    func testStartingNewConversationClearsUnsentDraft() {
+        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+
+        let composer = app.textFields["chat.messageComposer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        composer.tap()
+        composer.typeText("unsent draft")
+        XCTAssertEqual(composer.value as? String, "unsent draft")
+
+        app.buttons["chat.newConversation"].tap()
+
+        XCTAssertNotEqual(composer.value as? String, "unsent draft")
+    }
+
     func testChatConfigurationPanelExpandsAndCollapses() {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
 

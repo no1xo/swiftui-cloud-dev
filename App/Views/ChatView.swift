@@ -15,6 +15,8 @@ struct ChatView: View {
     @State private var selectedModelID: String?
     @State private var models: [ModelEndpoint] = []
     @State private var messages: [ConversationMessage] = []
+    @State private var isNearChatBottom = true
+    @State private var previousChatScrollMetrics: ChatScrollMetrics?
     @State private var draft = ""
     @State private var isLoadingModels = false
     @State private var modelRefreshRequestID = UUID()
@@ -72,31 +74,60 @@ struct ChatView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 16) {
-                            ForEach(messages) { message in
-                                messageBubble(message)
+                    GeometryReader { viewport in
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 16) {
+                                ForEach(messages) { message in
+                                    messageBubble(message)
+                                }
+                                Color.clear
+                                    .frame(height: 1)
+                                    .id("chat.bottomAnchor")
                             }
-                            Color.clear
-                                .frame(height: 1)
-                                .id("chat.bottomAnchor")
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 24)
+                            .frame(maxWidth: 920)
+                            .frame(maxWidth: .infinity)
+                            .background {
+                                GeometryReader { content in
+                                    Color.clear.preference(
+                                        key: ChatScrollMetricsPreferenceKey.self,
+                                        value: ChatScrollMetrics(
+                                            contentHeight: content.size.height,
+                                            contentMinY: content.frame(in: .named("chat.scroll")).minY,
+                                            viewportHeight: viewport.size.height
+                                        )
+                                    )
+                                }
+                            }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 24)
-                        .frame(maxWidth: 920)
-                        .frame(maxWidth: .infinity)
-                    }
-                    .onAppear {
-                        proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
-                    }
-                    .onChange(of: messages.count) { _, _ in
-                        withAnimation(.easeOut(duration: 0.2)) {
+                        .coordinateSpace(name: "chat.scroll")
+                        .onPreferenceChange(ChatScrollMetricsPreferenceKey.self) { metrics in
+                            if let previous = previousChatScrollMetrics,
+                               metrics.preservesBottomProximity(from: previous) {
+                                // Content grew while the viewport stayed at the same offset.
+                                // Preserve the user's prior bottom-following intent.
+                            } else {
+                                isNearChatBottom = metrics.isNearBottom
+                            }
+                            previousChatScrollMetrics = metrics
+                        }
+                        .onAppear {
+                            isNearChatBottom = true
                             proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
                         }
-                    }
-                    .onChange(of: messages.last?.content) { _, _ in
-                        // Stream updates are coalesced; avoid animating every layout pass.
-                        proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
+                        .onChange(of: messages.count) { _, _ in
+                            guard isNearChatBottom else { return }
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
+                            }
+                        }
+                        .onChange(of: messages.last?.content) { _, _ in
+                            // Stream updates are coalesced; follow only when the user was
+                            // already near the bottom before the content changed.
+                            guard isNearChatBottom else { return }
+                            proxy.scrollTo("chat.bottomAnchor", anchor: .bottom)
+                        }
                     }
                 }
             }
@@ -371,6 +402,9 @@ struct ChatView: View {
         guard !isSending else { return }
         activeConversationID = summary.id.uuidString
         messages = []
+        draft = ""
+        draftAttachments = []
+        pendingCloudSend = nil
         latestUsage = nil
         isShowingHistory = false
         Task { await loadConversation() }
@@ -897,8 +931,12 @@ struct ChatView: View {
             do {
                 try await conversations.importArchive(archive, replacingExisting: true)
                 let summaries = try await conversations.summaries()
+                conversationSummaries = summaries
                 activeConversationID = summaries.first?.id.uuidString ?? UUID().uuidString
                 messages = []
+                draft = ""
+                draftAttachments = []
+                pendingCloudSend = nil
                 latestUsage = nil
                 if let id = UUID(uuidString: activeConversationID),
                    let conversation = try await conversations.conversation(id: id) {
@@ -932,7 +970,9 @@ struct ChatView: View {
     private func startNewConversation() {
         activeConversationID = UUID().uuidString
         messages = []
+        draft = ""
         draftAttachments = []
+        pendingCloudSend = nil
         latestUsage = nil
         errorMessage = nil
     }
