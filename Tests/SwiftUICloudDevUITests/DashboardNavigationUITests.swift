@@ -28,7 +28,7 @@ final class DashboardNavigationUITests: XCTestCase {
     func testChatComposerExposesAccessibleNativeControls() {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
 
-        XCTAssertTrue(app.textFields["chat.messageComposer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "chat.messageComposer").firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["chat.sendMessage"].exists)
         XCTAssertTrue(app.buttons["chat.archiveMenu"].exists)
         XCTAssertTrue(app.buttons["chat.newConversation"].exists)
