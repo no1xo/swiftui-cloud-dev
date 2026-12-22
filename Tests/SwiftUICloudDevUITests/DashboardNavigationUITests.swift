@@ -14,6 +14,28 @@ final class DashboardNavigationUITests: XCTestCase {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
     }
 
+    func testChatConfigurationPanelExpandsAndCollapses() {
+        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+
+        let toggle = app.buttons["chat.configurationToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.label, "Bağlantı ve model ayarlarını göster")
+
+        toggle.tap()
+        let expandedLabel = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını gizle"),
+            object: toggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [expandedLabel], timeout: 5), .completed)
+
+        toggle.tap()
+        let collapsedLabel = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını göster"),
+            object: toggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [collapsedLabel], timeout: 5), .completed)
+    }
+
     func testDashboardOpensDiagnostics() {
         openDashboardRoute("dashboard.diagnostics", label: "Hata kayıtları", expectedTitle: "Hata kayıtları")
     }
@@ -76,7 +98,7 @@ final class DashboardNavigationUITests: XCTestCase {
         }
 
         XCTFail(
-            "Could not find a hittable control with accessibility identifier \(identifier) or visible label \(label) after scrolling.\n\(app.debugDescription)"
+            "Could not find a hittable control with accessibility identifier \\(identifier) or visible label \\(label) after scrolling.\\n\\(app.debugDescription)"
         )
     }
 
