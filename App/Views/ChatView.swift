@@ -289,7 +289,7 @@ struct ChatView: View {
                         Text(configurationSummary)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 8)

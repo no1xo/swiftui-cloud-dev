@@ -15,8 +15,8 @@ final class DashboardNavigationUITests: XCTestCase {
             .firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Çalışma alanı"].exists)
-        XCTAssertTrue(app.staticTexts["Araçlar ve gizlilik"].exists)
-        XCTAssertTrue(app.switches["dashboard.keepScreenAwake"].exists)
+        XCTAssertTrue(scrollUntilExists(app.staticTexts["Araçlar ve gizlilik"]))
+        XCTAssertTrue(scrollUntilExists(app.switches["dashboard.keepScreenAwake"]))
     }
 
     func testDashboardOpensChat() {
@@ -99,6 +99,16 @@ final class DashboardNavigationUITests: XCTestCase {
         openDashboardRoute("dashboard.privacyDataFlow", label: "Veri ve gizlilik", expectedTitle: "Veri ve gizlilik")
         tapIdentifier("privacy.manageWebSearch", label: "Web araması ayarlarını yönet")
         XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
+    }
+
+    private func scrollUntilExists(_ element: XCUIElement) -> Bool {
+        for _ in 0..<5 {
+            if element.exists {
+                return true
+            }
+            app.swipeUp()
+        }
+        return element.exists
     }
 
     private func openDashboardRoute(
