@@ -98,7 +98,7 @@ final class DiagnosticLogStore: ObservableObject {
             String(decoding: data, as: UTF8.self)
                 .split(separator: "\n")
                 .suffix(maximumDisplayedEntries)
-                .compactMap { try? decoder.decode(DiagnosticLogEntry.self, from: Data($0)) }
+                .compactMap { try? decoder.decode(DiagnosticLogEntry.self, from: Data($0.utf8)) }
                 .reversed()
         )
     }
