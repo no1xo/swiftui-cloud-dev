@@ -61,7 +61,7 @@ jobs:
       - name: Prepare pinned Xcode toolchain and project
         run: bash .github/scripts/ios_ci_bootstrap.sh
       - name: Select and boot iPhone simulator
-        timeout-minutes: 5
+        timeout-minutes: 10
         shell: bash
         run: |
           set -euo pipefail
@@ -155,7 +155,7 @@ jobs:
       - name: Prepare pinned Xcode toolchain and project
         run: bash .github/scripts/ios_ci_bootstrap.sh
       - name: Select and boot iPhone simulator
-        timeout-minutes: 5
+        timeout-minutes: 10
         shell: bash
         run: |
           set -euo pipefail
