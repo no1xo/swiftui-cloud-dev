@@ -163,8 +163,8 @@ final class DashboardNavigationUITests: XCTestCase {
         tapIdentifier("dashboard.webSearch", label: "Web araması")
 
         let endpoint = app.textFields["webSearch.endpointURL"]
-        XCTAssertTrue(endpoint.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.switches["webSearch.enabled"].exists)
+        XCTAssertTrue(scrollUntilHittable(endpoint))
+        XCTAssertTrue(scrollUntilHittable(app.switches["webSearch.enabled"]))
     }
 
     func testPrivacyScreenOpensProviderManagement() {

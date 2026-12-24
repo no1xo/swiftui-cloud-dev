@@ -1,3 +1,14 @@
+## 2026-12-24 — P9 UI navigation visibility correction
+
+- Inspected current branch HEAD `62b0dcf7cbd28b2edd675ea7c04141ba0dcf6edf`; root `docs/AI_HANDOFF.md` remains absent. `docs/archive/AI_HANDOFF.md` is the sole living handoff and remains authoritative; no duplicate was created.
+- Exact-commit CI: iOS CI run `51418490005` failed; Supply Chain Security run `51418490122` passed. No isim run was triggered for this commit.
+- GitHub-hosted macOS 26 Intel runner evidence: iOS unit tests, static analysis, and release device build/unsigned IPA passed (jobs `158880627387`, `158880628137`, `158880627810`). UI shards failed on XCTest assertions, not simulator bootstrap. Settings-accessibility job `158880627964` failed because `testDashboardOpensWebSearch` waited for the endpoint TextField while it was below the visible viewport; the same suite's Dynamic Type test successfully uses `scrollUntilHittable` for those controls. Dashboard-chat job `158880628057` separately failed in `testStartingNewConversationClearsUnsentDraft` when the first-character value expectation timed out; that is a distinct failure and is not changed in this bounded objective.
+- Active P9 objective: correct the web-search navigation UI test's viewport assumption only. Change its endpoint and enabled-control assertions to use the existing `scrollUntilHittable` helper, matching the already-passing Dynamic Type test. No app behavior or accessibility contract changes.
+- Changed paths: `Tests/SwiftUICloudDevUITests/DashboardNavigationUITests.swift` and this handoff. Targeted validation: exact-commit GitHub-hosted macOS/Xcode iOS CI; inspect both UI shards and all acceptance jobs. The independent draft-entry UI failure remains recorded for a later bounded P9 correction.
+- Runner alternatives: GitHub-hosted `macos-26-intel` retained for simulator fidelity; no local/self-hosted or paid runner used. Official current GitHub docs list `macos-26-intel` as a standard hosted macOS VM and `ubuntu-26.04` as a hosted Linux VM: https://docs.github.com/en/actions/reference/runners/github-hosted-runners (checked 2026-12-24). These runner classes are adequate; no infrastructure change is required.
+- Status: `IMPLEMENTED — AWAITING VERIFICATION` until exact-commit iOS CI and required portable/security workflows complete. Preserve failures `51418490005`, `51148736187`, and all earlier recorded failures.
+- Authorization: `AUTONOMOUS ROADMAP AUTHORIZATION` — P9 UI automation acceptance. No product scope, architecture, dependency, privacy, or security-policy change.
+
 ## 2026-12-23 — P9 Simulator bootstrap timeout correction (current checkpoint)
 
 - Current branch HEAD before this change: `df05ef26283ff0b2dbfb0cf77e34b7957dc43abf` (`scaffold/ios-app`). Root `docs/AI_HANDOFF.md` is absent; `docs/archive/AI_HANDOFF.md` is the sole existing living handoff. Keep this single authoritative copy; do not create a competing duplicate.
