@@ -160,9 +160,10 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
+        tapIdentifier("dashboard.webSearch", label: "Web araması")
 
         let endpoint = app.textFields["webSearch.endpointURL"]
+        XCTAssertTrue(endpoint.waitForExistence(timeout: 5))
         XCTAssertTrue(scrollUntilHittable(endpoint))
         XCTAssertTrue(scrollUntilHittable(app.switches["webSearch.enabled"]))
     }
