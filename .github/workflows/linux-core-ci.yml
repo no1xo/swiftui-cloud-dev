@@ -22,6 +22,7 @@ on:
       - "Tests/SwiftUICloudDevTests/CompositionRootApprovalTests.swift"
       - "Tests/SwiftUICloudDevTests/OpenAIChatCompletionsEngineTests.swift"
       - "Package.swift"
+      - ".github/scripts/**"
       - ".github/workflows/linux-core-ci.yml"
   pull_request:
     branches:
@@ -44,6 +45,7 @@ on:
       - "Tests/SwiftUICloudDevTests/CompositionRootApprovalTests.swift"
       - "Tests/SwiftUICloudDevTests/OpenAIChatCompletionsEngineTests.swift"
       - "Package.swift"
+      - ".github/scripts/**"
       - ".github/workflows/linux-core-ci.yml"
   workflow_dispatch:
 
@@ -84,6 +86,13 @@ jobs:
           fi
           git remote remove origin
           unset GH_TOKEN AUTH_HEADER
+
+      - name: Test CI inactivity watchdog
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s .github/scripts/tests -p 'test_*.py' -v
 
       - name: Verify Swift 6.4.3 and install Ubuntu libxml2 runtime
         shell: bash
