@@ -192,41 +192,33 @@ Acceptance:
 
 ## Current implementation status
 
-Current branch HEAD is `c79dc630f35d56ac6b2c7e0380b8837c9aa1346a` on `scaffold/ios-app`. Exact-commit Linux isim run `50957045752` (run 237) and macOS/Xcode run `50957045786` (run 452) both completed successfully.
+The canonical target is `main`. Promotion of the maintained application from `scaffold/ios-app` is tracked by [PR #1](https://github.com/no1xo/swiftui-cloud-dev/pull/1). The PR's latest head SHA is the only candidate revision for merge decisions; earlier branch commits and CI runs are historical evidence, not substitutes for current-head checks.
 
-The macOS run passed Xcode static analysis; the combined unit, dashboard, and privacy UI test invocation; bundled PrivacyInfo validation; iOS Simulator install/launch; Simulator screenshot upload; unsigned arm64 iOS device build and metadata validation; IPA packaging; and IPA artifact upload. The prior dashboard heading accessibility assertion failure was corrected in `c79dc63`; this exact-commit run is green. The Linux run passed XcodeGen/project generation, iOS app build, and targeted XCTest. These results are GitHub-hosted CI evidence, not physical-device acceptance.
+### Implemented application capabilities
 
-The run produced:
-- `ios-simulator-screenshot`, artifact ID `17505686973`, 671,272 bytes; expires 2026-12-29 02:58:01 UTC.
-- `ios-device-ipa-unsigned`, artifact ID `17505398941`, 781,136 bytes; expires 2026-12-29 02:59:28 UTC. The downloaded artifact ZIP and inner IPA both passed ZIP integrity checks. The IPA SHA-256 is `79fb312b7864207acc4dfc725e4c3b182acbc8ef136d247d04182536cf9e7639`; its portable `SHA256SUMS` entry matches. Independent inspection verified bundle ID `com.no1xo.SwiftUICloudDev`, minimum iOS `17.0`, iPhoneOS platform, arm64 Mach-O executable, bundled `PrivacyInfo.xcprivacy`, and absence of an embedded provisioning profile.
+- SwiftUI iOS 17+ application with a modular-monolith structure, domain/application boundaries, and centralized composition root.
+- OpenAI-compatible Chat Completions transport with SSE streaming, cancellation, bounded retries, normalized errors, and provider/model capability checks.
+- ChatRuntime request lifecycle and bounded sequential tool orchestration, including per-request deadlines, tool timeouts, call/round limits, duplicate-call prevention, and approval gates.
+- SQLite conversation persistence with transactions, WAL, migrations, integrity checks, and explicit recovery/restore behavior.
+- Versioned JSON archive import/export with bounded size, deterministic export, validation before mutation, and explicit replacement consent.
+- Keychain-backed credentials; persisted provider metadata stores credential references rather than raw API keys.
+- Optional user-configured HTTP JSON search, attachments, privacy controls, and bounded in-memory diagnostics.
 
-The diagnostics implementation is session-memory-only, not persistent JSONL storage: `DiagnosticLogStore` holds an allowlisted `DiagnosticEvent` collection in memory, capped at 200 entries and 256 KiB. JSONL is generated only on demand for sharing; no diagnostics file is written to persistent storage. The UI discloses that records are cleared when the app closes. Targeted tests cover session isolation, clear, JSONL export, and the 200-entry bound. This is temporary event logging, not crash reporting or complete automatic tracing.
+### Not implemented / deferred
 
-The application has foundational provider, credential, attachment, tool-contract, and search components, plus an initial ChatRuntime/composition-root implementation; the runtime is not yet production-complete. Full Stage 3 acceptance remains open. Real GGUF/MLX inference adapters, a complete conversation persistence/context manager, an MCP client, and a production-ready authenticated local server remain undelivered. P9 remains open for the remaining UI/accessibility/localization/privacy/legal acceptance work. Physical-device acceptance and iOS 27 runtime compatibility remain unverified until P11.
+- Native Gemini and Claude adapters.
+- On-device GGUF/llama.cpp or MLX inference.
+- MCP client.
+- Production-ready authenticated local/LAN API server.
+- StoreKit, paid licensing/activation, paid Apple signing, or App Store submission.
+- Physical-device and human acceptance before P11.
 
-### CI execution optimization (2026-12-22)
+### Current validation policy
 
-The dedicated iOS UI-test scheme now includes both the unit-test target and dashboard/privacy UI-test target. The macOS workflow runs them in one `xcodebuild test` invocation with parallel testing disabled, retaining the full unit/UI coverage and the existing static-analysis, privacy-manifest, Simulator launch, and screenshot-artifact gates. The default `SwiftUICloudDev` scheme remains unit-test-only so Linux isim CI does not acquire the UI-test target. This reduces duplicate Xcode test invocation/build orchestration; it does not reduce GitHub macOS runner queue time. Exact-commit correctness is verified by macOS/Xcode run `50957045786`, which passed the combined unit/dashboard/privacy test step. No runner-queue or wall-clock speedup is claimed.
+The PR #1 checks page is the authoritative, live record for the latest candidate. The PR runs the GitHub-hosted iOS CI, Linux Core CI, Linux iOS Compatibility CI (isim), supply-chain audit, and live OpenAI-compatible integration when relevant paths change. Push validation also covers `main` and the integration branch during the transition.
 
+A previous iOS CI baseline (run `52378775710`, commit `7b1723d`) passed static analysis, unit tests, and dashboard/chat UI tests but failed the settings-accessibility UI shard because a test asserted a navigation-bar element that is not exposed in that compact navigation layout. Its Release device build was terminated after 180 seconds without compiler output by the idle watchdog. PR #1 replaces the brittle navigation-bar assertion with destination-control checks and raises the Release build's inactivity threshold to 600 seconds while retaining the 12-minute step timeout.
 
-### Unsigned IPA verification and CI hardening (2026-12-22)
+Earlier Linux compatibility and supply-chain successes are retained as historical evidence only. They do not waive the requirement that every required workflow pass on the latest PR head before merge. No tests are skipped to satisfy the merge gate.
 
-Exact macOS/Xcode run `50957045786` on `c79dc63` completed successfully, including combined unit/dashboard/privacy UI tests, Simulator smoke, unsigned arm64 device build, IPA packaging, and artifact upload. Downloaded artifact `17505398941` (781,136 bytes; expires 2026-12-29 02:59:28 UTC) was independently inspected. The artifact ZIP and inner IPA both pass integrity checks. The IPA SHA-256 is `79fb312b7864207acc4dfc725e4c3b182acbc8ef136d247d04182536cf9e7639`; the bundled `SHA256SUMS` uses the portable relative filename and matches the IPA bytes. The app bundle has ID `com.no1xo.SwiftUICloudDev`, minimum iOS `17.0`, iPhoneOS platform, arm64 Mach-O executable, and `PrivacyInfo.xcprivacy`; no embedded provisioning profile is present. The device-build timeout and failure-diagnostics workflow steps are included in the successful run. Physical iPhone installation, real-world journeys, and iOS 27 runtime compatibility remain P11 validation, not completed acceptance.
-
-### Temporary in-app diagnostics (2026-12-22)
-
-Verified on exact branch commit `c79dc630f35d56ac6b2c7e0380b8837c9aa1346a` by macOS/Xcode CI run `50957045786`:
-- Dashboard route to a local diagnostics screen.
-- `DiagnosticLogStore` keeps only allowlisted event codes in session memory; the collection is capped at 200 entries and 256 KiB.
-- JSONL is generated on demand for system sharing. No diagnostics file is written to persistent storage, and the in-memory entries disappear when the app process ends.
-- Chat content, credentials, endpoint URLs, request/response bodies, arbitrary error strings, and full error descriptions are excluded by the closed event enum.
-- Targeted unit tests cover session isolation, clearing, JSONL export, and the 200-entry limit.
-- Scope limitation: this is temporary event logging, not crash reporting or complete automatic capture of every error. Physical-device behavior remains subject to P11.
-
-
-### Token-inspired workspace UI direction (2026-12-22)
-
-- Approved direction: adopt a cohesive workspace-oriented visual hierarchy inspired by Token while preserving the existing cloud-provider product scope, security approval flows, SQLite/Keychain architecture, and iOS 17 deployment target.
-- First bounded UI slice: chat history entry point, searchable local conversation list, current-conversation indication, and one-tap new conversation from the history sheet. Search is over existing persisted conversation titles; no pinning metadata or schema migration is introduced in this slice.
-- Acceptance: history sheet opens from chat, accessible search control is present, new-chat action remains available, persisted summaries load from the existing repository, and exact-commit macOS UI/unit CI passes.
-- Follow-on: adaptive iPhone/iPad workspace navigation, chat header/composer visual refinement, consistent provider/settings/privacy presentation, and accessibility/Dynamic Type review. No Token-only local inference, voice, Lens, or image-generation features are in scope.
+Physical-device acceptance, real-world journeys, App Store submission, penetration testing, and legal review are not claimed as complete. P11 remains the final physical-device and human-validation stage.
