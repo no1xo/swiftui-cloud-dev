@@ -45,10 +45,10 @@ class IdleWatchdogTests(unittest.TestCase):
 
     def test_cpu_activity_resets_inactivity_deadline(self) -> None:
         result = self.run_watchdog(
-            0.8,
+            1.6,
             (
                 'import time\n'
-                'deadline = time.monotonic() + 1.8\n'
+                'deadline = time.monotonic() + 2.8\n'
                 'value = 0\n'
                 'while time.monotonic() < deadline:\n'
                 '    value += 1\n'
