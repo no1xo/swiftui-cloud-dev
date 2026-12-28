@@ -121,39 +121,29 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
   ui-tests:
-    name: UI tests (${{ matrix.shard }})
+    name: UI tests
     runs-on: macos-26-intel
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - shard: dashboard-chat
-            tests: |
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardShowsWorkspaceSummary
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensChat
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testChatHistoryDrawerOpensAndShowsSearch
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testChatComposerExposesAccessibleNativeControls
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testStartingNewConversationClearsUnsentDraft
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testEmptyChatOffersDirectAccessToConnectionConfiguration
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationPanelExpandsAndCollapses
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensDiagnostics
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensProviderConnections
-          - shard: settings-accessibility
-            tests: |
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderScreenShowsConnectionSummary
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testDiagnosticsScreenShowsSummary
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensWebSearch
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensProviderManagement
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensWebSearchManagement
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testChatComposerRemainsAccessibleAtAccessibilityDynamicType
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationRemainsAccessibleAtAccessibilityDynamicType
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderConnectionFormRemainsAccessibleAtAccessibilityDynamicType
-              SwiftUICloudDevUITests/DashboardNavigationUITests/testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType
+    timeout-minutes: 55
     env:
-      UI_TESTS: ${{ matrix.tests }}
-      UI_SHARD: ${{ matrix.shard }}
+      UI_TESTS: |
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardShowsWorkspaceSummary
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensChat
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatHistoryDrawerOpensAndShowsSearch
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatComposerExposesAccessibleNativeControls
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testStartingNewConversationClearsUnsentDraft
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testEmptyChatOffersDirectAccessToConnectionConfiguration
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationPanelExpandsAndCollapses
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensDiagnostics
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensProviderConnections
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderScreenShowsConnectionSummary
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDiagnosticsScreenShowsSummary
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensWebSearch
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensProviderManagement
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensWebSearchManagement
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatComposerRemainsAccessibleAtAccessibilityDynamicType
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationRemainsAccessibleAtAccessibilityDynamicType
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderConnectionFormRemainsAccessibleAtAccessibilityDynamicType
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType
     steps:
       - name: Check out exact commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -167,33 +157,33 @@ jobs:
         run: |
           set -euo pipefail
           SIMULATOR_DEVICES="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices available)"
-          SIMULATOR_UDID="$(printf '%s\n' "$SIMULATOR_DEVICES" | awk -F '[()]' '/iPhone 17 Pro/ { print $2; exit }')"
+          SIMULATOR_UDID="$(printf '%s\\n' "$SIMULATOR_DEVICES" | awk -F '[()]' '/iPhone 17 Pro/ { print $2; exit }')"
           if [[ -z "$SIMULATOR_UDID" ]]; then
-            printf '%s\n' "$SIMULATOR_DEVICES"
+            printf '%s\\n' "$SIMULATOR_DEVICES"
             echo "Required iPhone 17 Pro simulator was not found in the pinned Xcode image."
             exit 1
           fi
           echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$SIMULATOR_UDID" || {
             CURRENT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices)"
-            printf '%s\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
+            printf '%s\\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
           }
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
       - name: Build UI test products
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           set -euo pipefail
-          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \
-            -project "$XCODE_PROJECT" \
-            -scheme "$UI_TEST_SCHEME" \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -parallel-testing-enabled NO \
-            -only-testing:SwiftUICloudDevUITests \
-            CODE_SIGNING_ALLOWED=YES \
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \\
+            -project "$XCODE_PROJECT" \\
+            -scheme "$UI_TEST_SCHEME" \\
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \\
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
+            -parallel-testing-enabled NO \\
+            -only-testing:SwiftUICloudDevUITests \\
+            CODE_SIGNING_ALLOWED=YES \\
             CODE_SIGN_IDENTITY=-
-      - name: Run UI test shard
-        timeout-minutes: 15
+      - name: Run complete UI test suite
+        timeout-minutes: 20
         shell: bash
         run: |
           set -euo pipefail
@@ -201,22 +191,21 @@ jobs:
           while IFS= read -r TEST_IDENTIFIER; do
             [[ -n "$TEST_IDENTIFIER" ]] && TEST_ARGS+=("-only-testing:$TEST_IDENTIFIER")
           done <<< "$UI_TESTS"
-          if [[ "${#TEST_ARGS[@]}" -eq 0 ]]; then
-            echo "UI test shard '$UI_SHARD' has no test identifiers."
+          if [[ "${#TEST_ARGS[@]}" -ne 18 ]]; then
+            echo "Expected 18 UI test identifiers; found ${#TEST_ARGS[@]}."
             exit 1
           fi
-          python3 .github/scripts/idle_watchdog.py -- xcodebuild test-without-building \
-            -project "$XCODE_PROJECT" \
-            -scheme "$UI_TEST_SCHEME" \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -parallel-testing-enabled NO \
-            "${TEST_ARGS[@]}" \
-            -resultBundlePath "$RUNNER_TEMP/SwiftUICloudDev-UI-$UI_SHARD.xcresult" \
-            CODE_SIGNING_ALLOWED=YES \
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild test-without-building \\
+            -project "$XCODE_PROJECT" \\
+            -scheme "$UI_TEST_SCHEME" \\
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \\
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
+            -parallel-testing-enabled NO \\
+            "${TEST_ARGS[@]}" \\
+            -resultBundlePath "$RUNNER_TEMP/SwiftUICloudDev-UI.xcresult" \\
+            CODE_SIGNING_ALLOWED=YES \\
             CODE_SIGN_IDENTITY=-
       - name: Install, launch and capture simulator smoke screenshot
-        if: matrix.shard == 'dashboard-chat'
         timeout-minutes: 6
         shell: bash
         run: |
@@ -227,13 +216,13 @@ jobs:
           [[ "$BUNDLE_ID" == "com.no1xo.SwiftUICloudDev" ]]
           python3 .github/scripts/idle_watchdog.py -- xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
           LAUNCH_OUTPUT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" "$BUNDLE_ID")"
-          printf '%s\n' "$LAUNCH_OUTPUT"
+          printf '%s\\n' "$LAUNCH_OUTPUT"
           [[ "$LAUNCH_OUTPUT" == *"$BUNDLE_ID:"* ]]
           SCREENSHOT_PATH="$RUNNER_TEMP/SwiftUICloudDev-Simulator.png"
           python3 .github/scripts/idle_watchdog.py -- xcrun simctl io "$SIMULATOR_UDID" screenshot "$SCREENSHOT_PATH"
           test -s "$SCREENSHOT_PATH"
       - name: Upload simulator screenshot
-        if: success() && matrix.shard == 'dashboard-chat'
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ios-simulator-screenshot
@@ -244,8 +233,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ios-ui-test-results-${{ matrix.shard }}
-          path: ${{ runner.temp }}/SwiftUICloudDev-UI-${{ matrix.shard }}.xcresult
+          name: ios-ui-test-results
+          path: ${{ runner.temp }}/SwiftUICloudDev-UI.xcresult
           if-no-files-found: ignore
           retention-days: 3
   device-build:
