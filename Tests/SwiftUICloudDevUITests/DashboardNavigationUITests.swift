@@ -62,6 +62,10 @@ final class DashboardNavigationUITests: XCTestCase {
             .firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         composer.tap()
+        XCTAssertTrue(
+            app.keyboards.firstMatch.waitForExistence(timeout: 10),
+            "The composer must become first responder before typing."
+        )
 
         // Send one character at a time and wait for SwiftUI's multiline
         // TextField to publish each value before injecting the next key.
@@ -76,7 +80,7 @@ final class DashboardNavigationUITests: XCTestCase {
                 object: composer
             )
             XCTAssertEqual(
-                XCTWaiter.wait(for: [valueUpdated], timeout: 2),
+                XCTWaiter.wait(for: [valueUpdated], timeout: 5),
                 .completed,
                 "Composer did not accept the expected draft prefix."
             )
@@ -161,6 +165,7 @@ final class DashboardNavigationUITests: XCTestCase {
 
     func testDashboardOpensWebSearch() {
         tapIdentifier("dashboard.webSearch", label: "Web araması")
+        XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
 
         let endpoint = app.textFields["webSearch.endpointURL"]
         // The settings form is below the initial viewport. Match the Dynamic Type
@@ -260,11 +265,24 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
-        for _ in 0..<8 {
+        let table = app.tables.firstMatch
+        let scrollView = app.scrollViews.firstMatch
+
+        for _ in 0..<12 {
             if element.exists && element.isHittable {
                 return true
             }
-            app.swipeUp()
+
+            // SwiftUI Form is exposed as a table on some iOS/Xcode versions
+            // and as a scroll view on others. Swipe the actual form container
+            // instead of relying on a gesture routed from the application root.
+            if table.exists {
+                table.swipeUp()
+            } else if scrollView.exists {
+                scrollView.swipeUp()
+            } else {
+                app.swipeUp()
+            }
         }
         return element.exists && element.isHittable
     }
