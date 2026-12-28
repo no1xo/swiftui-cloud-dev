@@ -72,32 +72,43 @@ Acceptance:
 
 ## Stage 3 — Chat Runtime and lifecycle
 
-Status: in progress. A first bounded runtime foundation exists, including one active request per conversation, streamed text/usage/completion events, task cancellation propagation, persistence of terminal assistant output, and fail-closed handling of tool calls. Deadlines, bounded retry, normalized provider failures, complete tool approval/execution continuation, and cancellation/timeout conformance tests remain open; do not treat this stage as complete.
+Status: the core runtime implementation is present; stage acceptance remains open until all listed conformance and integration evidence is reviewed on the current PR head.
+
+Implemented runtime behavior:
+- One active inference request per conversation, typed streaming events, task cancellation, and persistence of terminal assistant output.
+- Default 120-second request deadline and at most one retry for transient failures before the first streamed event; no automatic retry after streaming begins.
+- Normalized provider failures and fail-closed handling for unsupported capabilities.
+- Tool execution is sequential and bounded: 15-second per-tool timeout, at most four tool rounds, 16 calls per request, eight calls per model response, and duplicate-call fingerprint prevention.
+- Explicit approval gates for externally visible or destructive tool operations.
 
 Tasks:
-- Implement one active request lifecycle per conversation.
-- Streaming, cancellation propagation, deadlines, bounded retry policy, and error normalization.
-- Integrate provider tool-call normalization with bounded sequential tool execution.
-- Add loop/call-count/depth/output limits and approval gates.
+- Maintain one active request lifecycle per conversation.
+- Preserve cancellation propagation across model and tool operations.
+- Close any remaining timeout, malformed provider/tool response, and UI-responsiveness acceptance gaps with focused tests.
+- Keep tool continuation bounded and sequential.
 
 Acceptance:
 - End-to-end mock conversation test including tool call and assistant continuation.
 - Cancellation stops model and tool operations.
 - Timeout and malformed provider/tool response tests pass.
 - UI remains responsive under streaming.
+- CI and tests must validate the exact candidate commit; implementation presence alone does not close the stage.
 
 ## Stage 4 — Conversation persistence and context manager
 
-Current implementation evidence (acceptance still open):
-- File-backed archive persistence uses schema version 1, bounded archive size, validation-before-mutation, deterministic export, explicit import replacement consent, and atomic primary writes.
-- Explicit last-known-good backup recovery is implemented; recovery validates the backup before replacing the primary archive and is never automatic.
-- Targeted tests cover round-trip transfer, overwrite protection, invalid-import isolation, explicit replacement, backup recovery, and invalid-backup rejection.
-- A regression test now exercises backup-rotation write failure and asserts that both the primary archive and repository state remain unchanged. CI validation for this latest test commit is pending.
+Status: SQLite is the implemented conversation persistence backend. Stage acceptance remains open until migration, interrupted-write, recovery, deletion, and archive-transfer criteria are reviewed against current tests and CI evidence.
+
+Current implementation evidence:
+- SQLite repository uses WAL, FULL synchronous durability, transactions, schema migrations, integrity checks, and controlled recovery/restore behavior.
+- Conversation data and attachment metadata are persisted through the repository boundary; credentials remain in Keychain and are not stored in conversation records.
+- Versioned JSON archive import/export is deterministic and bounded (64 MiB); imports are validated before mutation and replacement requires explicit consent.
+- Recovery is explicit rather than automatic; a backup is validated before it can replace the primary store.
+- Focused tests cover repository operations, migrations, integrity/recovery paths, archive round-trips, overwrite protection, invalid-import isolation, and write-failure behavior.
 
 Tasks:
-- Prototype SwiftData against system SQLite API using real migration/export/recovery cases.
-- Select and document persistence backend based on test results, not preference.
-- Implement versioned schema, transactions, migration, deletion, export/import, and context budgeting.
+- Maintain SQLite as the selected persistence backend; do not reopen backend selection without new evidence and approval.
+- Close any remaining migration, interrupted-write, deletion, context-budgeting, and recovery acceptance gaps.
+- Keep archive schema compatibility and repository migration behavior covered by regression tests.
 
 Acceptance:
 - Migration tests across supported schema versions.

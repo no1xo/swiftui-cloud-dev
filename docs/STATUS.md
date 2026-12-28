@@ -1,43 +1,48 @@
 # STATUS
 
-Snapshot: 2026-12-22
-Active branch: `scaffold/ios-app`
-Verified HEAD: `c79dc630f35d56ac6b2c7e0380b8837c9aa1346a`
+Snapshot: 2026-12-29
+Default branch: `main`
+Integration PR: [#1 — scaffold/ios-app → main](https://github.com/no1xo/swiftui-cloud-dev/pull/1)
+Current candidate: the latest PR #1 head SHA (treat the PR head, not an earlier branch commit, as authoritative).
 
-## Exact-commit verification
-- Linux iOS Compatibility CI (isim): run `50957045752` — SUCCESS (GitHub-hosted).
-- macOS/Xcode iOS CI: run `50957045786` — SUCCESS (GitHub-hosted).
-- macOS run passed static analysis, combined unit/dashboard/privacy UI tests, PrivacyInfo validation, Simulator install/launch, screenshot upload, unsigned arm64 device build, IPA packaging, and artifact upload.
-- Linux run passed XcodeGen/project generation, iOS app build, and targeted XCTest. This is not physical-device acceptance.
-- Simulator screenshot artifact: `17505686973`; unsigned IPA artifact: `17505398941` (both short-lived; check expiry before retrieval).
-- IPA SHA-256: `79fb312b7864207acc4dfc725e4c3b182acbc8ef136d247d04182536cf9e7639`. Bundle ID `com.no1xo.SwiftUICloudDev`; minimum iOS 17.0; iPhoneOS arm64; PrivacyInfo present; no embedded provisioning profile.
+## Merge gate
 
-## Roadmap state
-| Stage | State |
-|---|---|
-| 0 Architecture/dependency baseline | Completed |
-| 1 Build and supply chain | CI/SBOM/scanning verified; hosted-runner, simulator-matrix, and legal-review limitations remain open |
-| 2 Domain/application contracts | Acceptance gate completed |
-| 3 Chat Runtime/lifecycle | In progress; deadlines, bounded retry, normalized failures, complete tool continuation and cancellation/timeout tests remain |
-| 4 Persistence/context manager | Implemented evidence exists; stage acceptance remains open |
-| 5 Inference backends | Partial remote foundation; local GGUF/MLX not implemented |
-| 6 Resource/device lifecycle | Partial; physical-device acceptance deferred |
-| 7 Tools/MCP/search | HTTP JSON search implemented; MCP remains outstanding |
-| 8 Local/LAN server | Not implemented; gated by security requirements |
-| 9 UI/privacy/release hardening | In progress; unsigned IPA and automated UI/Simulator gates verified; legal and remaining acceptance work open |
-| P11 final validation | Deferred: physical-device installation and real-world journeys |
+- The user explicitly authorized promotion of `scaffold/ios-app` into `main`.
+- Merge only when every current-head GitHub-hosted PR validation workflow is green.
+- No unit, UI, static-analysis, device-build, Linux compatibility, integration, or supply-chain check may be skipped to force a merge.
+- Physical-device and human acceptance remain deferred to P11; automated Simulator and CI evidence must not be described as physical-device validation.
 
-## Verified implementation notes
-- Temporary diagnostics are session-memory-only, allowlisted, capped at 200 entries / 256 KiB, and exported as JSONL only on demand. They are not crash reporting or full automatic tracing.
-- No App Store submission, StoreKit, paid signing, or licensing flow is authorized.
-- Current roadmap and this snapshot supersede stale phase labels or CI claims in the historical handoff.
+## Current implementation
 
-## Unapproved observations (not implementation authorization)
-The static engineering report identifies potential defects involving HEIC image selection, total-request timeout semantics, draft/attachment restoration after failed send, corrupt connection-list decoding, and main-actor attachment reads. Each must be reproduced by a failing focused test and mapped to an authorized roadmap item before any fix. Do not silently turn these observations into new scope.
+- SwiftUI iOS 17+ application with a modular-monolith structure and a centralized composition root.
+- OpenAI-compatible Chat Completions adapter with SSE streaming, bounded request lifecycle, cancellation, normalized errors, and provider/model capability checks.
+- ChatRuntime enforces one active request per conversation, a 120-second request deadline, at most one transient retry before the first streamed event, a 15-second tool timeout, bounded tool rounds/call counts, duplicate-call prevention, and terminal response persistence.
+- SQLite conversation persistence uses transactions, WAL, migrations, integrity checks, and explicit recovery/restore behavior. Versioned archive import/export is bounded and validated before mutation.
+- Keychain-backed credential storage; provider metadata stores credential references rather than raw API keys.
+- Optional user-configured HTTP JSON search and bounded tool calling with approval gates.
+- Attachments, privacy controls, and bounded in-memory diagnostics are implemented.
 
-## Governance blockers
-- `main` strategy and `swift.yml` workflow changes are outside current authorization. Do not merge branches, modify `main`, or change CI policy/workflows based on the report alone.
-- The report's suggestion to remove `docs/**` from iOS CI and consolidate/restructure CI jobs is not authorized. Preserve the existing workflow.
+## Explicitly not implemented / out of scope
 
-## Log (last 5 only: date | SHA | item | run IDs | result)
-| 2026-12-22 | `c79dc630f35d56ac6b2c7e0380b8837c9aa1346a` | Dashboard accessibility assertion | `50957045752`, `50957045786` | SUCCESS |
+- Native Gemini or Claude adapters.
+- On-device GGUF/llama.cpp or MLX inference runtime.
+- MCP client.
+- Production-ready local/LAN API server.
+- StoreKit, paid licensing/activation, paid Apple signing, or App Store submission.
+- Physical-device acceptance before P11.
+
+## CI evidence and interpretation
+
+- The latest pre-fix iOS CI baseline was run `52378775710` on commit `7b1723d`: static analysis, unit tests, and dashboard/chat UI tests passed; the settings-accessibility UI shard failed on a navigation-bar assertion, and the unsigned Release device build was terminated after 180 seconds without compiler output by the idle watchdog.
+- PR #1 corrects the UI test to assert destination controls and raises only the Release build's inactivity threshold to 600 seconds while retaining the 12-minute step timeout.
+- Linux iOS Compatibility CI run `52388493503` completed successfully on the application/test source after the UI-test correction.
+- Supply-chain/SBOM audit run `52388635705` completed successfully on PR #1's initial candidate head.
+- The PR #1 checks page is the source of truth for validation after subsequent commits. The merge gate is not satisfied until all checks on its latest head are green.
+
+## Repository governance
+
+- `main` is the canonical default branch.
+- Pull requests to `main` run the iOS, Linux core, Linux iOS compatibility, live OpenAI-compatible integration (when relevant paths change), and supply-chain workflows.
+- Push workflows also cover `main` and the integration branch during the transition.
+- Proprietary All Rights Reserved license is present at the repository root. Third-party materials remain subject to their own licenses.
+- Keep this status, roadmap, handoff, commit history, and CI evidence synchronized. Do not claim a phase is complete without exact-commit evidence.

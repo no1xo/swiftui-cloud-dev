@@ -3,7 +3,16 @@ name: Linux iOS Compatibility CI (isim)
 on:
   push:
     branches:
+      - main
       - scaffold/ios-app
+    paths:
+      - "App/**"
+      - "Tests/**"
+      - "project.yml"
+      - ".github/workflows/linux-ios-compat-ci.yml"
+  pull_request:
+    branches:
+      - main
     paths:
       - "App/**"
       - "Tests/**"

@@ -2,6 +2,7 @@ name: iOS CI
 on:
   push:
     branches:
+      - main
       - scaffold/ios-app
     paths:
       - "App/**"

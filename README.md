@@ -5,7 +5,7 @@ SwiftUI iOS (17+) chat app for user-configured OpenAI-compatible providers.
 **Working now:** streaming chat, Keychain credentials, local conversation history, attachments, optional HTTP JSON web search, privacy controls, and temporary in-memory diagnostics.
 **Not implemented:** local GGUF/MLX inference, native Gemini/Claude integrations, MCP client, production-ready LAN API server. Physical-device acceptance is deferred to P11. The project is not App Store release-ready.
 
-Active development branch: `scaffold/ios-app`. The `main` branch is not the application development baseline.
+Canonical repository branch: `main`. Submit application changes through focused feature branches and pull requests; `scaffold/ios-app` is an integration/source branch, not the permanent development baseline.
 
 ## Build
 - macOS: `xcodegen generate --spec project.yml`, then build/test with Xcode.

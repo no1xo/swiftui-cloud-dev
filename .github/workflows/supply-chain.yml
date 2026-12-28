@@ -3,6 +3,7 @@ name: Supply Chain Security
 on:
   push:
     branches:
+      - main
       - scaffold/ios-app
     paths:
       - "project.yml"
