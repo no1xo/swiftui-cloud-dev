@@ -260,7 +260,7 @@ jobs:
           DERIVED_DATA="$RUNNER_TEMP/DeviceDerivedData"
           DEVICE_PRODUCTS="$DERIVED_DATA/Build/Products/Release-iphoneos"
           BUILD_LOG="$RUNNER_TEMP/ios-device-build.log"
-          python3 .github/scripts/idle_watchdog.py -- xcodebuild build \
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build \
             -project "$XCODE_PROJECT" \
             -scheme SwiftUICloudDev \
             -configuration Release \
