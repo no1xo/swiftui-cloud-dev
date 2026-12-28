@@ -614,6 +614,8 @@ struct ChatView: View {
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("Mesajınızı yazın…", text: $draft, axis: .vertical)
                     .focused($isComposerFocused)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled(true)
                     .textFieldStyle(.plain)
                     .lineLimit(1...6)
                     .padding(.horizontal, 14)
