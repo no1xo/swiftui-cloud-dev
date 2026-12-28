@@ -166,15 +166,21 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        let link = app.buttons["dashboard.webSearch"]
-        XCTAssertTrue(scrollUntilHittable(link))
+        var visibleLink = app.buttons["dashboard.webSearch"]
+        XCTAssertTrue(scrollUntilHittable(visibleLink))
 
-        // isHittable can become true while a List row is only partly exposed.
-        // Move it fully into the viewport before synthesizing the tap.
-        app.swipeUp()
-        let visibleLink = app.buttons["dashboard.webSearch"]
-        XCTAssertTrue(visibleLink.waitForExistence(timeout: 5))
-        XCTAssertTrue(visibleLink.isHittable)
+        // XCTest's isHittable is true when only part of a List row is exposed.
+        // Scroll until the entire hit target is inside the app window.
+        var fullyVisible = false
+        for _ in 0..<4 {
+            if app.frame.contains(visibleLink.frame) {
+                fullyVisible = true
+                break
+            }
+            app.swipeUp()
+            visibleLink = app.buttons["dashboard.webSearch"]
+        }
+        XCTAssertTrue(fullyVisible, "Web search dashboard row never became fully visible.")
         visibleLink.tap()
 
         XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
