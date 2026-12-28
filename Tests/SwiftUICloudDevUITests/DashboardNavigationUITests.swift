@@ -74,7 +74,7 @@ final class DashboardNavigationUITests: XCTestCase {
         var enteredDraft = ""
         for character in expectedDraft {
             let key = keyboard.keys[String(character)]
-            XCTAssertTrue(key.waitForExistence(timeout: 5), "Missing keyboard key: \\(character)")
+            XCTAssertTrue(key.waitForExistence(timeout: 5), "Missing keyboard key: \(character)")
             key.tap()
             enteredDraft.append(character)
             let valueUpdated = XCTNSPredicateExpectation(
