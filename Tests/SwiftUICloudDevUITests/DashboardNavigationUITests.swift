@@ -67,14 +67,16 @@ final class DashboardNavigationUITests: XCTestCase {
             "The composer must become first responder before typing."
         )
 
-        // Send one character at a time and wait for SwiftUI's multiline
-        // TextField to publish each value before injecting the next key.
-        // A single bulk typeText call intermittently loses keystrokes on CI.
-        let expectedDraft = "unsent draft"
+        // Tap actual simulator keyboard keys rather than using typeText, whose
+        // synthesized text events can be dropped by the multiline composer.
+        let keyboard = app.keyboards.firstMatch
+        let expectedDraft = "unsentdraft"
         var enteredDraft = ""
         for character in expectedDraft {
+            let key = keyboard.keys[String(character)]
+            XCTAssertTrue(key.waitForExistence(timeout: 5), "Missing keyboard key: \\(character)")
+            key.tap()
             enteredDraft.append(character)
-            composer.typeText(String(character))
             let valueUpdated = XCTNSPredicateExpectation(
                 predicate: NSPredicate(format: "value == %@", enteredDraft),
                 object: composer
@@ -82,7 +84,7 @@ final class DashboardNavigationUITests: XCTestCase {
             XCTAssertEqual(
                 XCTWaiter.wait(for: [valueUpdated], timeout: 5),
                 .completed,
-                "Composer did not accept the expected draft prefix."
+                "Composer did not publish the expected draft prefix."
             )
         }
 
