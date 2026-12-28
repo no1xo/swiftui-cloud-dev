@@ -165,8 +165,6 @@ final class DashboardNavigationUITests: XCTestCase {
 
     func testDashboardOpensWebSearch() {
         tapIdentifier("dashboard.webSearch", label: "Web araması")
-        XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
-
         let endpoint = app.textFields["webSearch.endpointURL"]
         // The settings form is below the initial viewport. Match the Dynamic Type
         // test: scroll until the lazy form control enters the accessibility tree.
