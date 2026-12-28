@@ -41,7 +41,19 @@ class IdleWatchdogTests(unittest.TestCase):
     def test_terminates_command_after_inactivity(self) -> None:
         result = self.run_watchdog(0.5, "import time; time.sleep(5)")
         self.assertEqual(result.returncode, 124)
-        self.assertIn("no output for 0.5s", result.stdout)
+        self.assertIn("no output or process-group activity for 0.5s", result.stdout)
+
+    def test_cpu_activity_resets_inactivity_deadline(self) -> None:
+        result = self.run_watchdog(
+            0.8,
+            (
+                'import time; deadline = time.monotonic() + 1.8; value = 0; '
+                'while time.monotonic() < deadline: value += 1; '
+                'print("cpu-work-complete", flush=True)'
+            ),
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("cpu-work-complete", result.stdout)
 
     def test_output_resets_inactivity_deadline(self) -> None:
         result = self.run_watchdog(
