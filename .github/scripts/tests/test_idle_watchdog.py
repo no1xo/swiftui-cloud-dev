@@ -47,9 +47,12 @@ class IdleWatchdogTests(unittest.TestCase):
         result = self.run_watchdog(
             0.8,
             (
-                'import time; deadline = time.monotonic() + 1.8; value = 0; '
-                'while time.monotonic() < deadline: value += 1; '
-                'print("cpu-work-complete", flush=True)'
+                'import time\n'
+                'deadline = time.monotonic() + 1.8\n'
+                'value = 0\n'
+                'while time.monotonic() < deadline:\n'
+                '    value += 1\n'
+                'print("cpu-work-complete", flush=True)\n'
             ),
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
