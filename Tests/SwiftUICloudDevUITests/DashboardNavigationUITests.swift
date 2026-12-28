@@ -164,10 +164,19 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        tapIdentifier("dashboard.webSearch", label: "Web araması")
+        let link = app.buttons["dashboard.webSearch"]
+        XCTAssertTrue(scrollUntilHittable(link))
+
+        // isHittable can become true while a List row is only partly exposed.
+        // Move it fully into the viewport before synthesizing the tap.
+        app.swipeUp()
+        let visibleLink = app.buttons["dashboard.webSearch"]
+        XCTAssertTrue(visibleLink.waitForExistence(timeout: 5))
+        XCTAssertTrue(visibleLink.isHittable)
+        visibleLink.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
         let endpoint = app.textFields["webSearch.endpointURL"]
-        // The settings form is below the initial viewport. Match the Dynamic Type
-        // test: scroll until the lazy form control enters the accessibility tree.
         XCTAssertTrue(scrollUntilHittable(endpoint))
         XCTAssertTrue(scrollUntilHittable(app.switches["webSearch.enabled"]))
     }
