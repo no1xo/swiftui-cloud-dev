@@ -1,3 +1,16 @@
+## 2026-12-28 — P9 web-search settings UI visibility synchronization
+
+- Re-read the only living handoff at `docs/archive/AI_HANDOFF.md`; root `docs/AI_HANDOFF.md` is absent. Branch HEAD before this objective: `05062a013b95641a5cac11b202e520c050b5c028`.
+- Exact-commit CI for `05062a0`: iOS CI run `51999047969` failed; Linux iOS Compatibility / isim run `51999048015` passed. No Supply Chain Security run was returned for this SHA.
+- iOS job evidence: Unit tests `160774691030`, static analysis `160774690860`, and release device build/unsigned IPA `160774690891` passed. UI settings-accessibility job `160774690543` failed only `testDashboardOpensWebSearch`; log shows the dashboard button tap succeeded, but `webSearch.endpointURL` was not yet present in the accessibility tree while still below the initial viewport. The same job's Dynamic Type test passed by using the existing `scrollUntilHittable` helper, which scrolls until lazy form controls become discoverable and hittable.
+- Independent dashboard-chat job `160774690920` failed `testStartingNewConversationClearsUnsentDraft`: the first-character value predicate timed out. It is intentionally outside this bounded objective and remains a separate P9 item.
+- Active objective: make `testDashboardOpensWebSearch` use the already-existing `scrollUntilHittable(endpoint)` path without first requiring `waitForExistence`, which cannot succeed for a lazy off-screen form control. Keep the dashboard route tap and enabled-switch hittability assertion. No app runtime behavior, accessibility contract, architecture, workflow, or dependency changes.
+- Changed code path: `Tests/SwiftUICloudDevUITests/DashboardNavigationUITests.swift`. Handoff path: `docs/archive/AI_HANDOFF.md`. Targeted acceptance: exact-final-commit macOS/Xcode settings-accessibility shard passes; inspect dashboard-chat, unit, static-analysis, release/IPA, isim, and Supply Chain results. Do not mark P9 verified while any required gate fails or is absent.
+- Runner evidence: workflow `.github/workflows/ios-ci.yml` selects GitHub-hosted `macos-26-intel`; Linux compatibility uses the existing GitHub-hosted Ubuntu runner. Official GitHub runner documentation checked 2026-12-28 lists `macos-26-intel` and `ubuntu-26.04` as standard hosted runner labels: https://docs.github.com/en/actions/reference/runners/github-hosted-runners. No self-hosted, local, or paid runner used.
+- Implementation object commit: SHA recorded in the immediately preceding parent commit of the final branch commit; final branch commit contains this handoff record. Status: `IMPLEMENTED — AWAITING VERIFICATION` pending exact-final-commit CI.
+- Preserve historical failures `51999047969`, `51841065667`, and the independent composer UI failure. No historical run is relabeled.
+- Authorization: autonomous roadmap authorization for P9 UI automation acceptance; one bounded test synchronization correction.
+
 ## 2026-12-26 — P9 web-search destination assertion correction
 
 - Re-read the sole living handoff at `docs/archive/AI_HANDOFF.md`; root `docs/AI_HANDOFF.md` is absent on `scaffold/ios-app`. Branch HEAD before this objective: `f7a48227d2fb06a3a2b3cc8d4777046359258115`.
