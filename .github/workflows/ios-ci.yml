@@ -35,6 +35,13 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Test CI inactivity watchdog on macOS
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s .github/scripts/tests -p 'test_*.py' -v
+
       - name: Prepare pinned Xcode toolchain and project
         run: bash .github/scripts/ios_ci_bootstrap.sh
       - name: Analyze iOS app without booting a simulator
