@@ -175,7 +175,7 @@ final class DashboardNavigationUITests: XCTestCase {
         let visibleLink = app.buttons["dashboard.webSearch"]
         XCTAssertTrue(visibleLink.waitForExistence(timeout: 5))
         XCTAssertTrue(visibleLink.isHittable)
-        visibleLink.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        visibleLink.tap()
 
         XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
         let endpoint = app.textFields["webSearch.endpointURL"]
