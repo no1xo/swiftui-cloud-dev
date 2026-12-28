@@ -224,6 +224,7 @@ jobs:
           ARCHIVE="isim-${VERSION}-linux-x86_64.tar.gz"
           EXPECTED_SHA256="d8c53a24daa9eddbad0bc8e51efe93d3854c9f2d868f3d7f452102aa34746520"
           curl --fail --location --silent --show-error \
+            --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 60 \
             "https://github.com/kolabs-dev/isim/releases/download/v${VERSION}/${ARCHIVE}" \
             --output "$RUNNER_TEMP/${ARCHIVE}"
           echo "${EXPECTED_SHA256}  $RUNNER_TEMP/${ARCHIVE}" | sha256sum --check
@@ -256,6 +257,7 @@ jobs:
           set -euo pipefail
           TOOLCHAIN_DIR="$RUNNER_TEMP/isim-swift-6.2.4"
           curl --fail --location --silent --show-error \
+            --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 60 \
             "https://raw.githubusercontent.com/kolabs-dev/isim/v0.36.0/isim/ci/swift-toolchain.sh" \
             --output "$RUNNER_TEMP/isim-swift-toolchain.sh"
           bash "$RUNNER_TEMP/isim-swift-toolchain.sh" "$TOOLCHAIN_DIR"

@@ -12,7 +12,8 @@ XCODEGEN_SHA256="85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63
 ARCHIVE="$RUNNER_TEMP/xcodegen.zip"
 UNPACK_DIR="$RUNNER_TEMP/xcodegen-unpacked"
 INSTALL_DIR="$RUNNER_TEMP/xcodegen-bin"
-python3 .github/scripts/idle_watchdog.py -- curl --fail --location --silent --show-error \
+python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- curl --fail --location --silent --show-error \
+  --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 60 \
   "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip" \
   --output "$ARCHIVE"
 echo "${XCODEGEN_SHA256}  ${ARCHIVE}" | shasum --algorithm 256 --check
