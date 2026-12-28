@@ -111,6 +111,7 @@ jobs:
           LOCK_DIR="$RUNNER_TEMP/supply-chain-lockfiles"
           mkdir -p "$LOCK_DIR/xcodegen"
           curl --fail --location --silent --show-error \
+            --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 60 \
             "https://raw.githubusercontent.com/yonaskolb/XcodeGen/9a5e725b6f576216344d5d8f90e3ecab26672501/Package.resolved" \
             --output "$LOCK_DIR/xcodegen/Package.resolved"
           test -s "$LOCK_DIR/xcodegen/Package.resolved"
