@@ -157,30 +157,30 @@ jobs:
         run: |
           set -euo pipefail
           SIMULATOR_DEVICES="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices available)"
-          SIMULATOR_UDID="$(printf '%s\\n' "$SIMULATOR_DEVICES" | awk -F '[()]' '/iPhone 17 Pro/ { print $2; exit }')"
+          SIMULATOR_UDID="$(printf '%s\n' "$SIMULATOR_DEVICES" | awk -F '[()]' '/iPhone 17 Pro/ { print $2; exit }')"
           if [[ -z "$SIMULATOR_UDID" ]]; then
-            printf '%s\\n' "$SIMULATOR_DEVICES"
+            printf '%s\n' "$SIMULATOR_DEVICES"
             echo "Required iPhone 17 Pro simulator was not found in the pinned Xcode image."
             exit 1
           fi
           echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$SIMULATOR_UDID" || {
             CURRENT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices)"
-            printf '%s\\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
+            printf '%s\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
           }
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
       - name: Build UI test products
         timeout-minutes: 20
         run: |
           set -euo pipefail
-          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \\
-            -project "$XCODE_PROJECT" \\
-            -scheme "$UI_TEST_SCHEME" \\
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \\
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
-            -parallel-testing-enabled NO \\
-            -only-testing:SwiftUICloudDevUITests \\
-            CODE_SIGNING_ALLOWED=YES \\
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \
+            -project "$XCODE_PROJECT" \
+            -scheme "$UI_TEST_SCHEME" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            -only-testing:SwiftUICloudDevUITests \
+            CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
       - name: Run complete UI test suite
         timeout-minutes: 20
@@ -195,15 +195,15 @@ jobs:
             echo "Expected 18 UI test identifiers; found ${#TEST_ARGS[@]}."
             exit 1
           fi
-          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild test-without-building \\
-            -project "$XCODE_PROJECT" \\
-            -scheme "$UI_TEST_SCHEME" \\
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \\
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
-            -parallel-testing-enabled NO \\
-            "${TEST_ARGS[@]}" \\
-            -resultBundlePath "$RUNNER_TEMP/SwiftUICloudDev-UI.xcresult" \\
-            CODE_SIGNING_ALLOWED=YES \\
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild test-without-building \
+            -project "$XCODE_PROJECT" \
+            -scheme "$UI_TEST_SCHEME" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            "${TEST_ARGS[@]}" \
+            -resultBundlePath "$RUNNER_TEMP/SwiftUICloudDev-UI.xcresult" \
+            CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
       - name: Install, launch and capture simulator smoke screenshot
         timeout-minutes: 6
@@ -216,7 +216,7 @@ jobs:
           [[ "$BUNDLE_ID" == "com.no1xo.SwiftUICloudDev" ]]
           python3 .github/scripts/idle_watchdog.py -- xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
           LAUNCH_OUTPUT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" "$BUNDLE_ID")"
-          printf '%s\\n' "$LAUNCH_OUTPUT"
+          printf '%s\n' "$LAUNCH_OUTPUT"
           [[ "$LAUNCH_OUTPUT" == *"$BUNDLE_ID:"* ]]
           SCREENSHOT_PATH="$RUNNER_TEMP/SwiftUICloudDev-Simulator.png"
           python3 .github/scripts/idle_watchdog.py -- xcrun simctl io "$SIMULATOR_UDID" screenshot "$SCREENSHOT_PATH"
