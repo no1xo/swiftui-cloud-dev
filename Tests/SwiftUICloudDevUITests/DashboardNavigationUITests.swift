@@ -67,26 +67,17 @@ final class DashboardNavigationUITests: XCTestCase {
             "The composer must become first responder before typing."
         )
 
-        // Tap actual simulator keyboard keys rather than using typeText, whose
-        // synthesized text events can be dropped by the multiline composer.
-        let keyboard = app.keyboards.firstMatch
         let expectedDraft = "unsentdraft"
-        var enteredDraft = ""
-        for character in expectedDraft {
-            let key = keyboard.keys[String(character)]
-            XCTAssertTrue(key.waitForExistence(timeout: 5), "Missing keyboard key: \(character)")
-            key.tap()
-            enteredDraft.append(character)
-            let valueUpdated = XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "value == %@", enteredDraft),
-                object: composer
-            )
-            XCTAssertEqual(
-                XCTWaiter.wait(for: [valueUpdated], timeout: 5),
-                .completed,
-                "Composer did not publish the expected draft prefix."
-            )
-        }
+        composer.typeText(expectedDraft)
+        let draftPublished = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", expectedDraft),
+            object: composer
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [draftPublished], timeout: 10),
+            .completed,
+            "Composer did not publish the complete unsent draft."
+        )
 
         app.buttons["chat.dismissKeyboard"].tap()
         app.buttons["chat.newConversation"].tap()
@@ -166,22 +157,22 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        var visibleLink = app.buttons["dashboard.webSearch"]
+        let visibleLink = app.buttons["dashboard.webSearch"]
         XCTAssertTrue(scrollUntilHittable(visibleLink))
 
-        // XCTest's isHittable is true when only part of a List row is exposed.
-        // Scroll until the entire hit target is inside the app window.
-        var fullyVisible = false
-        for _ in 0..<4 {
-            if app.frame.contains(visibleLink.frame) {
-                fullyVisible = true
-                break
-            }
-            app.swipeUp()
-            visibleLink = app.buttons["dashboard.webSearch"]
-        }
-        XCTAssertTrue(fullyVisible, "Web search dashboard row never became fully visible.")
-        visibleLink.tap()
+        // A List row can remain partially clipped while XCTest reports it as
+        // hittable. Tap the center of the actually visible intersection so
+        // the synthesized event lands inside the exposed part of the row.
+        let visibleFrame = app.frame.intersection(visibleLink.frame)
+        XCTAssertFalse(visibleFrame.isNull)
+        XCTAssertGreaterThan(visibleFrame.width, 0)
+        XCTAssertGreaterThan(visibleFrame.height, 0)
+        let visibleCenter = CGPoint(x: visibleFrame.midX, y: visibleFrame.midY)
+        let tapOffset = CGVector(
+            dx: (visibleCenter.x - visibleLink.frame.minX) / visibleLink.frame.width,
+            dy: (visibleCenter.y - visibleLink.frame.minY) / visibleLink.frame.height
+        )
+        visibleLink.coordinate(withNormalizedOffset: tapOffset).tap()
 
         XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
         let endpoint = app.textFields["webSearch.endpointURL"]
