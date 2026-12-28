@@ -623,6 +623,7 @@ struct ChatView: View {
                     .disabled(isSending || pendingCloudSend != nil)
                     .accessibilityLabel("Mesaj")
                     .accessibilityHint("Bulut sağlayıcısına göndermek için mesajınızı yazın.")
+                    .accessibilityValue(Text(draft))
                     .accessibilityIdentifier("chat.messageComposer")
 
                 if isSending {
