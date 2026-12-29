@@ -46,9 +46,14 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testChatComposerExposesAccessibleNativeControls() {
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+        // The detail content is the stable destination signal on compact
+        // NavigationSplitView layouts; the navigation bar may be absent.
+        tapIdentifier("dashboard.chat", label: "Sohbet")
 
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "chat.messageComposer").firstMatch.waitForExistence(timeout: 5))
+        let composer = app.descendants(matching: .any)
+            .matching(identifier: "chat.messageComposer")
+            .firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["chat.sendMessage"].exists)
         XCTAssertTrue(app.buttons["chat.archiveMenu"].exists)
         XCTAssertTrue(app.buttons["chat.newConversation"].exists)
@@ -163,8 +168,12 @@ final class DashboardNavigationUITests: XCTestCase {
 
         let endpoint = app.textFields["webSearch.endpointURL"]
         XCTAssertTrue(
-            scrollUntilHittable(endpoint),
+            endpoint.waitForExistence(timeout: 5),
             "The Web Search destination must expose its unique endpoint field."
+        )
+        XCTAssertTrue(
+            scrollUntilHittable(endpoint),
+            "The Web Search endpoint field must be reachable in its own form."
         )
 
         let enabled = app.descendants(matching: .any)
@@ -267,21 +276,26 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
-        let table = app.tables.firstMatch
-        let scrollView = app.scrollViews.firstMatch
+        // NavigationSplitView can expose its sidebar as the first table. Scope
+        // scrolling to the container that actually owns the target control.
+        let targetType = element.elementType
+        let targetIdentifier = element.identifier
+        let containingTable = app.tables
+            .containing(targetType, identifier: targetIdentifier)
+            .firstMatch
+        let containingScrollView = app.scrollViews
+            .containing(targetType, identifier: targetIdentifier)
+            .firstMatch
 
         for _ in 0..<12 {
             if element.exists && element.isHittable {
                 return true
             }
 
-            // SwiftUI Form is exposed as a table on some iOS/Xcode versions
-            // and as a scroll view on others. Swipe the actual form container
-            // instead of relying on a gesture routed from the application root.
-            if table.exists {
-                table.swipeUp()
-            } else if scrollView.exists {
-                scrollView.swipeUp()
+            if containingTable.exists {
+                containingTable.swipeUp()
+            } else if containingScrollView.exists {
+                containingScrollView.swipeUp()
             } else {
                 app.swipeUp()
             }
