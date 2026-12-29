@@ -270,6 +270,17 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["webSearch.testEndpoint"].exists)
     }
 
+    private func scrollUntilHittable(_ element: XCUIElement, in container: XCUIElement) -> Bool {
+        for _ in 0..<12 {
+            if element.exists && element.isHittable {
+                return true
+            }
+            guard container.exists else { return false }
+            container.swipeUp()
+        }
+        return element.exists && element.isHittable
+    }
+
     private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
         let table = app.tables.firstMatch
         let scrollView = app.scrollViews.firstMatch
