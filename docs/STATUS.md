@@ -4,7 +4,8 @@ Snapshot: 2026-12-30
 Default branch: `main`
 Active development branch: `scaffold/ios-app`
 Existing integration PR: [#1 — scaffold/ios-app → main](https://github.com/no1xo/swiftui-cloud-dev/pull/1)
-Current candidate / PR head at this snapshot: `29c067b081c363e47424d21d8e745136425d7663`
+Latest application-source revision with CI evidence: `29c067b081c363e47424d21d8e745136425d7663`
+Latest branch commit: documentation-only reconciliation (`726d345f993d85eb754f091b9547dc047e0cdac8`); it changes no application, test, workflow, or dependency files.
 
 ## Authority and merge gate
 
@@ -16,7 +17,9 @@ Current candidate / PR head at this snapshot: `29c067b081c363e47424d21d8e7451364
 
 ## Latest exact-commit validation
 
-Candidate: `29c067b081c363e47424d21d8e745136425d7663`
+Application-source commit validated: `29c067b081c363e47424d21d8e745136425d7663`
+
+The current branch tip additionally contains documentation-only reconciliation commit `726d345f993d85eb754f091b9547dc047e0cdac8`. No application, test, workflow, or dependency files changed in that commit; therefore the source validation results below apply unchanged, and the roadmap's documentation-only CI policy does not require app workflows for it.
 
 | Workflow / job | Run or job ID | Result |
 |---|---:|---|

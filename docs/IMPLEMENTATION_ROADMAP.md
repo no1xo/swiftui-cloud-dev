@@ -235,7 +235,7 @@ Physical-device acceptance, real-world journeys, App Store submission, penetrati
 
 ## Latest candidate validation update — 2026-12-30
 
-Exact branch/PR head `29c067b081c363e47424d21d8e745136425d7663` (`scaffold/ios-app`) was validated by two workflows:
+Application-source revision `29c067b081c363e47424d21d8e745136425d7663` (`scaffold/ios-app`) was validated by two workflows. The branch tip subsequently advanced to documentation-only commit `726d345f993d85eb754f091b9547dc047e0cdac8`, which changed no app, test, workflow, or dependency files; per this roadmap's documentation-only policy, no application CI rerun was required:
 
 - Linux iOS Compatibility CI (`isim`) run `52621164605`: **success**. The Linux compatibility app build and targeted XCTest suite passed. This is not an iOS Simulator run.
 - iOS CI run `52621164612`: **failure**. Static analysis job `162835774948` and unsigned Release arm64 device build/IPA job `162835774973` passed. Simulator unit/UI job `162835774605` built the test products, booted the iPhone 17 Pro Simulator, and executed 289 tests: 285 passed, 2 failed, and 2 were skipped. Simulator smoke launch/screenshot steps were skipped because the test step failed.
