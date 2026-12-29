@@ -1,3 +1,18 @@
+## 2026-12-30 — Architecture, persistence, authority, and CI status reconciliation
+
+- Reconciled `FINAL_ARCHITECTURE.md`, `PERSISTENCE_BACKEND_DECISION.md`, `IMPLEMENTATION_ROADMAP.md`, and `STATUS.md` against current code, roadmap scope, and exact-commit CI evidence. This checkpoint is the current source-of-truth summary; older entries below remain historical and are not silently rewritten.
+- Current branch and candidate at the time of this update: `scaffold/ios-app`, SHA `29c067b081c363e47424d21d8e745136425d7663`.
+- Architecture is a modular monolith: Presentation → Application → Domain contracts; Infrastructure adapters implement Domain contracts; composition wiring is centralized. Current V1 includes SwiftUI, injected ChatRuntime, OpenAI-compatible Chat Completions/SSE, SQLite conversation persistence, Keychain credentials, user-configured HTTP JSON Search, bounded tools/approval gates, attachments, privacy controls, and bounded in-memory diagnostics.
+- Explicitly not implemented: native Gemini/Claude adapters, GGUF/llama.cpp or MLX local inference, MCP client, and authenticated local/LAN server. These remain separate later roadmap items and are not described as current product capabilities.
+- Persistence decision is closed at the backend-selection level: system SQLite is the selected and implemented V1 conversation store; JSON remains the versioned archive interchange/legacy-import format. SwiftData selection is not open. Stage 4 acceptance remains evidence-gated for its full migration, interrupted-write, recovery, deletion, archive, and physical file-protection criteria.
+- `isim` means the Linux-hosted iOS compatibility build/test toolchain. It is not an iOS Simulator. Native Xcode/iOS Simulator verification is performed by the macOS iOS CI workflow.
+- Authority is explicit: `main` is the canonical default branch; development and validation remain on `scaffold/ios-app`. Existing PR #1 tracks the branch but does not authorize merge. No merge, main change, release, or App Store submission is authorized by this documentation reconciliation.
+- Exact candidate evidence: isim run `52621164605` passed. iOS CI run `52621164612`: static analysis job `162835774948` and unsigned arm64 device build/IPA job `162835774973` passed; Simulator Unit/UI job `162835774605` failed (285 passed, 2 failed, 2 skipped of 289). The retained artifact `ios-test-results` ID `18188158342` identifies failures in `testDashboardAndPrivacyNavigationRemainAccessibleAtAccessibilityDynamicType` (provider-management navigation not reachable at largest accessibility size) and `testDashboardOpensWebSearch` (unique endpoint field not exposed). Simulator boot and test-product build passed; smoke/screenshot steps were skipped. Root causes are not yet established.
+- Linux Core, Live OpenAI-compatible Integration, and Supply Chain Security did not run on this exact commit; earlier results are historical only. The automated iOS UI gate remains open. Do not start a new source commit until the applicable validation/remediation sequencing is respected.
+- No application behavior, CI workflow, dependencies, runner policy, branch protection, or product scope was changed as part of this documentation reconciliation.
+
+---
+
 ## 2026-12-29 — Exact-commit Simulator test failure analysis and CI selection policy
 
 - Exact branch head under validation: a3d321d6b46b8ef971ec0c2d48540e05874f5341 (scaffold/ios-app); iOS CI run 52607350832.

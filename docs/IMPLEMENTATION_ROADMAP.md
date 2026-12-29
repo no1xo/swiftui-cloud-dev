@@ -192,7 +192,7 @@ Acceptance:
 
 ## Current implementation status
 
-The canonical target is `main`. Promotion of the maintained application from `scaffold/ios-app` is tracked by [PR #1](https://github.com/no1xo/swiftui-cloud-dev/pull/1). The PR's latest head SHA is the only candidate revision for merge decisions; earlier branch commits and CI runs are historical evidence, not substitutes for current-head checks.
+`main` is the repository's canonical default branch; active application development and validation remain on `scaffold/ios-app`. Existing [PR #1](https://github.com/no1xo/swiftui-cloud-dev/pull/1) tracks that branch, but its existence is not merge authorization. Do not merge, modify `main`, release, or submit without explicit user approval. The latest `scaffold/ios-app` head is the candidate revision for validation; earlier branch commits and CI runs are historical evidence, not substitutes for current-head checks.
 
 ### Implemented application capabilities
 
@@ -221,7 +221,7 @@ Select CI by both changed paths and semantic risk. Path filters are an execution
 
 - **iOS CI:** required for SwiftUI/app code, UI tests, XcodeGen/project configuration, build settings, iOS release packaging, and iOS-specific CI scripts.
 - **Linux Core CI:** required for portable domain/application/service contracts, core runtime behavior, SwiftPM package changes, and their core regression tests.
-- **Linux iOS Compatibility CI (isim):** required for iOS application or test changes, XcodeGen/project-generation changes, and Linux compatibility/toolchain changes.
+- **Linux iOS Compatibility CI (`isim`):** required for iOS application or test changes, XcodeGen/project-generation changes, and Linux compatibility/toolchain changes. `isim` is a Linux-hosted compatibility build/test toolchain; it is not an iOS Simulator and does not replace native Xcode/iOS Simulator validation.
 - **Live OpenAI-compatible Integration:** required for provider adapters, model-runtime/API transport, tool-call protocol integration, and the associated live-integration contract.
 - **Supply Chain Security:** required for dependency manifests/lockfiles, build-tool pins, workflow/action changes, dependency policy/inventory, and security/supply-chain controls.
 - **Cross-cutting architecture, security, dependency, or release changes:** run every workflow whose risk domain is affected; use the full five-workflow set when the change spans all domains or is a release/final-regression milestone.
@@ -233,8 +233,17 @@ All CI must use GitHub-hosted runners; the self-hosted runner remains disabled. 
 Physical-device acceptance, real-world journeys, App Store submission, penetration testing, and legal review are not claimed as complete. P11 remains the final physical-device and human-validation stage.
 
 
-## Latest candidate validation update — 2026-12-29
+## Latest candidate validation update — 2026-12-30
 
-PR #1 candidate `7cb2741cdb2a53db227540b65f089e6f07927d10` passed Linux Core, isim compatibility, supply-chain, live OpenAI-compatible integration, iOS static analysis, and unsigned Release arm64 IPA validation. The iPhone 17 Pro Simulator complete Unit/UI test command failed; the smoke launch/screenshot steps were skipped. The failure artifact (`.xcresult`, approximately 101 MB) was retained, but GitHub job-log retrieval returned BlobNotFound, so no specific failing test or root cause is claimed yet.
+Exact branch/PR head `29c067b081c363e47424d21d8e745136425d7663` (`scaffold/ios-app`) was validated by two workflows:
 
-The next CI revision reduces the Simulator test job timeout from 75 to 60 minutes and the complete Unit/UI test step from 30 to 25 minutes. The 600-second output/CPU inactivity watchdog remains unchanged because it detects inactivity rather than total elapsed time. An always-run `xcresulttool` summary/test-tree export is added to surface the exact failed test and diagnostic message in the next run. Merge remains blocked until all required workflows pass on one exact PR head.
+- Linux iOS Compatibility CI (`isim`) run `52621164605`: **success**. The Linux compatibility app build and targeted XCTest suite passed. This is not an iOS Simulator run.
+- iOS CI run `52621164612`: **failure**. Static analysis job `162835774948` and unsigned Release arm64 device build/IPA job `162835774973` passed. Simulator unit/UI job `162835774605` built the test products, booted the iPhone 17 Pro Simulator, and executed 289 tests: 285 passed, 2 failed, and 2 were skipped. Simulator smoke launch/screenshot steps were skipped because the test step failed.
+
+The retained test-result artifact (`ios-test-results`, artifact ID `18188158342`) was inspected. It identifies two UI-test failures, not a simulator boot or compile failure:
+1. `testDashboardAndPrivacyNavigationRemainAccessibleAtAccessibilityDynamicType`: provider-management navigation was not reachable at the largest accessibility text size.
+2. `testDashboardOpensWebSearch`: the destination did not expose the unique `webSearch.endpointURL` field to the test.
+
+These results establish failing accessibility/navigation assertions; they do not yet establish whether each cause is an application accessibility defect, a lazy-view/test synchronization issue, or both. The three successful checks above must not be generalized to full iOS CI success. No Linux Core, live integration, or Supply Chain workflow was triggered for this exact source commit, so prior runs in those domains are historical only.
+
+The UI failures remain open and must be corrected and revalidated on a new exact commit before the automated iOS UI gate is called verified. Merge remains blocked until the required checks pass on one exact candidate head.

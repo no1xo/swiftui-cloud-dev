@@ -1,14 +1,14 @@
 # Persistence backend decision
 
 - Date: 2026-12-21
-- Status: Accepted for V1 implementation
+- Status: Accepted and implemented as the V1 conversation persistence backend; Stage 4 acceptance remains evidence-gated
 - Scope: conversation metadata and message persistence only
 
 ## Decision
 
 Use the operating system's SQLite library (`libsqlite3` / `SQLite3`) behind the existing `ConversationRepository` boundary. Do not add a third-party database package. Keep the existing JSON archive codec as the import/export interchange format and as the one-time legacy migration source.
 
-This selects the production backend; it does not mean the production SQLite repository or migration is complete. Those remain P2 implementation and acceptance work.
+This decision selects SQLite as the production V1 backend. The repository, schema migrations, transactional persistence, WAL configuration, integrity checks, recovery behavior, and archive import/export are present in the current implementation. This does not by itself close every Stage 4 acceptance criterion; the roadmap remains authoritative for remaining test and device evidence.
 
 ## Evidence
 
@@ -43,10 +43,17 @@ Both backends produced the same 53,397-byte archive. The legacy archive compatib
 7. Attachment byte storage and deletion ownership are not part of this decision; P4 must define their lifecycle separately.
 8. Keep database operations behind the repository boundary; UI and Domain code must not issue raw SQL.
 
-## Consequences and remaining work
+## Implementation status and remaining acceptance
 
-- Implement the production SQLite adapter and wire it through the composition root.
-- Add first-launch migration from the existing file archive with rollback-safe failure handling.
-- Port the shared contract tests to the production adapter and add reopen/restart, migration, backup invalidation, and archive round-trip coverage.
-- Verify iOS file protection for the database and its WAL/SHM sidecars.
-- Keep simulator/device validation and broad final stress/soak tests in their scheduled roadmap phases.
+Implemented in the current codebase:
+- Production SQLite repository is wired through the application composition root and `ConversationRepository` boundary.
+- WAL, `synchronous=FULL`, foreign keys, bounded busy timeout, transactions, schema migrations, integrity checks, and explicit recovery/restore behavior are implemented.
+- Versioned JSON archive import/export is bounded and validated before mutation; the legacy archive import path is transactional and preserves the source until verification succeeds.
+- Focused repository, migration, recovery, deletion, interrupted-write, and archive compatibility tests exist in the current test suite.
+
+Remaining acceptance is evidence review, not backend selection or adapter implementation:
+- Confirm the complete Stage 4 migration, interrupted-write, recovery, explicit deletion/backup invalidation, and archive-transfer acceptance against current tests and exact-commit CI.
+- Verify database and WAL/SHM file-protection behavior on supported physical iOS devices; simulator/Linux checks are not physical-device evidence.
+- Keep broad final stress/soak validation in its scheduled final-validation phase.
+
+Do not reopen the SwiftData-versus-SQLite decision without new comparative evidence and explicit approval. Attachment byte storage/deletion ownership remains outside this decision and is governed by its own lifecycle scope.
