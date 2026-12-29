@@ -1038,3 +1038,10 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 - Exact failures: `DashboardNavigationUITests/testChatComposerExposesAccessibleNativeControls` failed at the shared navigation-bar assertion (`DashboardNavigationUITests.swift:308`); `testDashboardOpensWebSearch` failed because its endpoint field was not hittable after scrolling the first global table. The Web Search Dynamic Type accessibility test passed.
 - Bounded corrective branch: `fix/post-merge-ui-test-regressions`. The Chat test now identifies the destination by its message-composer control instead of depending on the compact `NavigationSplitView` navigation-bar node. The Web Search form now has a stable accessibility identifier; the test waits for the actual destination and scrolls that identified form rather than an unrelated first table.
 - These are test/accessibility-query corrections, not a claim that production behavior is defective. They are implemented but not yet validated. Run all applicable GitHub-hosted CI on the PR head; do not skip tests. Keep physical-device acceptance deferred to P11.
+
+
+## PR #3 follow-up — XCTest target compile correction — 2026-12-29
+
+- First PR #3 CI run on `7e028f2ee23ef2cf6932c65d868c4b08aede4087`: Linux `isim`, SBOM/security, static analysis, and Release/unsigned IPA passed. Simulator job failed during `xcodebuild build-for-testing`; XCTest execution did not start and no `.xcresult` was produced. The aggregate iOS validation check consequently failed.
+- Source inspection identified a deterministic compile-time mismatch: `testDashboardOpensWebSearch` called `scrollUntilHittable(_:in:)`, but only the one-argument helper existed. The intended overload insertion had not been applied to the source file. Added the missing container-scoped overload to the UI test target on the same fix branch.
+- Follow-up commit: `84b3e938b944a1e63018ff5aee9c82c743aa19b9`. This addresses the test-target compile mismatch only; no claim is made that Simulator tests now pass. Await a fresh exact-head CI run, then inspect the exported XCTest summary and failures.
