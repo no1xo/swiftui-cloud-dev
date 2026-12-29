@@ -11,7 +11,6 @@ on:
       - "Package.swift"
       - "Package.resolved"
       - "*.xcconfig"
-      - "docs/**"
       - ".github/workflows/ios-ci.yml"
       - ".github/scripts/**"
   pull_request:

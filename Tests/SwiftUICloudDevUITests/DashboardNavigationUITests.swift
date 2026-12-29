@@ -155,25 +155,12 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        // Verify the destination by its unique form controls. On the standard
-        // iPhone text size, NavigationSplitView may expose the destination
-        // before its navigation bar title becomes queryable; the controls are
-        // the stable signal that the selected section actually changed.
-        tapIdentifier("dashboard.webSearch", label: "Web araması")
-
+        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
         let endpoint = app.textFields["webSearch.endpointURL"]
-        XCTAssertTrue(
-            scrollUntilHittable(endpoint),
-            "The Web Search destination must expose its unique endpoint field."
-        )
-
-        let enabled = app.descendants(matching: .any)
-            .matching(identifier: "webSearch.enabled")
-            .firstMatch
-        XCTAssertTrue(
-            scrollUntilHittable(enabled),
-            "The Web Search destination must expose its enable control."
-        )
+        XCTAssertTrue(endpoint.waitForExistence(timeout: 5), "The Web Search destination must expose its unique endpoint field.")
+        XCTAssertTrue(scrollUntilHittable(endpoint))
+        let enabled = app.descendants(matching: .any).matching(identifier: "webSearch.enabled").firstMatch
+        XCTAssertTrue(scrollUntilHittable(enabled), "The Web Search destination must expose its enable control.")
     }
 
     func testPrivacyScreenOpensProviderManagement() {
@@ -269,29 +256,42 @@ final class DashboardNavigationUITests: XCTestCase {
     func testDashboardAndPrivacyNavigationRemainAccessibleAtAccessibilityDynamicType() {
         app.terminate()
         launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
-
-        let dashboardHeader = app.descendants(matching: .any)
-            .matching(identifier: "dashboard.header")
-            .firstMatch
+        let dashboardHeader = app.descendants(matching: .any).matching(identifier: "dashboard.header").firstMatch
         XCTAssertTrue(dashboardHeader.waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            scrollUntilHittable(app.switches["dashboard.keepScreenAwake"]),
-            "Dashboard preference must remain reachable at the largest accessibility text size."
-        )
+        let dashboard = app.descendants(matching: .any).matching(identifier: "dashboard.content").firstMatch
+        XCTAssertTrue(dashboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilHittable(app.switches["dashboard.keepScreenAwake"], in: dashboard),
+                      "Dashboard preference must remain reachable at the largest accessibility text size.")
 
-        tapIdentifier("dashboard.privacyDataFlow", label: "Veri ve gizlilik")
+        // Reset scroll position before verifying a route located above the preference.
+        app.terminate()
+        launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
+        let reloadedHeader = app.descendants(matching: .any).matching(identifier: "dashboard.header").firstMatch
+        XCTAssertTrue(reloadedHeader.waitForExistence(timeout: 5))
+        let reloadedDashboard = app.descendants(matching: .any).matching(identifier: "dashboard.content").firstMatch
+        XCTAssertTrue(reloadedDashboard.waitForExistence(timeout: 5))
+        let privacyRoute = app.buttons["dashboard.privacyDataFlow"]
+        XCTAssertTrue(scrollUntilHittable(privacyRoute, in: reloadedDashboard),
+                      "Privacy navigation must remain reachable at the largest accessibility text size.")
+        privacyRoute.tap()
         XCTAssertTrue(app.navigationBars["Veri ve gizlilik"].waitForExistence(timeout: 5))
+        let privacy = app.descendants(matching: .any).matching(identifier: "privacy.dataFlow").firstMatch
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        let providerManagement = app.descendants(matching: .any).matching(identifier: "privacy.manageProviders").firstMatch
+        let webSearchManagement = app.descendants(matching: .any).matching(identifier: "privacy.manageWebSearch").firstMatch
+        XCTAssertTrue(scrollUntilHittable(providerManagement, in: privacy),
+                      "Provider-management navigation must remain reachable at the largest accessibility text size.")
+        XCTAssertTrue(scrollUntilHittable(webSearchManagement, in: privacy),
+                      "Web-search management navigation must remain reachable at the largest accessibility text size.")
+    }
 
-        let providerManagement = app.buttons["privacy.manageProviders"]
-        let webSearchManagement = app.buttons["privacy.manageWebSearch"]
-        XCTAssertTrue(
-            scrollUntilHittable(providerManagement),
-            "Provider-management navigation must remain reachable at the largest accessibility text size."
-        )
-        XCTAssertTrue(
-            scrollUntilHittable(webSearchManagement),
-            "Web-search management navigation must remain reachable at the largest accessibility text size."
-        )
+    private func scrollUntilHittable(_ element: XCUIElement, in container: XCUIElement) -> Bool {
+        for _ in 0..<12 {
+            if element.exists && element.isHittable { return true }
+            guard container.exists else { return false }
+            container.swipeUp()
+        }
+        return element.exists && element.isHittable
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
@@ -361,7 +361,7 @@ final class DashboardNavigationUITests: XCTestCase {
         }
 
         XCTFail(
-            "Could not find a hittable control with accessibility identifier \\(identifier) or visible label \\(label) after scrolling.\\n\\(app.debugDescription)"
+            "Could not find a hittable control with accessibility identifier \(identifier) or visible label \(label) after scrolling.\n\(app.debugDescription)"
         )
     }
 

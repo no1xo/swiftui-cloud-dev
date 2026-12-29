@@ -215,11 +215,20 @@ The canonical target is `main`. Promotion of the maintained application from `sc
 
 ### Current validation policy
 
-The PR #1 checks page is the authoritative, live record for the latest candidate. The PR runs the GitHub-hosted iOS CI, Linux Core CI, Linux iOS Compatibility CI (isim), supply-chain audit, and live OpenAI-compatible integration when relevant paths change. Push validation also covers `main` and the integration branch during the transition.
+The authorized integration candidate is `scaffold/ios-app`. Until a PR is explicitly authorized and created, exact-commit GitHub Actions push runs on this branch are the validation record; PR checks become authoritative only when an approved PR exists. Never change `main`, create a PR, merge, or release without explicit approval.
 
-A previous iOS CI baseline (run `52378775710`, commit `7b1723d`) passed static analysis, unit tests, and dashboard/chat UI tests but failed the settings-accessibility UI shard because a test asserted a navigation-bar element that is not exposed in that compact navigation layout. Its Release device build was terminated after 180 seconds without compiler output by the idle watchdog. PR #1 replaces the brittle navigation-bar assertion with destination-control checks and raises the Release build's inactivity threshold to 600 seconds while retaining the 12-minute step timeout.
+Select CI by both changed paths and semantic risk. Path filters are an execution optimization, not the sole classifier; review the actual behavior and dependency impact of each change.
 
-Earlier Linux compatibility and supply-chain successes are retained as historical evidence only. They do not waive the requirement that every required workflow pass on the latest PR head before merge. No tests are skipped to satisfy the merge gate.
+- **iOS CI:** required for SwiftUI/app code, UI tests, XcodeGen/project configuration, build settings, iOS release packaging, and iOS-specific CI scripts.
+- **Linux Core CI:** required for portable domain/application/service contracts, core runtime behavior, SwiftPM package changes, and their core regression tests.
+- **Linux iOS Compatibility CI (isim):** required for iOS application or test changes, XcodeGen/project-generation changes, and Linux compatibility/toolchain changes.
+- **Live OpenAI-compatible Integration:** required for provider adapters, model-runtime/API transport, tool-call protocol integration, and the associated live-integration contract.
+- **Supply Chain Security:** required for dependency manifests/lockfiles, build-tool pins, workflow/action changes, dependency policy/inventory, and security/supply-chain controls.
+- **Cross-cutting architecture, security, dependency, or release changes:** run every workflow whose risk domain is affected; use the full five-workflow set when the change spans all domains or is a release/final-regression milestone.
+
+Run independent applicable workflows in parallel. Do not rerun successful workflows that are unrelated to a fix; after remediation, rerun the failed and otherwise affected checks on the new exact commit. Documentation-only changes do not require application CI unless they change build, dependency, security, or validation behavior. Workflow/script changes must trigger the relevant workflow and supply-chain review. Required PR/branch-protection and release checks must never be bypassed or silently skipped.
+
+All CI must use GitHub-hosted runners; the self-hosted runner remains disabled. A change or stage is not verified until its applicable exact-commit checks finish successfully. Full release validation is reserved for release/final acceptance milestones, not routine UI-only commits.
 
 Physical-device acceptance, real-world journeys, App Store submission, penetration testing, and legal review are not claimed as complete. P11 remains the final physical-device and human-validation stage.
 
