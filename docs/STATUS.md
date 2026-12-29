@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-29
 Default branch: `main`
-Integration PR: [#1 — scaffold/ios-app → main](https://github.com/no1xo/swiftui-cloud-dev/pull/1)
+Integration PR: [#1 — merged into main](https://github.com/no1xo/swiftui-cloud-dev/pull/1)
 Current candidate: the latest PR #1 head SHA (treat the PR head, not an earlier branch commit, as authoritative).
 
 ## Merge gate
@@ -20,7 +20,7 @@ Current candidate: the latest PR #1 head SHA (treat the PR head, not an earlier 
 - The iPhone 17 Pro Simulator unit/UI test command failed; simulator smoke and screenshot steps were skipped. The `.xcresult` failure artifact was captured (about 101 MB). GitHub job-log retrieval returned BlobNotFound, so the exact failing test/root cause is not yet asserted.
 - CI timeout refinement: Simulator test job reduced from 75 to 60 minutes; complete XCTest step reduced from 30 to 25 minutes. The 600-second output/CPU inactivity watchdog is deliberately unchanged to avoid killing legitimate quiet simulator/test activity.
 - A best-effort `xcresulttool` JSON summary/test-tree export step was added so the next exact-head run exposes actionable failure details in the job summary and artifact.
-- PR #1 remains open; do not merge until all required workflows pass on the same latest head.
+- PR #1 was subsequently merged only after all required workflows passed on its exact head. See the post-merge Simulator regression record below.
 
 ## Current implementation
 
@@ -56,3 +56,13 @@ Current candidate: the latest PR #1 head SHA (treat the PR head, not an earlier 
 - Push workflows also cover `main` and the integration branch during the transition.
 - Proprietary All Rights Reserved license is present at the repository root. Third-party materials remain subject to their own licenses.
 - Keep this status, roadmap, handoff, commit history, and CI evidence synchronized. Do not claim a phase is complete without exact-commit evidence.
+
+
+## Post-merge Simulator UI regression — 2026-12-29
+
+- PR #1 was merged as `4f84750dc385291df3aaf1da58f0b666c65d3d07` after all required PR-head workflows passed. The merge commit is now the `main` baseline.
+- Post-merge validation: Linux Core, Linux iOS Compatibility, Supply Chain Security, Live OpenAI-compatible Integration, iOS Static Analysis, and unsigned arm64 IPA packaging passed on the merge commit. The Simulator XCTest run `52528979969` exposed two UI-test failures; do not describe post-merge iOS CI as green.
+- Retained failure artifact: `ios-test-results` (artifact `18150192869`, 106,508,741 bytes). Exported `.xcresult` summary: 288 tests, 284 passed, 2 skipped, 2 failed.
+- Exact failures: `DashboardNavigationUITests/testChatComposerExposesAccessibleNativeControls` failed at the shared navigation-bar assertion (`DashboardNavigationUITests.swift:308`); `testDashboardOpensWebSearch` failed because its endpoint field was not hittable after scrolling the first global table. The Web Search Dynamic Type accessibility test passed.
+- Bounded corrective branch: `fix/post-merge-ui-test-regressions`. The Chat test now identifies the destination by its message-composer control instead of depending on the compact `NavigationSplitView` navigation-bar node. The Web Search form now has a stable accessibility identifier; the test waits for the actual destination and scrolls that identified form rather than an unrelated first table.
+- These are test/accessibility-query corrections, not a claim that production behavior is defective. They are implemented but not yet validated. Run all applicable GitHub-hosted CI on the PR head; do not skip tests. Keep physical-device acceptance deferred to P11.
