@@ -266,6 +266,34 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["webSearch.testEndpoint"].exists)
     }
 
+    func testDashboardAndPrivacyNavigationRemainAccessibleAtAccessibilityDynamicType() {
+        app.terminate()
+        launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
+
+        let dashboardHeader = app.descendants(matching: .any)
+            .matching(identifier: "dashboard.header")
+            .firstMatch
+        XCTAssertTrue(dashboardHeader.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            scrollUntilHittable(app.switches["dashboard.keepScreenAwake"]),
+            "Dashboard preference must remain reachable at the largest accessibility text size."
+        )
+
+        tapIdentifier("dashboard.privacyDataFlow", label: "Veri ve gizlilik")
+        XCTAssertTrue(app.navigationBars["Veri ve gizlilik"].waitForExistence(timeout: 5))
+
+        let providerManagement = app.buttons["privacy.manageProviders"]
+        let webSearchManagement = app.buttons["privacy.manageWebSearch"]
+        XCTAssertTrue(
+            scrollUntilHittable(providerManagement),
+            "Provider-management navigation must remain reachable at the largest accessibility text size."
+        )
+        XCTAssertTrue(
+            scrollUntilHittable(webSearchManagement),
+            "Web-search management navigation must remain reachable at the largest accessibility text size."
+        )
+    }
+
     private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
         let table = app.tables.firstMatch
         let scrollView = app.scrollViews.firstMatch
