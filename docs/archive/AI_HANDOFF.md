@@ -1,3 +1,20 @@
+## 2026-12-29 — P9 exact-commit CI recovery verified
+
+- Re-read the sole living handoff at `docs/archive/AI_HANDOFF.md`; the requested root path `docs/AI_HANDOFF.md` does not exist on this branch. Kept the existing authoritative file; did not create a duplicate.
+- Current source/workflow branch HEAD under validation: `b97bf84cb2409557d1fae6a9f453755029f8957a` (`scaffold/ios-app`), commit message: `Tighten Simulator CI timeout and improve test diagnostics`.
+- Exact-commit pull-request CI for `b97bf84cb2409557d1fae6a9f453755029f8957a` completed successfully across all five applicable workflows:
+  - iOS CI `52523623578` — success. Jobs: Unit and UI tests `162499795681`, Static analysis `162499796099`, Release device build and IPA `162499796110`, aggregate gate `162516667420`; all completed successfully. The unit/UI job's steps 1–9 completed successfully, including simulator selection/boot, test-product build, complete unit/UI test execution, result-summary export, simulator install/launch/screenshot, and screenshot artifact upload. Failure-result artifact step was correctly skipped.
+  - Linux Core CI `52523623520` — success; SwiftPM build and tests job `162499011596`.
+  - Linux iOS Compatibility / isim `52523623537` — success; XcodeGen/project/app build and targeted test job `162499012347`.
+  - Supply Chain Security `52523623512` — success; SBOM and dependency security audit job `162499011904`.
+  - Live OpenAI-compatible Integration `52523623519` — success; llama.cpp CPU integration job `162499012613`.
+- The previously open composer-draft UI regression and web-search destination UI assertions are included in the exact-head complete unit/UI suite. The whole iOS CI job passed; this closes the previously pending automated simulator UI gate for this commit. It does not prove physical-device behavior, human VoiceOver usability, iPad hardware behavior, or App Store readiness.
+- Runner evidence: `.github/workflows/ios-ci.yml` specifies `macos-26-intel` for static analysis, simulator unit/UI tests, and device build; its aggregate gate uses `ubuntu-latest`. The exact isim job identifies GitHub-hosted Ubuntu 26.04; Linux Core job identifies GitHub-hosted Ubuntu 24.04. All five exact-commit workflows completed; no self-hosted, local, paid, or user-managed runner was used.
+- Official GitHub runner documentation rechecked 2026-12-29: `macos-26-intel`, `ubuntu-26.04`, and `ubuntu-latest` are standard GitHub-hosted labels; public-repository standard hosted runners are free/unlimited. References: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax and https://docs.github.com/en/actions/reference/runners/github-hosted-runners.
+- Status: the P9 automated iOS/Xcode simulator CI acceptance gate is `VERIFIED` for exact SHA `b97bf84cb2409557d1fae6a9f453755029f8957a`. Overall P9 remains open: authoritative legal/publisher materials and legal review are blocked; full localization strategy, physical-device critical journeys, human VoiceOver, iPad/device validation, crash/offline/permission smoke, and App Store metadata remain open or sequenced for P11 as documented. Do not infer overall P9 completion from this CI pass.
+- Preserve historical failures, including the earlier simulator timeout and UI assertion failures; this green exact-head run supersedes them for current acceptance but does not rewrite their history.
+- Authorization: `AUTONOMOUS ROADMAP AUTHORIZATION` — exact-commit CI verification and handoff evidence update for the existing P9 objective. No product or architecture scope changed.
+
 ## 2026-12-28 — P9 web-search settings UI visibility synchronization
 
 - Re-read the only living handoff at `docs/archive/AI_HANDOFF.md`; root `docs/AI_HANDOFF.md` is absent. Branch HEAD before this objective: `05062a013b95641a5cac11b202e520c050b5c028`.
