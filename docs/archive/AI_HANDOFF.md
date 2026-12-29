@@ -1,3 +1,14 @@
+## 2026-12-29 — P9 accessibility coverage: dashboard and privacy at maximum Dynamic Type
+
+- Active bounded objective: extend automated accessibility-layout coverage for the dashboard and privacy-management routes at `UICTContentSizeCategoryAccessibilityXXXL`. This is one focused P9 accessibility/test objective; critical-journey expansion, localization, physical-device/VoiceOver/keyboard/iPad acceptance remain separate open work.
+- Roadmap item: P9 — complete accessibility labels, Dynamic Type, VoiceOver, keyboard/focus, and iPad layouts. Acceptance for this increment: the dashboard header and screen-awake preference remain discoverable/reachable, and both privacy management navigation actions remain hittable at the largest accessibility text size.
+- Changed path: `Tests/SwiftUICloudDevUITests/DashboardNavigationUITests.swift`; added `testDashboardAndPrivacyNavigationRemainAccessibleAtAccessibilityDynamicType`. No application runtime behavior, architecture, product scope, dependencies, workflow permissions, or runner configuration changed.
+- Implementation commit: `f0effa4f4c9486fae2f1432b2dfbd4e9fafdc0eb` on `scaffold/ios-app`.
+- Targeted validation: the new test is included in the existing `SwiftUICloudDevUITests` scheme and the iOS CI workflow's complete UI-test suite. Exact-commit GitHub-hosted macOS/Xcode UI test execution is pending; do not mark this increment VERIFIED until it passes. Existing exact prior commit `b97bf84cb2409557d1fae6a9f453755029f8957a` had green iOS CI run `52523623578`, but that does not validate this new test.
+- Runner policy: use the existing GitHub-hosted `macos-26-intel` iOS CI runner. No self-hosted/local runner or workflow/organization setting change.
+- Evidence limits: simulator Dynamic Type coverage does not establish human VoiceOver usability, physical keyboard behavior, iPad hardware/layout acceptance, or physical-device behavior. Those remain open P9/P11 evidence.
+- Remaining P9 work is unchanged: complete critical user journeys; extend accessibility coverage and human VoiceOver/keyboard/iPad validation; decide and implement Turkish/English localization strategy; perform crash/offline/permission-denial/IPv6-only/physical-device smoke tests; complete release metadata. Legal text/publisher identity remains a separate documented external blocker.
+
 ## 2026-12-29 — P9 exact-commit CI recovery verified
 
 - Re-read the sole living handoff at `docs/archive/AI_HANDOFF.md`; the requested root path `docs/AI_HANDOFF.md` does not exist on this branch. Kept the existing authoritative file; did not create a duplicate.
