@@ -109,6 +109,7 @@ jobs:
         timeout-minutes: 25
         run: |
           set -euo pipefail
+          BUILD_LOG="$RUNNER_TEMP/ios-test-products-build.log"
           python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \
             -project "$XCODE_PROJECT" \
             -scheme "$UI_TEST_SCHEME" \
@@ -118,7 +119,7 @@ jobs:
             -only-testing:SwiftUICloudDevTests \
             -only-testing:SwiftUICloudDevUITests \
             CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGN_IDENTITY=-
+            CODE_SIGN_IDENTITY=- 2>&1 | tee "$BUILD_LOG"
       - name: Run complete unit and UI test suites
         timeout-minutes: 25
         shell: bash
@@ -206,6 +207,7 @@ jobs:
             ${{ runner.temp }}/SwiftUICloudDev-AllTests.xcresult
             ${{ runner.temp }}/SwiftUICloudDev-TestSummary.json
             ${{ runner.temp }}/SwiftUICloudDev-TestCases.json
+            ${{ runner.temp }}/ios-test-products-build.log
           if-no-files-found: ignore
           retention-days: 3
   device-build:

@@ -86,6 +86,7 @@ struct WebSearchSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .accessibilityIdentifier("webSearch.settingsForm")
         .scrollContentBackground(.hidden)
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity)
