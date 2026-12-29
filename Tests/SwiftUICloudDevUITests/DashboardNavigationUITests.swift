@@ -160,10 +160,16 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        // SwiftUI Form's container identifier is not consistently exposed in
-        // XCTest's accessibility tree. Verify the actual destination through
-        // its interactive controls, which are independently identifiable.
+        // Center the dashboard row before tapping: XCTest can report a
+        // partially visible List row as hittable even when its tap point is
+        // clipped by the scroll viewport.
         tapIdentifier("dashboard.webSearch", label: "Web araması")
+
+        let destination = app.navigationBars["Web araması"]
+        XCTAssertTrue(
+            destination.waitForExistence(timeout: 5),
+            "The dashboard route must open the Web Search destination.\n\(app.debugDescription)"
+        )
 
         let endpoint = app.textFields["webSearch.endpointURL"]
         XCTAssertTrue(
@@ -331,15 +337,42 @@ final class DashboardNavigationUITests: XCTestCase {
             let identifiedElement = app.descendants(matching: .any)
                 .matching(identifier: identifier)
                 .firstMatch
-            if identifiedElement.exists && identifiedElement.isHittable {
-                identifiedElement.tap()
-                return
+            if identifiedElement.exists {
+                let viewport = app.frame
+                let center = identifiedElement.frame.midY
+                let tolerance = viewport.height * 0.12
+
+                // Keep the row's tap point away from the clipped top/bottom
+                // edges of the scrolling dashboard List.
+                if center > viewport.midY + tolerance {
+                    app.swipeUp()
+                    continue
+                }
+                if center < viewport.midY - tolerance {
+                    app.swipeDown()
+                    continue
+                }
+                if identifiedElement.isHittable {
+                    identifiedElement.tap()
+                    return
+                }
             }
 
             let visibleElement = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS %@", label))
                 .firstMatch
             if visibleElement.exists && visibleElement.isHittable {
+                let viewport = app.frame
+                let center = visibleElement.frame.midY
+                let tolerance = viewport.height * 0.12
+                if center > viewport.midY + tolerance {
+                    app.swipeUp()
+                    continue
+                }
+                if center < viewport.midY - tolerance {
+                    app.swipeDown()
+                    continue
+                }
                 visibleElement.tap()
                 return
             }
