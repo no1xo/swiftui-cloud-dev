@@ -3,24 +3,24 @@
 Snapshot: 2026-12-29
 Default branch: `main`
 Integration PR: [#1 — scaffold/ios-app → main](https://github.com/no1xo/swiftui-cloud-dev/pull/1)
-Current candidate: the latest PR #1 head SHA (treat the PR head, not an earlier branch commit, as authoritative).
+Current main: `4f84750dc385291df3aaf1da58f0b666c65d3d07` (merge commit for PR #1).
+
+## Integration PR #1 — merged and validated
+
+- PR #1 (`scaffold/ios-app` → `main`) merged successfully on 2026-12-29.
+- Exact PR head validated before merge: `b97bf84cb2409557d1fae6a9f453755029f8957a`; base before merge: `086aa19714870ca453fc10f8e0c6f303f4ab1a1f`.
+- All five required GitHub-hosted PR workflows completed successfully on that exact head: iOS CI, Linux Core CI, Linux iOS Compatibility CI (isim), Live OpenAI-compatible Integration, and Supply Chain Security.
+- iOS CI passed Static Analysis, complete Unit + UI test suites on iPhone 17 Pro Simulator, Simulator smoke launch/screenshot, Release arm64 device build, unsigned IPA packaging, and artifact uploads.
+- Retained CI artifacts on the successful iOS run: `ios-simulator-screenshot` (artifact 18146869708) and `ios-device-ipa-unsigned` (artifact 18144439398). The IPA was built and packaged unsigned; no physical-device installation is claimed.
+- Timeout refinement validated by this successful run: Simulator job 60 minutes, complete XCTest step 25 minutes, output/CPU inactivity watchdog 600 seconds unchanged.
+- The PR checks establish validation of the exact PR head. No separate post-merge `push` workflow run was observed for the merge commit; do not imply that such a run occurred.
+- Physical-device and human acceptance remain deferred to P11. Automated Simulator and CI evidence must not be described as physical-device validation.
 
 ## Merge gate
 
-- The user explicitly authorized promotion of `scaffold/ios-app` into `main`.
-- Merge only when every current-head GitHub-hosted PR validation workflow is green.
-- No unit, UI, static-analysis, device-build, Linux compatibility, integration, or supply-chain check may be skipped to force a merge.
-- Physical-device and human acceptance remain deferred to P11; automated Simulator and CI evidence must not be described as physical-device validation.
-
-## Latest candidate CI (2026-12-29)
-
-- Candidate head before timeout/diagnostic update: `7cb2741cdb2a53db227540b65f089e6f07927d10`.
-- Linux Core, Linux iOS Compatibility (isim), Supply Chain Security, and Live OpenAI-compatible Integration passed on that exact head.
-- iOS Release arm64 build/unsigned IPA and Static Analysis passed.
-- The iPhone 17 Pro Simulator unit/UI test command failed; simulator smoke and screenshot steps were skipped. The `.xcresult` failure artifact was captured (about 101 MB). GitHub job-log retrieval returned BlobNotFound, so the exact failing test/root cause is not yet asserted.
-- CI timeout refinement: Simulator test job reduced from 75 to 60 minutes; complete XCTest step reduced from 30 to 25 minutes. The 600-second output/CPU inactivity watchdog is deliberately unchanged to avoid killing legitimate quiet simulator/test activity.
-- A best-effort `xcresulttool` JSON summary/test-tree export step was added so the next exact-head run exposes actionable failure details in the job summary and artifact.
-- PR #1 remains open; do not merge until all required workflows pass on the same latest head.
+- PR #1's approved merge gate is satisfied and the PR is closed as merged.
+- Future changes must use a new branch and pull request; do not commit directly to `main`.
+- No unit, UI, static-analysis, device-build, Linux compatibility, integration, or supply-chain check may be skipped to force a future merge.
 
 ## Current implementation
 
