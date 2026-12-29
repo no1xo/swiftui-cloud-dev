@@ -1,0 +1,131 @@
+name: Linux Core CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "App/Domain/**"
+      - "App/Application/**"
+      - "App/Services/FileConversationRepository.swift"
+      - "App/Services/ToolCallGate.swift"
+      - "App/Services/ToolOrchestrator.swift"
+      - "App/Services/OpenAIChatToolAdapter.swift"
+      - "App/Services/CredentialContracts.swift"
+      - "App/Services/OpenAIChatCompletionsEngine.swift"
+      - "Tests/SwiftUICloudDevCoreTests/**"
+      - "Tests/SwiftUICloudDevTests/ToolContractsTests.swift"
+      - "Tests/SwiftUICloudDevTests/ToolCallGateTests.swift"
+      - "Tests/SwiftUICloudDevTests/ToolOrchestratorTests.swift"
+      - "Tests/SwiftUICloudDevTests/OpenAIChatToolAdapterTests.swift"
+      - "Tests/SwiftUICloudDevTests/ToolRuntimeLoopTests.swift"
+      - "Tests/SwiftUICloudDevTests/CompositionRootApprovalTests.swift"
+      - "Tests/SwiftUICloudDevTests/OpenAIChatCompletionsEngineTests.swift"
+      - "Package.swift"
+      - ".github/scripts/**"
+      - ".github/workflows/linux-core-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "App/Domain/**"
+      - "App/Application/**"
+      - "App/Services/FileConversationRepository.swift"
+      - "App/Services/ToolCallGate.swift"
+      - "App/Services/ToolOrchestrator.swift"
+      - "App/Services/OpenAIChatToolAdapter.swift"
+      - "App/Services/CredentialContracts.swift"
+      - "App/Services/OpenAIChatCompletionsEngine.swift"
+      - "Tests/SwiftUICloudDevCoreTests/**"
+      - "Tests/SwiftUICloudDevTests/ToolContractsTests.swift"
+      - "Tests/SwiftUICloudDevTests/ToolCallGateTests.swift"
+      - "Tests/SwiftUICloudDevTests/ToolOrchestratorTests.swift"
+      - "Tests/SwiftUICloudDevTests/OpenAIChatToolAdapterTests.swift"
+      - "Tests/SwiftUICloudDevTests/ToolRuntimeLoopTests.swift"
+      - "Tests/SwiftUICloudDevTests/CompositionRootApprovalTests.swift"
+      - "Tests/SwiftUICloudDevTests/OpenAIChatCompletionsEngineTests.swift"
+      - "Package.swift"
+      - ".github/scripts/**"
+      - ".github/workflows/linux-core-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-core-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: SwiftPM build and tests (GitHub-hosted Ubuntu 24.04 / Swift 6.4.3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out exact triggering revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git init -q .
+          if git remote get-url origin >/dev/null 2>&1; then
+            git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+          else
+            git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          fi
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git clean -ffdx
+          git checkout --force --quiet --detach FETCH_HEAD
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          if [[ "$ACTUAL_SHA" != "$GITHUB_SHA" ]]; then
+            echo "Fetched revision $ACTUAL_SHA does not match expected $GITHUB_SHA."
+            exit 1
+          fi
+          git remote remove origin
+          unset GH_TOKEN AUTH_HEADER
+
+      - name: Test CI inactivity watchdog
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s .github/scripts/tests -p 'test_*.py' -v
+
+      - name: Verify Swift 6.4.3 and install Ubuntu libxml2 runtime
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          if ! command -v swift >/dev/null 2>&1; then
+            echo "Swift is not installed on the GitHub-hosted Ubuntu runner."
+            exit 1
+          fi
+          echo "Swift executable: $(command -v swift)"
+          swift --version | tee "$RUNNER_TEMP/swift-version.txt"
+          grep -F "Swift version 6.4.3" "$RUNNER_TEMP/swift-version.txt"
+          echo "$(dirname "$(command -v swift)")" >> "$GITHUB_PATH"
+
+          # Use Ubuntu's signed package repository; do not introduce an
+          # unsigned or separately trusted Debian APT source on the hosted runner.
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libxml2
+          ldconfig -p | grep -F "libxml2.so.2"
+          swift package dump-package >/dev/null
+
+      - name: Restore SwiftPM build cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: .build
+          key: linux-core-swift-6.4.3-ubuntu-24.04-${{ hashFiles('Package.swift', 'Package.resolved') }}
+
+      - name: Build and test portable core on Linux
+        shell: bash
+        timeout-minutes: 16
+        run: |
+          set -euo pipefail
+          timeout 12m swift build --package-path .
+          timeout 3m swift test --package-path .
+

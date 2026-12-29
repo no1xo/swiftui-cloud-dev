@@ -1,47 +1,23 @@
 # SwiftUI Cloud Development
 
-A cloud-first development workspace for an iOS application built with Swift and SwiftUI.
+SwiftUI iOS (17+) chat app for user-configured OpenAI-compatible providers.
 
-## Development model
+**Working now:** streaming chat, Keychain credentials, local conversation history, attachments, optional HTTP JSON web search, privacy controls, and temporary in-memory diagnostics.
+**Not implemented:** local GGUF/MLX inference, native Gemini/Claude integrations, MCP client, production-ready LAN API server. Physical-device acceptance is deferred to P11. The project is not App Store release-ready.
 
-- **GitHub** — source control, review, and project history.
-- **GitHub Codespaces** — Linux-based cloud workspace for editing Swift source and running platform-independent Swift Package Manager checks.
-- **GitHub Actions (macOS)** — Xcode, iOS SDK, simulator builds, and XCTest execution.
-- **Swift Package Manager** — dependency and test management.
-- **XcodeGen** — reproducible generation of the Xcode project from a checked-in project specification.
+Canonical repository branch: `main`. Submit application changes through focused feature branches and pull requests; `scaffold/ios-app` is an integration/source branch, not the permanent development baseline.
 
-> Linux environments cannot compile or run iOS/SwiftUI application targets. iOS builds and simulator tests must run on a macOS runner with Xcode.
+## Build
+- macOS: `xcodegen generate --spec project.yml`, then build/test with Xcode.
+- Linux: `swift build && swift test` for the explicitly selected SwiftPM core/test subset only. Linux success does not establish an iOS or SwiftUI build.
 
-## Planned repository structure
+## Agent entry points
+- [AGENTS.md](AGENTS.md): mandatory agent rules.
+- [docs/STATUS.md](docs/STATUS.md): current verified checkpoint and open gates.
+- [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md): authoritative phase scope and acceptance criteria.
+- [docs/FINAL_ARCHITECTURE.md](docs/FINAL_ARCHITECTURE.md): architecture and layer boundaries.
 
-```text
-.
-├── .devcontainer/       # Codespaces development environment
-├── .github/workflows/   # macOS build and test automation
-├── App/                 # SwiftUI application source
-├── Tests/               # Automated tests
-├── project.yml          # XcodeGen project definition
-└── README.md
-```
+Other engineering, security, privacy, dependency, and release documents are indexed from AGENTS.md and should be opened only when relevant to the task.
 
-The structure will be introduced in small, verifiable steps. Application-specific features will not be assumed; they will be added after the product requirements are defined.
-
-## Build and test
-
-The iOS application build will be performed by GitHub Actions on a macOS runner using Xcode. The exact Xcode version and simulator destination will be pinned in the workflow and adjusted deliberately when required.
-
-## Current status
-
-- [x] Private GitHub repository created.
-- [ ] Project scaffold and XcodeGen specification.
-- [ ] Codespaces configuration.
-- [ ] macOS build and XCTest workflow.
-- [ ] First successful CI run.
-- [ ] Application requirements and SwiftUI feature implementation.
-
-## Requirements
-
-- A GitHub account with access to this repository.
-- GitHub Codespaces availability for cloud editing.
-- GitHub Actions macOS runner quota for iOS builds.
-- Apple Developer membership is not required for unsigned simulator builds; device distribution and App Store release have separate signing requirements.
+## License
+**Proprietary — All Rights Reserved.** Public visibility does not grant permission to use, copy, modify, redistribute, sublicense, or commercially exploit this software beyond the limited rights GitHub's Terms of Service expressly grant. See [LICENSE](LICENSE). Third-party materials remain subject to their own licences.

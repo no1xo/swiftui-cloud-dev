@@ -22,17 +22,25 @@ struct AttachmentPickerView: View {
                 isPresentingImporter = true
             } label: {
                 Label("Dosya, görsel veya video ekle", systemImage: "paperclip")
+                    .frame(minWidth: 44, minHeight: 44)
             }
+            .buttonStyle(.bordered)
             .disabled(isDisabled || attachments.count >= AttachmentLimits.maximumAttachmentsPerMessage)
+            .accessibilityLabel("Dosya, görsel veya video ekle")
+            .accessibilityHint("Mesaja en fazla \(AttachmentLimits.maximumAttachmentsPerMessage) dosya ekleyebilirsiniz.")
+            .accessibilityIdentifier("chat.addAttachment")
 
             if !attachments.isEmpty {
                 ForEach(attachments) { attachment in
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         Image(systemName: iconName(for: attachment.kind))
-                            .foregroundStyle(.secondary)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 36, height: 36)
+                            .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(attachment.fileName)
-                                .lineLimit(1)
+                                .accessibilityLabel("Ek dosya: \(attachment.fileName)")
                             Text(ByteCountFormatter.string(fromByteCount: Int64(attachment.byteCount), countStyle: .file))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
@@ -42,9 +50,14 @@ struct AttachmentPickerView: View {
                             attachments.removeAll { $0.id == attachment.id }
                         } label: {
                             Image(systemName: "xmark.circle.fill")
+                                .frame(minWidth: 44, minHeight: 44)
                         }
                         .accessibilityLabel("\(attachment.fileName) ekini kaldır")
+                        .accessibilityIdentifier("chat.removeAttachment.\(attachment.id.uuidString)")
                     }
+                    .padding(8)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityElement(children: .contain)
                 }
             }
         }
@@ -62,6 +75,10 @@ struct AttachmentPickerView: View {
     }
 
     private func importFiles(_ result: Result<[URL], Error>) {
+        if case .failure(let error) = result,
+           (error as NSError).code == NSUserCancelledError {
+            return
+        }
         do {
             let urls = try result.get()
             guard attachments.count + urls.count <= AttachmentLimits.maximumAttachmentsPerMessage else {
@@ -69,46 +86,77 @@ struct AttachmentPickerView: View {
             }
 
             var imported: [ChatAttachment] = []
-            var totalBytes = attachments.reduce(0) { $0 + $1.byteCount }
+            var totalBytes = attachments.reduce(into: 0) { total, item in
+                let (sum, overflow) = total.addingReportingOverflow(item.byteCount)
+                total = overflow ? Int.max : sum
+            }
+
             for url in urls {
-                let hasAccess = url.startAccessingSecurityScopedResource()
-                defer {
-                    if hasAccess { url.stopAccessingSecurityScopedResource() }
+                let remainingMessageBytes = AttachmentLimits.maximumTotalBytesPerMessage - totalBytes
+                guard remainingMessageBytes > 0 else {
+                    throw AttachmentValidationError.totalSizeExceeded
                 }
 
-                let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-                let size = (attributes[.size] as? NSNumber)?.intValue ?? 0
-                guard size > 0 else {
-                    throw AttachmentValidationError.emptyFile
+                let attachment = try SecurityScopedFileAccess.withAccess(
+                    to: url,
+                    startAccessing: { $0.startAccessingSecurityScopedResource() },
+                    stopAccessing: { $0.stopAccessingSecurityScopedResource() }
+                ) {
+                    let resourceType = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
+                        ?? UTType(filenameExtension: url.pathExtension)
+                    guard let resourceType else {
+                        throw AttachmentValidationError.invalidMimeType
+                    }
+
+                    let readLimit = min(AttachmentLimits.maximumBytesPerFile, remainingMessageBytes)
+                    let data = try readBoundedData(from: url, maximumBytes: readLimit)
+                    guard !data.isEmpty else {
+                        throw AttachmentValidationError.emptyFile
+                    }
+                    guard data.count <= remainingMessageBytes else {
+                        throw AttachmentValidationError.totalSizeExceeded
+                    }
+
+                    guard let attachment = makeAttachment(url: url, type: resourceType, data: data) else {
+                        throw AttachmentValidationError.invalidMimeType
+                    }
+                    if let validationError = attachment.validationError {
+                        throw validationError
+                    }
+                    return attachment
                 }
-                guard size <= AttachmentLimits.maximumBytesPerFile else {
-                    throw AttachmentValidationError.fileTooLarge
-                }
-                let (newTotal, overflow) = totalBytes.addingReportingOverflow(size)
+
+                let (newTotal, overflow) = totalBytes.addingReportingOverflow(attachment.byteCount)
                 guard !overflow, newTotal <= AttachmentLimits.maximumTotalBytesPerMessage else {
                     throw AttachmentValidationError.totalSizeExceeded
                 }
                 totalBytes = newTotal
-
-                let resourceType = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
-                    ?? UTType(filenameExtension: url.pathExtension)
-                guard let resourceType,
-                      let attachment = makeAttachment(url: url, type: resourceType) else {
-                    throw AttachmentValidationError.invalidMimeType
-                }
-                if let validationError = attachment.validationError {
-                    throw validationError
-                }
                 imported.append(attachment)
             }
-            attachments.append(contentsOf: imported)
+            attachments = try AttachmentCompatibility.validatedDraft(
+                existing: attachments,
+                adding: imported
+            )
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingErrorMessage.message(
+                for: error,
+                fallback: "Dosya eklenemedi. Ayrıntılar gizlilik nedeniyle gösterilmedi."
+            )
             isShowingError = true
         }
     }
 
-    private func makeAttachment(url: URL, type: UTType) -> ChatAttachment? {
+    private func readBoundedData(from url: URL, maximumBytes: Int) throws -> Data {
+        do {
+            return try BoundedFileReader.read(from: url, maximumBytes: maximumBytes)
+        } catch BoundedFileReadError.exceededLimit {
+            throw maximumBytes == AttachmentLimits.maximumBytesPerFile
+                ? AttachmentValidationError.fileTooLarge
+                : AttachmentValidationError.totalSizeExceeded
+        }
+    }
+
+    private func makeAttachment(url: URL, type: UTType, data: Data) -> ChatAttachment? {
         let mimeType = type.preferredMIMEType ?? "application/octet-stream"
         let normalized = mimeType.lowercased()
         let kind: AttachmentKind
@@ -119,10 +167,6 @@ struct AttachmentPickerView: View {
             kind = .video
         } else {
             kind = .document
-        }
-
-        guard let data = try? Data(contentsOf: url) else {
-            return nil
         }
 
         return ChatAttachment(

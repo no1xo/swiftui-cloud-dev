@@ -1,0 +1,30 @@
+PROPRIETARY SOFTWARE LICENSE
+All Rights Reserved
+
+Copyright (c) 2026 no1xo
+
+1. Ownership
+The SwiftUI Cloud Development software, including its source code, architecture, user interface, documentation, branding, and original assets (the "Software"), is proprietary and protected by applicable intellectual property laws. All rights not expressly granted below are reserved by the copyright holder.
+
+2. Limited permission
+Except for the limited rights that GitHub's Terms of Service expressly grant to users of a public repository (including viewing and forking the repository on GitHub), no licence or other right is granted to use the Software.
+
+Without prior written permission from the copyright holder, you may not:
+- use, execute, or deploy the Software or any substantial part of it;
+- copy, reproduce, modify, adapt, or create derivative works from the Software;
+- distribute, publish, sublicense, sell, rent, or commercially exploit the Software;
+- incorporate the Software or substantial portions of it into another product or service.
+
+A GitHub fork or public copy does not, by itself, grant permission to use, distribute, or commercially exploit the Software outside the limited rights granted by GitHub's Terms of Service.
+
+3. Third-party materials
+This licence applies only to material owned by the copyright holder. Third-party libraries, models, model weights, trademarks, and other materials remain subject to their own licences and terms. Where a third-party licence conflicts with this notice, the applicable third-party licence governs that material.
+
+4. No warranty
+To the maximum extent permitted by applicable law, the Software is provided "as is", without warranties of any kind. Nothing in this clause excludes or limits rights that cannot lawfully be excluded or limited.
+
+5. Requests for permission
+For written permission or commercial licensing enquiries, contact the repository owner through the GitHub account associated with this repository.
+
+6. No open-source grant
+The Software is not released under the MIT, Apache-2.0, GPL, BSD, or any other open-source licence. No rights are granted by implication, estoppel, or otherwise, except as expressly stated above.

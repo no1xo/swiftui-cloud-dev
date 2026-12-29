@@ -1,0 +1,322 @@
+name: iOS CI
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "App/**"
+      - "Tests/**"
+      - "project.yml"
+      - "Package.swift"
+      - "Package.resolved"
+      - "*.xcconfig"
+      - "docs/**"
+      - ".github/workflows/ios-ci.yml"
+      - ".github/scripts/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-ci-v2-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  XCODE_PROJECT: SwiftUICloudDev.xcodeproj
+  UI_TEST_SCHEME: SwiftUICloudDevUITests
+jobs:
+  static-analysis:
+    name: Static analysis
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test CI inactivity watchdog on macOS
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s .github/scripts/tests -p 'test_*.py' -v
+
+      - name: Prepare pinned Xcode toolchain and project
+        run: bash .github/scripts/ios_ci_bootstrap.sh
+      - name: Analyze iOS app without booting a simulator
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild analyze \
+            -project "$XCODE_PROJECT" \
+            -scheme SwiftUICloudDev \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+  tests:
+    name: Unit and UI tests (iPhone 17 Pro Simulator)
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      UI_TESTS: |
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardShowsWorkspaceSummary
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensChat
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatHistoryDrawerOpensAndShowsSearch
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatComposerExposesAccessibleNativeControls
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testStartingNewConversationClearsUnsentDraft
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testEmptyChatOffersDirectAccessToConnectionConfiguration
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationPanelExpandsAndCollapses
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensDiagnostics
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensProviderConnections
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderScreenShowsConnectionSummary
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDiagnosticsScreenShowsSummary
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensWebSearch
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensProviderManagement
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensWebSearchManagement
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatComposerRemainsAccessibleAtAccessibilityDynamicType
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationRemainsAccessibleAtAccessibilityDynamicType
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderConnectionFormRemainsAccessibleAtAccessibilityDynamicType
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Prepare pinned Xcode toolchain and project
+        run: bash .github/scripts/ios_ci_bootstrap.sh
+      - name: Select and boot iPhone simulator
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          SIMULATOR_DEVICES="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices available)"
+          SIMULATOR_UDID="$(printf '%s\n' "$SIMULATOR_DEVICES" | awk -F '[()]' '/iPhone 17 Pro/ { print $2; exit }')"
+          if [[ -z "$SIMULATOR_UDID" ]]; then
+            printf '%s\n' "$SIMULATOR_DEVICES"
+            echo "Required iPhone 17 Pro simulator was not found in the pinned Xcode image."
+            exit 1
+          fi
+          echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIMULATOR_UDID" || {
+            CURRENT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices)"
+            printf '%s\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
+          }
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+      - name: Build unit and UI test products
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \
+            -project "$XCODE_PROJECT" \
+            -scheme "$UI_TEST_SCHEME" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            -only-testing:SwiftUICloudDevTests \
+            -only-testing:SwiftUICloudDevUITests \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=-
+      - name: Run complete unit and UI test suites
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEST_ARGS=("-only-testing:SwiftUICloudDevTests")
+          UI_TEST_COUNT=0
+          while IFS= read -r TEST_IDENTIFIER; do
+            if [[ -n "$TEST_IDENTIFIER" ]]; then
+              TEST_ARGS+=("-only-testing:$TEST_IDENTIFIER")
+              UI_TEST_COUNT=$((UI_TEST_COUNT + 1))
+            fi
+          done <<< "$UI_TESTS"
+          if [[ "$UI_TEST_COUNT" -ne 18 ]]; then
+            echo "Expected 18 UI test identifiers; found $UI_TEST_COUNT."
+            exit 1
+          fi
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild test-without-building \
+            -project "$XCODE_PROJECT" \
+            -scheme "$UI_TEST_SCHEME" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            "${TEST_ARGS[@]}" \
+            -resultBundlePath "$RUNNER_TEMP/SwiftUICloudDev-AllTests.xcresult" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=-
+      - name: Export unit and UI test result summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESULT_BUNDLE="$RUNNER_TEMP/SwiftUICloudDev-AllTests.xcresult"
+          if [[ ! -d "$RESULT_BUNDLE" ]]; then
+            echo "No Xcode result bundle was produced." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          SUMMARY_JSON="$RUNNER_TEMP/SwiftUICloudDev-TestSummary.json"
+          TESTS_JSON="$RUNNER_TEMP/SwiftUICloudDev-TestCases.json"
+          if xcrun xcresulttool get test-results summary --path "$RESULT_BUNDLE" > "$SUMMARY_JSON"; then
+            python3 - "$SUMMARY_JSON" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          print("## XCTest result summary")
+          for key in ("title", "result", "totalTestCount", "passedTests", "failedTests", "skippedTests"):
+              if key in data:
+                  print(f"- {key}: {data[key]}")
+          for failure in data.get("testFailures", []):
+              print(f"- Failure: {failure}")
+          PY
+          else
+            echo "xcresulttool could not export the test summary." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" > "$TESTS_JSON" || true
+      - name: Install, launch and capture simulator smoke screenshot
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/SwiftUICloudDev.app"
+          test -d "$APP_PATH"
+          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")"
+          [[ "$BUNDLE_ID" == "com.no1xo.SwiftUICloudDev" ]]
+          python3 .github/scripts/idle_watchdog.py -- xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
+          LAUNCH_OUTPUT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" "$BUNDLE_ID")"
+          printf '%s\n' "$LAUNCH_OUTPUT"
+          [[ "$LAUNCH_OUTPUT" == *"$BUNDLE_ID:"* ]]
+          SCREENSHOT_PATH="$RUNNER_TEMP/SwiftUICloudDev-Simulator.png"
+          python3 .github/scripts/idle_watchdog.py -- xcrun simctl io "$SIMULATOR_UDID" screenshot "$SCREENSHOT_PATH"
+          test -s "$SCREENSHOT_PATH"
+      - name: Upload simulator screenshot
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-simulator-screenshot
+          path: ${{ runner.temp }}/SwiftUICloudDev-Simulator.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload unit and UI test results on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-test-results
+          path: |
+            ${{ runner.temp }}/SwiftUICloudDev-AllTests.xcresult
+            ${{ runner.temp }}/SwiftUICloudDev-TestSummary.json
+            ${{ runner.temp }}/SwiftUICloudDev-TestCases.json
+          if-no-files-found: ignore
+          retention-days: 3
+  device-build:
+    name: Release device build and IPA
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Prepare pinned Xcode toolchain and project
+        run: bash .github/scripts/ios_ci_bootstrap.sh
+      - name: Build and validate unsigned arm64 iOS device app
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          DERIVED_DATA="$RUNNER_TEMP/DeviceDerivedData"
+          DEVICE_PRODUCTS="$DERIVED_DATA/Build/Products/Release-iphoneos"
+          BUILD_LOG="$RUNNER_TEMP/ios-device-build.log"
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build \
+            -project "$XCODE_PROJECT" \
+            -scheme SwiftUICloudDev \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$DERIVED_DATA" \
+            -showBuildTimingSummary \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" 2>&1 | tee "$BUILD_LOG"
+          APP_PATH="$DEVICE_PRODUCTS/SwiftUICloudDev.app"
+          test -d "$APP_PATH"
+          INFO_PLIST="$APP_PATH/Info.plist"
+          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO_PLIST")"
+          MINIMUM_IOS="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$INFO_PLIST")"
+          PLATFORM="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$INFO_PLIST")"
+          EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$INFO_PLIST")"
+          ARCHS="$(lipo -archs "$APP_PATH/$EXECUTABLE")"
+          [[ "$BUNDLE_ID" == "com.no1xo.SwiftUICloudDev" ]]
+          [[ "$MINIMUM_IOS" == "17.0" ]]
+          [[ "$PLATFORM" == "iPhoneOS" ]]
+          case " $ARCHS " in *" arm64 "*) ;; *) echo "arm64 slice missing: $ARCHS"; exit 1 ;; esac
+          test -f "$APP_PATH/PrivacyInfo.xcprivacy"
+          plutil -lint "$APP_PATH/PrivacyInfo.xcprivacy"
+          if find "$APP_PATH" -name embedded.mobileprovision -print -quit | grep -q .; then
+            echo "Unexpected embedded provisioning profile in unsigned IPA input."
+            exit 1
+          fi
+          echo "Validated $BUNDLE_ID; iOS $MINIMUM_IOS; $PLATFORM; $ARCHS"
+      - name: Package and verify unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/DeviceDerivedData/Build/Products/Release-iphoneos/SwiftUICloudDev.app"
+          PACKAGE_ROOT="$RUNNER_TEMP/ipa-package"
+          ARTIFACT_DIR="$RUNNER_TEMP/ios-device-ipa"
+          IPA_PATH="$ARTIFACT_DIR/SwiftUICloudDev-unsigned.ipa"
+          mkdir -p "$PACKAGE_ROOT/Payload" "$ARTIFACT_DIR"
+          ditto "$APP_PATH" "$PACKAGE_ROOT/Payload/SwiftUICloudDev.app"
+          (cd "$PACKAGE_ROOT" && /usr/bin/zip -qry "$IPA_PATH" Payload)
+          /usr/bin/unzip -tq "$IPA_PATH"
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx "Payload/SwiftUICloudDev.app/Info.plist"
+          /usr/bin/unzip -Z1 "$IPA_PATH" | grep -Fx "Payload/SwiftUICloudDev.app/PrivacyInfo.xcprivacy"
+          (cd "$ARTIFACT_DIR" && shasum -a 256 "SwiftUICloudDev-unsigned.ipa" > SHA256SUMS)
+          {
+            echo "Artifact: SwiftUICloudDev-unsigned.ipa"
+            echo "Commit: $GITHUB_SHA"
+            echo "Bundle ID: com.no1xo.SwiftUICloudDev"
+            echo "Minimum iOS: 17.0"
+            echo "Platform: iPhoneOS"
+            echo "Architecture: arm64"
+            echo "Signing: intentionally unsigned; sign locally with Apple Account"
+          } > "$ARTIFACT_DIR/BUILD-INFO.txt"
+          ls -lh "$ARTIFACT_DIR"
+      - name: Upload unsigned iOS device IPA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-device-ipa-unsigned
+          path: ${{ runner.temp }}/ios-device-ipa/*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload device build diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-device-build-diagnostics
+          path: ${{ runner.temp }}/ios-device-build.log
+          if-no-files-found: ignore
+          retention-days: 3
+  ci-gate:
+    name: Build and test (macOS 26 / Xcode 26.6)
+    if: always()
+    needs:
+      - static-analysis
+      - tests
+      - device-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every parallel validation job to pass
+        env:
+          STATIC_ANALYSIS_RESULT: ${{ needs.static-analysis.result }}
+          TESTS_RESULT: ${{ needs.tests.result }}
+          DEVICE_BUILD_RESULT: ${{ needs.device-build.result }}
+        run: |
+          set -euo pipefail
+          for result in "$STATIC_ANALYSIS_RESULT" "$TESTS_RESULT" "$DEVICE_BUILD_RESULT"; do
+            if [[ "$result" != "success" ]]; then
+              echo "A required iOS validation job did not succeed: $result"
+              exit 1
+            fi
+          done
+          echo "All parallel iOS validation jobs succeeded."
