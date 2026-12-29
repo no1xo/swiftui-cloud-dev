@@ -72,7 +72,7 @@ Acceptance:
 
 ## Stage 3 — Chat Runtime and lifecycle
 
-Status: the core runtime implementation is present; stage acceptance remains open until all listed conformance and integration evidence is reviewed on the current PR head.
+Status: completed for the automated Stage 3 acceptance scope on merged PR #1 head `b97bf84cb2409557d1fae6a9f453755029f8957a`. Exact-head iOS CI run `52523623578` completed successfully, including the full Unit + UI test step. Evidence includes `ChatRuntimeTests` (22 tests), `ToolRuntimeLoopTests` (7), `ToolOrchestratorTests` (8), `OpenAIChatCompletionsEngineTests` (25), `OpenAIChatToolAdapterTests` (7), and `AssistantStreamPumpTests` (3). These cover mock tool-call continuation, approval denial/approval, duplicate-call rejection, bounded sequential execution, tool/request timeout, cancellation propagation, provider error normalization/malformed streams, and MainActor responsiveness while streaming. This closes the listed automated Stage 3 acceptance criteria; it does not claim physical-device performance or production provider coverage.
 
 Implemented runtime behavior:
 - One active inference request per conversation, typed streaming events, task cancellation, and persistence of terminal assistant output.
@@ -96,7 +96,7 @@ Acceptance:
 
 ## Stage 4 — Conversation persistence and context manager
 
-Status: SQLite is the implemented conversation persistence backend. Stage acceptance remains open until migration, interrupted-write, recovery, deletion, and archive-transfer criteria are reviewed against current tests and CI evidence.
+Status: SQLite is the implemented conversation persistence backend. Migration, transactional rollback, recovery, deletion, and archive-transfer test criteria are substantially covered by `SQLiteConversationRepositoryTests` (15 tests) and exact-head green iOS CI on `b97bf84cb2409557d1fae6a9f453755029f8957a`; Stage 4 remains open for two verified gaps: (1) context-window budgeting is not wired into `SendMessageCommand`/`ChatRuntime` despite optional `ModelEndpoint.contextWindow` and `InferenceCapabilities.contextWindowTokens`; `ChatRuntimeTests.testRuntimePassesCompleteSQLiteConversationHistoryWithoutMessageCountCap` explicitly confirms that full history is forwarded without a cap; (2) `testFailedMessageInsertRollsBackConversationRow` validates SQL transaction rollback, but there is no process-termination/crash-injection test proving recovery after interruption mid-transaction. Do not call Stage 4 complete until these gaps are resolved with tests or explicitly accepted as non-goals.
 
 Current implementation evidence:
 - SQLite repository uses WAL, FULL synchronous durability, transactions, schema migrations, integrity checks, and controlled recovery/restore behavior.
@@ -192,7 +192,7 @@ Acceptance:
 
 ## Current implementation status
 
-The canonical target is `main`. Promotion of the maintained application from `scaffold/ios-app` is tracked by [PR #1](https://github.com/no1xo/swiftui-cloud-dev/pull/1). The PR's latest head SHA is the only candidate revision for merge decisions; earlier branch commits and CI runs are historical evidence, not substitutes for current-head checks.
+The canonical target is `main`. The maintained application was promoted from `scaffold/ios-app` by [PR #1](https://github.com/no1xo/swiftui-cloud-dev/pull/1), merged as `4f84750dc385291df3aaf1da58f0b666c65d3d07`. The exact PR head `b97bf84cb2409557d1fae6a9f453755029f8957a` passed all five required GitHub-hosted workflows before merge. Future work must branch from current `main`; the historical PR head is validation evidence, not the new candidate revision.
 
 ### Implemented application capabilities
 
@@ -215,7 +215,7 @@ The canonical target is `main`. Promotion of the maintained application from `sc
 
 ### Current validation policy
 
-The PR #1 checks page is the authoritative, live record for the latest candidate. The PR runs the GitHub-hosted iOS CI, Linux Core CI, Linux iOS Compatibility CI (isim), supply-chain audit, and live OpenAI-compatible integration when relevant paths change. Push validation also covers `main` and the integration branch during the transition.
+PR #1 is merged. Its exact head `b97bf84cb2409557d1fae6a9f453755029f8957a` passed iOS CI, Linux Core CI, Linux iOS Compatibility CI (isim), Supply Chain Security, and Live OpenAI-compatible Integration before merge. The successful iOS run also passed static analysis, complete Unit + UI tests, Simulator smoke launch/screenshot, Release arm64 build, unsigned IPA packaging, and artifact upload. No separate post-merge push run was observed for merge commit `4f84750dc385291df3aaf1da58f0b666c65d3d07`; the PR-head evidence must not be misreported as a push-triggered merge-commit run.
 
 A previous iOS CI baseline (run `52378775710`, commit `7b1723d`) passed static analysis, unit tests, and dashboard/chat UI tests but failed the settings-accessibility UI shard because a test asserted a navigation-bar element that is not exposed in that compact navigation layout. Its Release device build was terminated after 180 seconds without compiler output by the idle watchdog. PR #1 replaces the brittle navigation-bar assertion with destination-control checks and raises the Release build's inactivity threshold to 600 seconds while retaining the 12-minute step timeout.
 
@@ -224,8 +224,12 @@ Earlier Linux compatibility and supply-chain successes are retained as historica
 Physical-device acceptance, real-world journeys, App Store submission, penetration testing, and legal review are not claimed as complete. P11 remains the final physical-device and human-validation stage.
 
 
-## Latest candidate validation update — 2026-12-29
+## PR #1 final validation and merge — 2026-12-29
 
-PR #1 candidate `7cb2741cdb2a53db227540b65f089e6f07927d10` passed Linux Core, isim compatibility, supply-chain, live OpenAI-compatible integration, iOS static analysis, and unsigned Release arm64 IPA validation. The iPhone 17 Pro Simulator complete Unit/UI test command failed; the smoke launch/screenshot steps were skipped. The failure artifact (`.xcresult`, approximately 101 MB) was retained, but GitHub job-log retrieval returned BlobNotFound, so no specific failing test or root cause is claimed yet.
-
-The next CI revision reduces the Simulator test job timeout from 75 to 60 minutes and the complete Unit/UI test step from 30 to 25 minutes. The 600-second output/CPU inactivity watchdog remains unchanged because it detects inactivity rather than total elapsed time. An always-run `xcresulttool` summary/test-tree export is added to surface the exact failed test and diagnostic message in the next run. Merge remains blocked until all required workflows pass on one exact PR head.
+- PR #1 head `b97bf84cb2409557d1fae6a9f453755029f8957a` completed all five required GitHub-hosted workflows successfully: iOS CI run `52523623578`, Linux Core `52523623520`, Linux iOS Compatibility `52523623537`, Live OpenAI-compatible Integration `52523623519`, and Supply Chain Security `52523623512`.
+- iOS CI passed static analysis, Simulator boot, test-product build, the complete Unit + UI test suite, xcresulttool summary/test-tree export, Simulator app launch/screenshot, screenshot artifact upload, Release arm64 device build, unsigned IPA packaging, and IPA artifact upload. No test or required job was skipped.
+- The Simulator job timeout is 60 minutes; the complete XCTest step timeout is 25 minutes; the 600-second output/CPU inactivity watchdog remains unchanged. This exact run completed successfully under those bounds.
+- PR #1 merged into `main` as `4f84750dc385291df3aaf1da58f0b666c65d3d07`. GitHub reports the PR closed and merged, and the `main` branch ref resolves to the merge commit.
+- Retained artifacts from the successful iOS run: Simulator screenshot artifact `18146869708` and unsigned IPA artifact `18144439398`.
+- No separate post-merge push workflow run was observed for the merge commit. Do not claim one occurred.
+- Physical-device and human acceptance remain deferred to P11. Simulator launch and unsigned IPA build are not physical-device install/launch acceptance.
