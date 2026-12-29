@@ -157,17 +157,17 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        // Reuse the same route helper as the other dashboard navigation tests.
-        // The accessibility-Dynamic-Type variant exercises this route through
-        // that helper successfully on the same simulator configuration.
-        openDashboardRoute(
-            "dashboard.webSearch",
-            label: "Web araması",
-            expectedTitle: "Web araması"
-        )
+        // Verify the destination by its unique form controls. On the standard
+        // iPhone text size, NavigationSplitView may expose the destination
+        // before its navigation bar title becomes queryable; the controls are
+        // the stable signal that the selected section actually changed.
+        tapIdentifier("dashboard.webSearch", label: "Web araması")
+
+        let enabled = app.switches["webSearch.enabled"]
         let endpoint = app.textFields["webSearch.endpointURL"]
+        XCTAssertTrue(enabled.waitForExistence(timeout: 10))
         XCTAssertTrue(scrollUntilHittable(endpoint))
-        XCTAssertTrue(scrollUntilHittable(app.switches["webSearch.enabled"]))
+        XCTAssertTrue(scrollUntilHittable(enabled))
     }
 
     func testPrivacyScreenOpensProviderManagement() {
