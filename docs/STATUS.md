@@ -22,6 +22,15 @@ Current main: `4f84750dc385291df3aaf1da58f0b666c65d3d07` (merge commit for PR #1
 - Future changes must use a new branch and pull request; do not commit directly to `main`.
 - No unit, UI, static-analysis, device-build, Linux compatibility, integration, or supply-chain check may be skipped to force a future merge.
 
+## Post-merge acceptance audit
+
+- Stage 3 automated acceptance is closed on the exact PR #1 head validated by iOS CI run `52523623578`. The test suite contains focused coverage for ChatRuntime/tool continuation, approvals, cancellation, request/tool deadlines, malformed provider/tool responses, and MainActor streaming responsiveness. This is automated Simulator/CI evidence only.
+- Stage 4 remains open. SQLite migration v1/v2/v3, transactional rollback, recovery, deletion, archive import/export, attachment BLOB cascade deletion, and legacy migration have focused tests.
+- Verified Stage 4 gap: context-window metadata exists as optional `ModelEndpoint.contextWindow` / `InferenceCapabilities.contextWindowTokens`, but it is not passed into `SendMessageCommand` or enforced by `ChatRuntime`. The runtime sends complete stored history; `testRuntimePassesCompleteSQLiteConversationHistoryWithoutMessageCountCap` proves this behavior.
+- Verified Stage 4 gap: transaction rollback is tested, but no process-termination/crash-injection test validates a mid-transaction interruption followed by repository restart.
+- `docs/CONTEXT_BUDGETING.md` records the safe design boundary and initial open-source tokenizer review. No dependency or heuristic estimator was adopted: arbitrary OpenAI-compatible model IDs do not establish tokenizer identity, and multimodal accounting needs model/provider-specific evidence.
+- Do not advance Stage 4 to complete or claim context-budget protection until exact model/tokenizer mappings, context-window propagation, request-only history projection, multimodal accounting, and interruption recovery are validated.
+
 ## Current implementation
 
 - SwiftUI iOS 17+ application with a modular-monolith structure and a centralized composition root.
