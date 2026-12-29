@@ -57,9 +57,7 @@ final class DashboardNavigationUITests: XCTestCase {
     func testStartingNewConversationClearsUnsentDraft() {
         openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
 
-        let composer = app.descendants(matching: .any)
-            .matching(identifier: "chat.messageComposer")
-            .firstMatch
+        let composer = app.textFields["chat.messageComposer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         composer.tap()
         XCTAssertTrue(
@@ -163,11 +161,19 @@ final class DashboardNavigationUITests: XCTestCase {
         // the stable signal that the selected section actually changed.
         tapIdentifier("dashboard.webSearch", label: "Web araması")
 
-        let enabled = app.switches["webSearch.enabled"]
         let endpoint = app.textFields["webSearch.endpointURL"]
-        XCTAssertTrue(enabled.waitForExistence(timeout: 10))
-        XCTAssertTrue(scrollUntilHittable(endpoint))
-        XCTAssertTrue(scrollUntilHittable(enabled))
+        XCTAssertTrue(
+            scrollUntilHittable(endpoint),
+            "The Web Search destination must expose its unique endpoint field."
+        )
+
+        let enabled = app.descendants(matching: .any)
+            .matching(identifier: "webSearch.enabled")
+            .firstMatch
+        XCTAssertTrue(
+            scrollUntilHittable(enabled),
+            "The Web Search destination must expose its enable control."
+        )
     }
 
     func testPrivacyScreenOpensProviderManagement() {
