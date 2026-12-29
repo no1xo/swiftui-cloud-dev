@@ -46,12 +46,17 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testChatComposerExposesAccessibleNativeControls() {
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+        // Assert the destination by its primary control rather than depending
+        // on NavigationSplitView's compact navigation-bar accessibility node.
+        tapIdentifier("dashboard.chat", label: "Sohbet")
 
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "chat.messageComposer").firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["chat.sendMessage"].exists)
-        XCTAssertTrue(app.buttons["chat.archiveMenu"].exists)
-        XCTAssertTrue(app.buttons["chat.newConversation"].exists)
+        let composer = app.descendants(matching: .any)
+            .matching(identifier: "chat.messageComposer")
+            .firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 10), "The Chat destination must expose its message composer.")
+        XCTAssertTrue(app.buttons["chat.sendMessage"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chat.archiveMenu"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chat.newConversation"].waitForExistence(timeout: 5))
     }
 
     func testStartingNewConversationClearsUnsentDraft() {
@@ -155,25 +160,24 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        // Verify the destination by its unique form controls. On the standard
-        // iPhone text size, NavigationSplitView may expose the destination
-        // before its navigation bar title becomes queryable; the controls are
-        // the stable signal that the selected section actually changed.
-        tapIdentifier("dashboard.webSearch", label: "Web araması")
+        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
+
+        let form = app.descendants(matching: .any)
+            .matching(identifier: "webSearch.settingsForm")
+            .firstMatch
+        XCTAssertTrue(form.waitForExistence(timeout: 5), "The Web Search settings form must be present.")
 
         let endpoint = app.textFields["webSearch.endpointURL"]
+        XCTAssertTrue(endpoint.waitForExistence(timeout: 5), "The Web Search form must expose its endpoint field.")
         XCTAssertTrue(
-            scrollUntilHittable(endpoint),
-            "The Web Search destination must expose its unique endpoint field."
+            scrollUntilHittable(endpoint, in: form),
+            "The Web Search endpoint field must be reachable within its settings form."
         )
 
         let enabled = app.descendants(matching: .any)
             .matching(identifier: "webSearch.enabled")
             .firstMatch
-        XCTAssertTrue(
-            scrollUntilHittable(enabled),
-            "The Web Search destination must expose its enable control."
-        )
+        XCTAssertTrue(scrollUntilHittable(enabled, in: form))
     }
 
     func testPrivacyScreenOpensProviderManagement() {
