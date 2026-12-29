@@ -59,7 +59,7 @@ jobs:
   tests:
     name: Unit and UI tests (iPhone 17 Pro Simulator)
     runs-on: macos-26-intel
-    timeout-minutes: 75
+    timeout-minutes: 60
     env:
       UI_TESTS: |
         SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardShowsWorkspaceSummary
@@ -120,7 +120,7 @@ jobs:
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
       - name: Run complete unit and UI test suites
-        timeout-minutes: 30
+        timeout-minutes: 25
         shell: bash
         run: |
           set -euo pipefail
@@ -146,6 +146,33 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/SwiftUICloudDev-AllTests.xcresult" \
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_IDENTITY=-
+      - name: Export unit and UI test result summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESULT_BUNDLE="$RUNNER_TEMP/SwiftUICloudDev-AllTests.xcresult"
+          if [[ ! -d "$RESULT_BUNDLE" ]]; then
+            echo "No Xcode result bundle was produced." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          SUMMARY_JSON="$RUNNER_TEMP/SwiftUICloudDev-TestSummary.json"
+          TESTS_JSON="$RUNNER_TEMP/SwiftUICloudDev-TestCases.json"
+          if xcrun xcresulttool get test-results summary --path "$RESULT_BUNDLE" > "$SUMMARY_JSON"; then
+            python3 - "$SUMMARY_JSON" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          print("## XCTest result summary")
+          for key in ("title", "result", "totalTestCount", "passedTests", "failedTests", "skippedTests"):
+              if key in data:
+                  print(f"- {key}: {data[key]}")
+          for failure in data.get("testFailures", []):
+              print(f"- Failure: {failure}")
+          PY
+          else
+            echo "xcresulttool could not export the test summary." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" > "$TESTS_JSON" || true
       - name: Install, launch and capture simulator smoke screenshot
         timeout-minutes: 6
         shell: bash
@@ -175,7 +202,10 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ios-test-results
-          path: ${{ runner.temp }}/SwiftUICloudDev-AllTests.xcresult
+          path: |
+            ${{ runner.temp }}/SwiftUICloudDev-AllTests.xcresult
+            ${{ runner.temp }}/SwiftUICloudDev-TestSummary.json
+            ${{ runner.temp }}/SwiftUICloudDev-TestCases.json
           if-no-files-found: ignore
           retention-days: 3
   device-build:
