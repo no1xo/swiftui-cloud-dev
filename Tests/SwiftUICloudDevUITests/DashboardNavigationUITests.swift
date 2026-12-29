@@ -155,7 +155,9 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
+        // The compact NavigationSplitView may not expose a separate navigation bar
+        // for the selected detail. Verify the destination through its unique controls.
+        tapIdentifier("dashboard.webSearch", label: "Web araması")
         let endpoint = app.textFields["webSearch.endpointURL"]
         XCTAssertTrue(endpoint.waitForExistence(timeout: 5), "The Web Search destination must expose its unique endpoint field.")
         XCTAssertTrue(scrollUntilHittable(endpoint))
