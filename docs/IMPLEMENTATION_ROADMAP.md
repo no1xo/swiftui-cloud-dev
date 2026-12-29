@@ -222,3 +222,10 @@ A previous iOS CI baseline (run `52378775710`, commit `7b1723d`) passed static a
 Earlier Linux compatibility and supply-chain successes are retained as historical evidence only. They do not waive the requirement that every required workflow pass on the latest PR head before merge. No tests are skipped to satisfy the merge gate.
 
 Physical-device acceptance, real-world journeys, App Store submission, penetration testing, and legal review are not claimed as complete. P11 remains the final physical-device and human-validation stage.
+
+
+## Latest candidate validation update — 2026-12-29
+
+PR #1 candidate `7cb2741cdb2a53db227540b65f089e6f07927d10` passed Linux Core, isim compatibility, supply-chain, live OpenAI-compatible integration, iOS static analysis, and unsigned Release arm64 IPA validation. The iPhone 17 Pro Simulator complete Unit/UI test command failed; the smoke launch/screenshot steps were skipped. The failure artifact (`.xcresult`, approximately 101 MB) was retained, but GitHub job-log retrieval returned BlobNotFound, so no specific failing test or root cause is claimed yet.
+
+The next CI revision reduces the Simulator test job timeout from 75 to 60 minutes and the complete Unit/UI test step from 30 to 25 minutes. The 600-second output/CPU inactivity watchdog remains unchanged because it detects inactivity rather than total elapsed time. An always-run `xcresulttool` summary/test-tree export is added to surface the exact failed test and diagnostic message in the next run. Merge remains blocked until all required workflows pass on one exact PR head.
