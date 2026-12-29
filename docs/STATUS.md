@@ -73,3 +73,11 @@ Current candidate: the latest PR #1 head SHA (treat the PR head, not an earlier 
 - First PR #3 CI run on `7e028f2ee23ef2cf6932c65d868c4b08aede4087`: Linux `isim`, SBOM/security, static analysis, and Release/unsigned IPA passed. Simulator job failed during `xcodebuild build-for-testing`; XCTest execution did not start and no `.xcresult` was produced. The aggregate iOS validation check consequently failed.
 - Source inspection identified a deterministic compile-time mismatch: `testDashboardOpensWebSearch` called `scrollUntilHittable(_:in:)`, but only the one-argument helper existed. The intended overload insertion had not been applied to the source file. Added the missing container-scoped overload to the UI test target on the same fix branch.
 - Follow-up commit: `84b3e938b944a1e63018ff5aee9c82c743aa19b9`. This addresses the test-target compile mismatch only; no claim is made that Simulator tests now pass. Await a fresh exact-head CI run, then inspect the exported XCTest summary and failures.
+
+
+## PR #3 diagnostic follow-up — 2026-12-29
+
+- PR #3 head `7e028f2ee23ef2cf6932c65d868c4b08aede4087` passed Supply Chain Security, isim compatibility, static analysis, and Release unsigned arm64 IPA validation. Its Simulator `build-for-testing` step failed with Xcode exit code 65 before creating an `.xcresult` bundle.
+- The failed job log exposed no compiler diagnostic and the workflow did not retain a dedicated build log. Do not infer a source-level compiler defect from exit code 65 alone.
+- Added `tee` capture for the complete `build-for-testing` output and included `ios-test-products-build.log` in the failure artifact. This is diagnostic-only; all tests remain mandatory.
+- Re-run on the updated PR head and use the captured compiler output or result bundle to determine the next action.
