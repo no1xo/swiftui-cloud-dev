@@ -12,6 +12,16 @@ Current candidate: the latest PR #1 head SHA (treat the PR head, not an earlier 
 - No unit, UI, static-analysis, device-build, Linux compatibility, integration, or supply-chain check may be skipped to force a merge.
 - Physical-device and human acceptance remain deferred to P11; automated Simulator and CI evidence must not be described as physical-device validation.
 
+## Latest candidate CI (2026-12-29)
+
+- Candidate head before timeout/diagnostic update: `7cb2741cdb2a53db227540b65f089e6f07927d10`.
+- Linux Core, Linux iOS Compatibility (isim), Supply Chain Security, and Live OpenAI-compatible Integration passed on that exact head.
+- iOS Release arm64 build/unsigned IPA and Static Analysis passed.
+- The iPhone 17 Pro Simulator unit/UI test command failed; simulator smoke and screenshot steps were skipped. The `.xcresult` failure artifact was captured (about 101 MB). GitHub job-log retrieval returned BlobNotFound, so the exact failing test/root cause is not yet asserted.
+- CI timeout refinement: Simulator test job reduced from 75 to 60 minutes; complete XCTest step reduced from 30 to 25 minutes. The 600-second output/CPU inactivity watchdog is deliberately unchanged to avoid killing legitimate quiet simulator/test activity.
+- A best-effort `xcresulttool` JSON summary/test-tree export step was added so the next exact-head run exposes actionable failure details in the job summary and artifact.
+- PR #1 remains open; do not merge until all required workflows pass on the same latest head.
+
 ## Current implementation
 
 - SwiftUI iOS 17+ application with a modular-monolith structure and a centralized composition root.
