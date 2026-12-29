@@ -123,3 +123,13 @@ Current candidate: the latest PR #1 head SHA (treat the PR head, not an earlier 
 - Root cause: the workflow wrapped Simulator boot and bootstatus commands with `idle_watchdog.py` defaults (180 seconds), even though legitimate simulator initialization can remain quiet longer. The step's existing GitHub timeout is 10 minutes.
 - Corrected both `xcrun simctl boot` and `xcrun simctl bootstatus` invocations to use a 600-second watchdog, matching the existing 10-minute step boundary. No application code, tests, or required validation was removed or skipped.
 - Re-run the complete required workflow set on the new exact PR head. Merge remains blocked until Simulator XCTest and smoke launch, as well as all other required checks, succeed on that same head.
+
+
+## CI test-efficiency correction — 2026-12-30
+
+- Exact PR head `9a14750f8ca81300915482c051e12954cb62dfbf`, iOS CI run `52635442703`: Simulator XCTest wall time was 699.6 seconds (11m 39.6s), with 269 passed, 17 failed, and 2 skipped across 288 cases.
+- Breakdown: 270 unit tests (268 passed, 2 skipped, zero failures) and 18 UI tests (1 passed, 17 failed). UI failures clustered around compact `NavigationSplitView` navigation-bar assertions and a shared tap helper that moved already-visible controls while attempting to center them. This failure pattern does not establish 17 independent application defects.
+- Keep the complete unit suite mandatory. Consolidate four overlapping UI launches into their existing route/behavior tests, reducing UI cases from 18 to 14 while retaining their distinct assertions: Chat entry screenshot, provider/diagnostics summaries, and configuration expand/collapse remain covered.
+- Replace navigation-bar title assertions with unique destination accessibility controls. The tap helper now taps immediately when a control is hittable and scrolls only when the target is outside the viewport.
+- Keep simulator test parallelism disabled for stability; do not skip unit tests or required workflows. Export XCTest wall time in the job summary and use artifact compression level 1 to reduce failure-diagnostic upload CPU overhead.
+- This correction awaits exact-head macOS Simulator validation. Do not describe the UI routes or complete architecture as validated until all 14 UI tests, all unit tests, simulator smoke launch, and every other required check pass.
