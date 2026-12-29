@@ -1,3 +1,11 @@
+## 2026-12-29 — Restore exact-branch GitHub-hosted CI triggers
+
+- Root cause confirmed on branch HEAD `3a171c88cc5fac5b977b6ab97952b75dfd01fa22`: all five applicable workflows restricted `push.branches` to `main`; their `pull_request` triggers also target only `main`. Direct pushes to the authorized `scaffold/ios-app` branch therefore produced no CI runs for the exact commits, despite the workflows containing manual-dispatch declarations.
+- Updated `.github/workflows/ios-ci.yml`, `linux-core-ci.yml`, `linux-ios-compat-ci.yml`, `linux-llama-integration.yml`, and `supply-chain.yml` to include `scaffold/ios-app` in the existing push branch allow-list. Existing path filters, job definitions, permissions, GitHub-hosted runner labels, and `main` triggers are unchanged.
+- This is a CI trigger correction only; no application code, product behavior, architecture, dependencies, secrets, repository settings, PRs, or `main` refs were changed. The change is designed to trigger the five workflows on this commit because each workflow's own YAML path is included in its existing path filters (the supply-chain workflow already watches `.github/workflows/**`).
+- Validation status at commit creation: exact-commit GitHub-hosted workflow runs are pending. Do not mark any P9 item verified until all applicable runs finish successfully on this exact SHA. The next implementation slice remains blocked by the roadmap's CI-green-before-next-commit rule.
+- Runner policy preserved: GitHub-hosted runners only; self-hosted runner remains disabled.
+
 ## 2026-12-29 — P9 accessibility coverage: dashboard and privacy at maximum Dynamic Type
 
 - Active bounded objective: extend automated accessibility-layout coverage for the dashboard and privacy-management routes at `UICTContentSizeCategoryAccessibilityXXXL`. This is one focused P9 accessibility/test objective; critical-journey expansion, localization, physical-device/VoiceOver/keyboard/iPad acceptance remain separate open work.
