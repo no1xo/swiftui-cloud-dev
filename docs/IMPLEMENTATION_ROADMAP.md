@@ -254,3 +254,12 @@ The next CI revision reduces the Simulator test job timeout from 75 to 60 minute
 - The failed job log exposed no compiler diagnostic and the workflow did not retain a dedicated build log. Do not infer a source-level compiler defect from exit code 65 alone.
 - Added `tee` capture for the complete `build-for-testing` output and included `ios-test-products-build.log` in the failure artifact. This is diagnostic-only; all tests remain mandatory.
 - Re-run on the updated PR head and use the captured compiler output or result bundle to determine the next action.
+
+
+## Simulator runner initialization failure — 2026-12-29
+
+- On PR #3 head `89b6eb0b51bb67d7aa54f10e8d7a38f64bce29ec`, Simulator test-product compilation completed successfully. The XCTest invocation then failed before UI test execution because the UI test runner could not initialize: `Timed out waiting for AX loaded notification`.
+- Exported result summary: 268 passed, 2 skipped, 1 failed runner-initialization error (271 total). The 268 passed tests are the unit-test suite; the UI-test bundle did not initialize, so neither of the two previously observed UI regressions has yet been revalidated by this attempt.
+- Failure artifact: `ios-test-results`, artifact `18155917385` (66,801,166 bytes). Both `SwiftUICloudDev-TestSummary.json` and `SwiftUICloudDev-TestCases.json` were exported successfully. No source-level compiler error was observed; test product build passed.
+- The iOS workflow retry attempt ran only the Simulator job; Release IPA and Static Analysis jobs were cancelled by the job-only rerun and remain unverified for this attempt. Linux iOS Compatibility and Supply Chain Security passed on the same PR head.
+- Next: rerun the complete required workflow set on an exact PR head to distinguish a transient XCTest/Simulator accessibility startup failure from a reproducible runner issue. Do not change application code based on this infrastructure-level failure alone, and do not merge until every required check passes on the same head.
