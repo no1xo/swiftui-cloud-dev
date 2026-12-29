@@ -160,7 +160,10 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
+        // Compact NavigationSplitView can omit its navigation-bar node from
+        // the queryable accessibility tree. Assert the destination by its
+        // unique settings form, as the Chat destination test does.
+        tapIdentifier("dashboard.webSearch", label: "Web araması")
 
         let form = app.descendants(matching: .any)
             .matching(identifier: "webSearch.settingsForm")
