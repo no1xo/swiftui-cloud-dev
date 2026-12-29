@@ -272,3 +272,11 @@ The next CI revision reduces the Simulator test job timeout from 75 to 60 minute
 - The Chat composer accessibility test now passes. The sole failure is `DashboardNavigationUITests/testDashboardOpensWebSearch`; the failure tree identifies `DashboardNavigationUITests.swift:323`, the shared `openDashboardRoute` assertion querying `app.navigationBars[expectedTitle]`. The Web Search test still called that helper, so it retained the compact `NavigationSplitView` navigation-bar accessibility assumption that the Chat test had already removed.
 - Bounded follow-up branch: `fix/web-search-compact-navigation-test`, commit `7249cba53870a8305f678381e48c80ca7f3a01f3`. The Web Search test now taps its dashboard route and asserts the unique `webSearch.settingsForm` destination directly; it does not rely on a navigation-bar node. No production behavior was changed.
 - This follow-up is not yet validated. Run all required GitHub-hosted checks on its exact PR head. Do not claim the Simulator suite is green until the full XCTest and smoke-launch steps pass. Physical-device/human acceptance remains deferred to P11.
+
+
+## PR #4 XCTest finding and correction — 2026-12-30
+
+- PR #4 exact-head iOS CI run `52564661684` passed static analysis and the unsigned Release arm64 IPA job; the complete Simulator run executed 270 unit tests (2 skipped, 0 failures) and 18 UI tests (17 passed, 1 failed). Linux iOS Compatibility CI and Supply Chain Security passed.
+- The only failure was `DashboardNavigationUITests.testDashboardOpensWebSearch` at line 171: XCTest could not find the SwiftUI `Form` container carrying `webSearch.settingsForm`. This is a test-query assumption, not evidence that navigation failed: the same run's `testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType` successfully queried the endpoint field and exercised the settings screen.
+- Corrected the UI test to verify the destination through its identifiable endpoint text field and enabled switch, rather than requiring the Form container itself to appear in the accessibility tree. No production app behavior changed.
+- Re-run the full affected GitHub-hosted validation on the new exact PR head. Merge remains blocked until every required check passes on that head; do not skip tests or merge on the previous failing result.

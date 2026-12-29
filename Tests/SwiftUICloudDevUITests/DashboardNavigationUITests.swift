@@ -160,27 +160,24 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        // Compact NavigationSplitView can omit its navigation-bar node from
-        // the queryable accessibility tree. Assert the destination by its
-        // unique settings form, as the Chat destination test does.
+        // SwiftUI Form's container identifier is not consistently exposed in
+        // XCTest's accessibility tree. Verify the actual destination through
+        // its interactive controls, which are independently identifiable.
         tapIdentifier("dashboard.webSearch", label: "Web araması")
 
-        let form = app.descendants(matching: .any)
-            .matching(identifier: "webSearch.settingsForm")
-            .firstMatch
-        XCTAssertTrue(form.waitForExistence(timeout: 5), "The Web Search settings form must be present.")
-
         let endpoint = app.textFields["webSearch.endpointURL"]
-        XCTAssertTrue(endpoint.waitForExistence(timeout: 5), "The Web Search form must expose its endpoint field.")
         XCTAssertTrue(
-            scrollUntilHittable(endpoint, in: form),
-            "The Web Search endpoint field must be reachable within its settings form."
+            endpoint.waitForExistence(timeout: 10),
+            "The Web Search destination must expose its endpoint field."
+        )
+        XCTAssertTrue(
+            scrollUntilHittable(endpoint),
+            "The Web Search endpoint field must be reachable."
         )
 
-        let enabled = app.descendants(matching: .any)
-            .matching(identifier: "webSearch.enabled")
-            .firstMatch
-        XCTAssertTrue(scrollUntilHittable(enabled, in: form))
+        let enabled = app.switches["webSearch.enabled"]
+        XCTAssertTrue(enabled.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilHittable(enabled))
     }
 
     func testPrivacyScreenOpensProviderManagement() {
