@@ -1028,3 +1028,13 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 
 
 | 2026-12-29 | PR #1 CI diagnosis and timeout refinement | Exact head `7cb2741cdb2a53db227540b65f089e6f07927d10`: Linux Core, isim, supply-chain, live OpenAI-compatible integration, iOS static analysis, and Release arm64 IPA passed. Simulator Unit/UI test step failed; smoke screenshot was skipped. Captured the `.xcresult` artifact (~101 MB); GitHub job-log API returned BlobNotFound, so the specific failing test remains undiagnosed until the result bundle is summarized on a macOS GitHub-hosted runner. Reduced Simulator test job timeout 75→60 minutes and Unit/UI step timeout 30→25 minutes; retained 600-second output/CPU inactivity watchdog to avoid false-positive termination of legitimate quiet simulator activity. Added best-effort `xcresulttool` summary and test-tree export for the next run. Merge remains blocked pending exact-head green CI.
+
+
+## Post-merge Simulator UI regression — 2026-12-29
+
+- PR #1 was merged as `4f84750dc385291df3aaf1da58f0b666c65d3d07` after all required PR-head workflows passed. The merge commit is now the `main` baseline.
+- Post-merge validation: Linux Core, Linux iOS Compatibility, Supply Chain Security, Live OpenAI-compatible Integration, iOS Static Analysis, and unsigned arm64 IPA packaging passed on the merge commit. The Simulator XCTest run `52528979969` exposed two UI-test failures; do not describe post-merge iOS CI as green.
+- Retained failure artifact: `ios-test-results` (artifact `18150192869`, 106,508,741 bytes). Exported `.xcresult` summary: 288 tests, 284 passed, 2 skipped, 2 failed.
+- Exact failures: `DashboardNavigationUITests/testChatComposerExposesAccessibleNativeControls` failed at the shared navigation-bar assertion (`DashboardNavigationUITests.swift:308`); `testDashboardOpensWebSearch` failed because its endpoint field was not hittable after scrolling the first global table. The Web Search Dynamic Type accessibility test passed.
+- Bounded corrective branch: `fix/post-merge-ui-test-regressions`. The Chat test now identifies the destination by its message-composer control instead of depending on the compact `NavigationSplitView` navigation-bar node. The Web Search form now has a stable accessibility identifier; the test waits for the actual destination and scrolls that identified form rather than an unrelated first table.
+- These are test/accessibility-query corrections, not a claim that production behavior is defective. They are implemented but not yet validated. Run all applicable GitHub-hosted CI on the PR head; do not skip tests. Keep physical-device acceptance deferred to P11.
