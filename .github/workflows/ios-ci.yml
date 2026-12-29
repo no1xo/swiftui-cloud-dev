@@ -100,11 +100,11 @@ jobs:
             exit 1
           fi
           echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$SIMULATOR_UDID" || {
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcrun simctl boot "$SIMULATOR_UDID" || {
             CURRENT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices)"
-            printf '%s\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
+            printf '%s\\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
           }
-          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcrun simctl bootstatus "$SIMULATOR_UDID" -b
       - name: Build unit and UI test products
         timeout-minutes: 25
         run: |

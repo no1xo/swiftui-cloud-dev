@@ -288,3 +288,11 @@ The next CI revision reduces the Simulator test job timeout from 75 to 60 minute
 - The test trace confirms the dashboard button was found and tapped, but the endpoint field never appeared within 10 seconds. This is not the earlier Form-container-only failure; the dashboard-to-Web-Search transition itself remains unverified. Do not claim the failure is merely an accessibility-query issue or that production navigation is correct.
 - The next bounded test revision centers the dashboard row before tapping (to avoid a partially visible List row receiving an ineffective tap), explicitly waits for the Web Search navigation destination, and includes the accessibility hierarchy in any destination-transition failure. This is a test-diagnostic/stability change; it does not alter production navigation behavior.
 - Re-run all required GitHub-hosted workflows on the exact new PR head. Merge remains blocked until every required check, including the full Simulator XCTest and smoke-launch steps, passes on that head.
+
+## PR #4 Simulator boot watchdog correction — 2026-12-30
+
+- Exact PR head `3d61c0f80756b7c13ac31530af8e2006533d93ee`: Linux iOS Compatibility CI passed; Supply Chain Security passed; iOS Static Analysis and unsigned arm64 Release/IPA passed.
+- iOS CI run `52634511901` failed only in the Simulator job's `Select and boot iPhone simulator` step. The log records exit code 124 after `xcrun simctl boot` ran under the watchdog's default 180-second inactivity threshold. Simulator test-product build, XCTest execution, and smoke launch were skipped; no UI test result can be inferred from this run.
+- Root cause: the workflow wrapped Simulator boot and bootstatus commands with `idle_watchdog.py` defaults (180 seconds), even though legitimate simulator initialization can remain quiet longer. The step's existing GitHub timeout is 10 minutes.
+- Corrected both `xcrun simctl boot` and `xcrun simctl bootstatus` invocations to use a 600-second watchdog, matching the existing 10-minute step boundary. No application code, tests, or required validation was removed or skipped.
+- Re-run the complete required workflow set on the new exact PR head. Merge remains blocked until Simulator XCTest and smoke launch, as well as all other required checks, succeed on that same head.
