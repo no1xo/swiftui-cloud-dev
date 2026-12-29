@@ -157,24 +157,14 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        let visibleLink = app.buttons["dashboard.webSearch"]
-        XCTAssertTrue(scrollUntilHittable(visibleLink))
-
-        // A List row can remain partially clipped while XCTest reports it as
-        // hittable. Tap the center of the actually visible intersection so
-        // the synthesized event lands inside the exposed part of the row.
-        let visibleFrame = app.frame.intersection(visibleLink.frame)
-        XCTAssertFalse(visibleFrame.isNull)
-        XCTAssertGreaterThan(visibleFrame.width, 0)
-        XCTAssertGreaterThan(visibleFrame.height, 0)
-        let visibleCenter = CGPoint(x: visibleFrame.midX, y: visibleFrame.midY)
-        let tapOffset = CGVector(
-            dx: (visibleCenter.x - visibleLink.frame.minX) / visibleLink.frame.width,
-            dy: (visibleCenter.y - visibleLink.frame.minY) / visibleLink.frame.height
+        // Reuse the same route helper as the other dashboard navigation tests.
+        // The accessibility-Dynamic-Type variant exercises this route through
+        // that helper successfully on the same simulator configuration.
+        openDashboardRoute(
+            "dashboard.webSearch",
+            label: "Web araması",
+            expectedTitle: "Web araması"
         )
-        visibleLink.coordinate(withNormalizedOffset: tapOffset).tap()
-
-        XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
         let endpoint = app.textFields["webSearch.endpointURL"]
         XCTAssertTrue(scrollUntilHittable(endpoint))
         XCTAssertTrue(scrollUntilHittable(app.switches["webSearch.enabled"]))
