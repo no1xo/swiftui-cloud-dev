@@ -80,6 +80,7 @@ jobs:
         SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationRemainsAccessibleAtAccessibilityDynamicType
         SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderConnectionFormRemainsAccessibleAtAccessibilityDynamicType
         SwiftUICloudDevUITests/DashboardNavigationUITests/testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType
+        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardAndPrivacyNavigationRemainAccessibleAtAccessibilityDynamicType
     steps:
       - name: Check out exact commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -132,8 +133,8 @@ jobs:
               UI_TEST_COUNT=$((UI_TEST_COUNT + 1))
             fi
           done <<< "$UI_TESTS"
-          if [[ "$UI_TEST_COUNT" -ne 18 ]]; then
-            echo "Expected 18 UI test identifiers; found $UI_TEST_COUNT."
+          if [[ "$UI_TEST_COUNT" -ne 19 ]]; then
+            echo "Expected 19 UI test identifiers; found $UI_TEST_COUNT."
             exit 1
           fi
           python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild test-without-building \
