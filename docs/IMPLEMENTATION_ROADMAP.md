@@ -272,3 +272,11 @@ The next CI revision reduces the Simulator test job timeout from 75 to 60 minute
 - Root cause is the test's call to `openDashboardRoute(... expectedTitle: "Web araması")`, which asserts a compact `NavigationSplitView` navigation-bar accessibility node before checking the actual Web Search form. This assertion is not a reliable destination signal on iPhone. The test already has a stable form identifier, `webSearch.settingsForm`.
 - A narrow fix is staged on `fix/web-search-ui-test-navigation`: tap the dashboard route directly and wait for the identified settings form, then validate its endpoint and enable controls. No production settings behavior was changed.
 - The fix has not yet been validated. Require all applicable GitHub-hosted checks on the exact PR head before considering merge; do not skip tests or infer a green iOS CI from the passing build/static-analysis jobs.
+
+
+## PR #5 test assertion refinement — 2026-12-30
+
+- PR #5 first CI run `52755541403` passed SBOM/dependency security, isim compatibility, iOS Static Analysis, Release arm64 build, and unsigned IPA packaging. Simulator test-product build also passed.
+- The complete XCTest run still reported 285 passed, 2 skipped, 1 failed (288 total). The failure moved from the compact navigation-bar assertion to `XCTAssertTrue failed - The Web Search settings form must be present.` This shows the `Form` accessibility wrapper itself is not a reliable query target; it does not establish that the Web Search destination failed to open.
+- Refined the PR #5 UI test to avoid asserting the `Form` wrapper. After tapping the dashboard route, it now waits for the destination-specific `webSearch.endpointURL` text field and `webSearch.enabled` control. This validates the actual user-facing controls without depending on a container node or navigation-bar title.
+- The refined assertion has not yet been validated. Re-run all required GitHub-hosted checks on the updated PR head; no test is skipped and no merge is permitted until the exact-head checks are green.
