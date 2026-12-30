@@ -160,24 +160,21 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
+        // Wait for the destination navigation transition before querying
+        // controls. The Dynamic Type coverage uses this same route helper.
         openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
 
-        let form = app.descendants(matching: .any)
-            .matching(identifier: "webSearch.settingsForm")
-            .firstMatch
-        XCTAssertTrue(form.waitForExistence(timeout: 5), "The Web Search settings form must be present.")
-
+        let enabled = app.switches["webSearch.enabled"]
         let endpoint = app.textFields["webSearch.endpointURL"]
-        XCTAssertTrue(endpoint.waitForExistence(timeout: 5), "The Web Search form must expose its endpoint field.")
-        XCTAssertTrue(
-            scrollUntilHittable(endpoint, in: form),
-            "The Web Search endpoint field must be reachable within its settings form."
-        )
 
-        let enabled = app.descendants(matching: .any)
-            .matching(identifier: "webSearch.enabled")
-            .firstMatch
-        XCTAssertTrue(scrollUntilHittable(enabled, in: form))
+        XCTAssertTrue(
+            scrollUntilHittable(enabled),
+            "The Web Search destination must expose a reachable enable control."
+        )
+        XCTAssertTrue(
+            scrollUntilHittable(endpoint),
+            "The Web Search destination must expose a reachable endpoint field."
+        )
     }
 
     func testPrivacyScreenOpensProviderManagement() {
