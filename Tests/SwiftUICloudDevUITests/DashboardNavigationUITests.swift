@@ -155,9 +155,9 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        // The compact NavigationSplitView may not expose a separate navigation bar
-        // for the selected detail. Verify the destination through its unique controls.
-        tapIdentifier("dashboard.webSearch", label: "Web araması")
+        // Wait for the NavigationSplitView detail transition before querying
+        // controls that are created with the destination Form.
+        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
         let endpoint = app.textFields["webSearch.endpointURL"]
         XCTAssertTrue(endpoint.waitForExistence(timeout: 5), "The Web Search destination must expose its unique endpoint field.")
         XCTAssertTrue(scrollUntilHittable(endpoint))
@@ -281,19 +281,46 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertTrue(privacy.waitForExistence(timeout: 5))
         let providerManagement = app.descendants(matching: .any).matching(identifier: "privacy.manageProviders").firstMatch
         let webSearchManagement = app.descendants(matching: .any).matching(identifier: "privacy.manageWebSearch").firstMatch
-        XCTAssertTrue(scrollUntilHittable(providerManagement, in: privacy),
-                      "Provider-management navigation must remain reachable at the largest accessibility text size.")
-        XCTAssertTrue(scrollUntilHittable(webSearchManagement, in: privacy),
-                      "Web-search management navigation must remain reachable at the largest accessibility text size.")
+        XCTAssertTrue(
+            scrollUntilHittable(
+                providerManagement,
+                matchingLabel: "Sağlayıcı bağlantılarını yönet",
+                in: privacy
+            ),
+            "Provider-management navigation must remain reachable at the largest accessibility text size.\n\(app.debugDescription)"
+        )
+        XCTAssertTrue(
+            scrollUntilHittable(
+                webSearchManagement,
+                matchingLabel: "Web araması ayarlarını yönet",
+                in: privacy
+            ),
+            "Web-search management navigation must remain reachable at the largest accessibility text size.\n\(app.debugDescription)"
+        )
     }
 
-    private func scrollUntilHittable(_ element: XCUIElement, in container: XCUIElement) -> Bool {
-        for _ in 0..<12 {
+    private func scrollUntilHittable(
+        _ element: XCUIElement,
+        matchingLabel label: String,
+        in container: XCUIElement
+    ) -> Bool {
+        // SwiftUI may expose a NavigationLink's localized label even when its
+        // explicit identifier is not propagated to the accessibility element.
+        let labeledElement = container.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", label))
+            .firstMatch
+
+        // Accessibility-sized text can make the privacy List substantially
+        // taller than its default layout. Keep scrolling bounded while checking
+        // both the stable identifier and the user-facing accessible label.
+        for _ in 0..<20 {
             if element.exists && element.isHittable { return true }
+            if labeledElement.exists && labeledElement.isHittable { return true }
             guard container.exists else { return false }
             container.swipeUp()
         }
-        return element.exists && element.isHittable
+        return (element.exists && element.isHittable)
+            || (labeledElement.exists && labeledElement.isHittable)
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
