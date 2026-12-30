@@ -160,7 +160,10 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
+        // NavigationSplitView may not expose the compact destination title as
+        // a queryable navigation-bar element on iPhone. The settings form is
+        // the stable destination-specific accessibility contract.
+        tapIdentifier("dashboard.webSearch", label: "Web araması")
 
         let form = app.descendants(matching: .any)
             .matching(identifier: "webSearch.settingsForm")
