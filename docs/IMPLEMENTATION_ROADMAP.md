@@ -247,3 +247,12 @@ The retained test-result artifact (`ios-test-results`, artifact ID `18188158342`
 These results establish failing accessibility/navigation assertions; they do not yet establish whether each cause is an application accessibility defect, a lazy-view/test synchronization issue, or both. The three successful checks above must not be generalized to full iOS CI success. No Linux Core, live integration, or Supply Chain workflow was triggered for this exact source commit, so prior runs in those domains are historical only.
 
 The UI failures remain open and must be corrected and revalidated on a new exact commit before the automated iOS UI gate is called verified. Merge remains blocked until the required checks pass on one exact candidate head.
+
+
+## Latest P9 accessibility UI-test update — 2026-12-30
+
+The bounded UI-test stabilization change is implemented in commit `71475f38e904acc67546ec35336233a924b84ae7` on `scaffold/ios-app`. Only `Tests/SwiftUICloudDevUITests/DashboardNavigationUITests.swift` changed. The Web Search dashboard journey now waits for the selected detail navigation title before looking for the endpoint field. The largest-Dynamic-Type privacy navigation assertions now check both the explicit identifier and the visible accessible label, use a bounded 20-step scroll, and retain the accessibility hierarchy on failure.
+
+Prior exact-source evidence remains unchanged: iOS CI run `52621164612` failed the Simulator UI suite (285 passed, 2 failed, 2 skipped of 289); static analysis job `162835774948` and unsigned IPA job `162835774973` passed. isim run `52621164605` passed. These runs validate source SHA `29c067b081c363e47424d21d8e745136425d7663`, not the new test commit.
+
+For `71475f38e904acc67546ec35336233a924b84ae7`, no push workflow run or combined status was returned. The iOS and isim workflows include the authorized branch and `Tests/**` path filters, but the available GitHub connector has no workflow-dispatch POST action; rerunning an earlier failed job would test the wrong SHA. No local/self-hosted run, credential, repository setting, workflow change, or PR action was used to bypass this. The objective is **IMPLEMENTED — AWAITING VERIFICATION**, not VERIFIED. Exact-commit GitHub-hosted iOS Simulator and isim checks remain required.
