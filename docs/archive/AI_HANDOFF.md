@@ -1079,3 +1079,10 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 - The complete XCTest run still reported 285 passed, 2 skipped, 1 failed (288 total). The failure moved from the compact navigation-bar assertion to `XCTAssertTrue failed - The Web Search settings form must be present.` This shows the `Form` accessibility wrapper itself is not a reliable query target; it does not establish that the Web Search destination failed to open.
 - Refined the PR #5 UI test to avoid asserting the `Form` wrapper. After tapping the dashboard route, it now waits for the destination-specific `webSearch.endpointURL` text field and `webSearch.enabled` control. This validates the actual user-facing controls without depending on a container node or navigation-bar title.
 - The refined assertion has not yet been validated. Re-run all required GitHub-hosted checks on the updated PR head; no test is skipped and no merge is permitted until the exact-head checks are green.
+
+
+## Simulator bootstatus retry — 2026-12-30
+
+- The next PR #5 run on head `969dc38837bb2003a720b0cdb094a6193eb0d888` did not reach XCTest: the `Select and boot iPhone simulator` step exited 124 while waiting in `xcrun simctl bootstatus "$SIMULATOR_UDID" -b`. No test result bundle was produced; this is an infrastructure/boot-stage failure, not evidence about the revised UI assertions.
+- The workflow now retries the bootstatus wait up to three times, records each attempt and simulator state in `simulator-bootstatus.log`, and includes that log in failure artifacts. This is bounded recovery/diagnostics; test coverage and required jobs are unchanged.
+- The Web Search UI test assertion refinement is also present on this branch but remains unvalidated because this run did not execute tests. Require a complete successful CI run on the latest exact PR head before merge.
