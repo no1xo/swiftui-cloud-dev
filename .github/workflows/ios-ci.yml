@@ -104,7 +104,23 @@ jobs:
             CURRENT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices)"
             printf '%s\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
           }
-          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          BOOT_LOG="$RUNNER_TEMP/simulator-bootstatus.log"
+          BOOT_READY=false
+          for attempt in 1 2 3; do
+            echo "Waiting for iPhone 17 Pro simulator boot (attempt $attempt/3)."
+            if xcrun simctl bootstatus "$SIMULATOR_UDID" -b 2>&1 | tee -a "$BOOT_LOG"; then
+              BOOT_READY=true
+              break
+            else
+              BOOT_STATUS=${PIPESTATUS[0]}
+              echo "Simulator bootstatus attempt $attempt failed with exit code $BOOT_STATUS."
+              xcrun simctl list devices | tee -a "$BOOT_LOG"
+            fi
+          done
+          if [[ "$BOOT_READY" != true ]]; then
+            echo "iPhone 17 Pro simulator did not reach boot-ready state after three attempts."
+            exit 1
+          fi
       - name: Build unit and UI test products
         timeout-minutes: 25
         run: |
@@ -208,6 +224,7 @@ jobs:
             ${{ runner.temp }}/SwiftUICloudDev-TestSummary.json
             ${{ runner.temp }}/SwiftUICloudDev-TestCases.json
             ${{ runner.temp }}/ios-test-products-build.log
+            ${{ runner.temp }}/simulator-bootstatus.log
           if-no-files-found: ignore
           retention-days: 3
   device-build:
