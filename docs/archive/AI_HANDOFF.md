@@ -1062,3 +1062,12 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 - Failure artifact: `ios-test-results`, artifact `18155917385` (66,801,166 bytes). Both `SwiftUICloudDev-TestSummary.json` and `SwiftUICloudDev-TestCases.json` were exported successfully. No source-level compiler error was observed; test product build passed.
 - The iOS workflow retry attempt ran only the Simulator job; Release IPA and Static Analysis jobs were cancelled by the job-only rerun and remain unverified for this attempt. Linux iOS Compatibility and Supply Chain Security passed on the same PR head.
 - Next: rerun the complete required workflow set on an exact PR head to distinguish a transient XCTest/Simulator accessibility startup failure from a reproducible runner issue. Do not change application code based on this infrastructure-level failure alone, and do not merge until every required check passes on the same head.
+
+
+## Web Search UI test follow-up — 2026-12-30
+
+- PR #3 was merged as `f1c1ba0aa5a7faa69023c8563bcb7dfe2f2e9427`; this merge is now the `main` baseline. Its post-merge iOS CI run `52556103827` passed Simulator boot, test-product build, Static Analysis, and Release IPA packaging, but the complete XCTest step failed.
+- The retained artifact `ios-test-results` (artifact `18162412641`) reports 285 passed, 2 skipped, 1 failed (288 total). The Chat composer regression is resolved in this run. The only remaining failure is `DashboardNavigationUITests/testDashboardOpensWebSearch()`, with `DashboardNavigationUITests.swift:323: XCTAssertTrue failed`.
+- Root cause is the test's call to `openDashboardRoute(... expectedTitle: "Web araması")`, which asserts a compact `NavigationSplitView` navigation-bar accessibility node before checking the actual Web Search form. This assertion is not a reliable destination signal on iPhone. The test already has a stable form identifier, `webSearch.settingsForm`.
+- A narrow fix is staged on `fix/web-search-ui-test-navigation`: tap the dashboard route directly and wait for the identified settings form, then validate its endpoint and enable controls. No production settings behavior was changed.
+- The fix has not yet been validated. Require all applicable GitHub-hosted checks on the exact PR head before considering merge; do not skip tests or infer a green iOS CI from the passing build/static-analysis jobs.
