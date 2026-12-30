@@ -1094,3 +1094,11 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 - The test log confirms the dashboard route was tapped and the Web Search navigation title and enable switch were found. The endpoint field became discoverable in the existing Dynamic Type test only after `scrollUntilHittable` scrolled the SwiftUI Form. This is a test-query/viewport issue; no production defect is established.
 - The next narrow test-only correction reuses the existing Form-aware `scrollUntilHittable` helper for both the enable switch and endpoint field in the regular-size navigation test. No production code or test coverage is removed; no test is skipped.
 - Validation is pending on the next exact PR head. Keep PR #5 unmerged until all required GitHub-hosted workflows pass on that head.
+
+
+## PR #5 Web Search navigation readiness correction — 2026-12-30
+
+- Exact PR #5 head `8b0bc60fca47813191af6a7094386ac41f295ca1`, iOS CI run `52771944228`: XCTest completed with 285 passed, 2 skipped, 1 failed (288 total). The only failure was `DashboardNavigationUITests/testDashboardOpensWebSearch()` at line 172: the enable switch was not discoverable/hittable.
+- Job logs show the dashboard route tap succeeded, but this test queried the destination controls immediately and did not wait for the navigation transition. The existing Dynamic Type Web Search test calls `openDashboardRoute`, which waits for the destination navigation bar before querying the same controls, and that test passed.
+- The next test-only correction makes the regular-size test use the same `openDashboardRoute` readiness wait before its scroll-aware control assertions. No production code, test coverage, or skip configuration changes.
+- Validation is pending on the new exact PR head. Keep PR #5 unmerged until every required GitHub-hosted check passes on that head.

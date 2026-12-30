@@ -160,11 +160,9 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testDashboardOpensWebSearch() {
-        // NavigationSplitView may not expose the compact destination title as
-        // a queryable navigation-bar element on iPhone. Form itself is also
-        // not guaranteed to appear as an accessibility node, so assert its
-        // destination-specific controls instead.
-        tapIdentifier("dashboard.webSearch", label: "Web araması")
+        // Wait for the destination navigation transition before querying
+        // controls. The Dynamic Type coverage uses this same route helper.
+        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
 
         let enabled = app.switches["webSearch.enabled"]
         let endpoint = app.textFields["webSearch.endpointURL"]
