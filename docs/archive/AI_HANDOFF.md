@@ -1062,3 +1062,56 @@ Never say “done”, “fully working”, “production-ready”, or “CI pass
 - Failure artifact: `ios-test-results`, artifact `18155917385` (66,801,166 bytes). Both `SwiftUICloudDev-TestSummary.json` and `SwiftUICloudDev-TestCases.json` were exported successfully. No source-level compiler error was observed; test product build passed.
 - The iOS workflow retry attempt ran only the Simulator job; Release IPA and Static Analysis jobs were cancelled by the job-only rerun and remain unverified for this attempt. Linux iOS Compatibility and Supply Chain Security passed on the same PR head.
 - Next: rerun the complete required workflow set on an exact PR head to distinguish a transient XCTest/Simulator accessibility startup failure from a reproducible runner issue. Do not change application code based on this infrastructure-level failure alone, and do not merge until every required check passes on the same head.
+
+
+## PR #3 merge and remaining Web Search UI-test correction — 2026-12-29
+
+- PR #3 merged into `main` at `f1c1ba0aa5a7faa69023c8563bcb7dfe2f2e9427` (PR head `5671e42bde1378a29d29fee34ceb6303c6e32a2a`). Its exact-head checks completed successfully, including Simulator UI tests, Release IPA, static analysis, Linux `isim`, and SBOM/security.
+- Post-merge `main` push run `52556103827`: Simulator test products built successfully; Release unsigned arm64 IPA, static analysis, Linux iOS compatibility, and supply-chain audit passed. Simulator XCTest completed with 285 passed, 2 skipped, and 1 failed (288 total). Artifact `18162412641` contains the exported result summary, test tree, and `.xcresult` bundle.
+- The Chat composer accessibility test now passes. The sole failure is `DashboardNavigationUITests/testDashboardOpensWebSearch`; the failure tree identifies `DashboardNavigationUITests.swift:323`, the shared `openDashboardRoute` assertion querying `app.navigationBars[expectedTitle]`. The Web Search test still called that helper, so it retained the compact `NavigationSplitView` navigation-bar accessibility assumption that the Chat test had already removed.
+- Bounded follow-up branch: `fix/web-search-compact-navigation-test`, commit `7249cba53870a8305f678381e48c80ca7f3a01f3`. The Web Search test now taps its dashboard route and asserts the unique `webSearch.settingsForm` destination directly; it does not rely on a navigation-bar node. No production behavior was changed.
+- This follow-up is not yet validated. Run all required GitHub-hosted checks on its exact PR head. Do not claim the Simulator suite is green until the full XCTest and smoke-launch steps pass. Physical-device/human acceptance remains deferred to P11.
+
+
+## PR #4 XCTest finding and correction — 2026-12-30
+
+- PR #4 exact-head iOS CI run `52564661684` passed static analysis and the unsigned Release arm64 IPA job; the complete Simulator run executed 270 unit tests (2 skipped, 0 failures) and 18 UI tests (17 passed, 1 failed). Linux iOS Compatibility CI and Supply Chain Security passed.
+- The only failure was `DashboardNavigationUITests.testDashboardOpensWebSearch` at line 171: XCTest could not find the SwiftUI `Form` container carrying `webSearch.settingsForm`. This is a test-query assumption, not evidence that navigation failed: the same run's `testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType` successfully queried the endpoint field and exercised the settings screen.
+- Corrected the UI test to verify the destination through its identifiable endpoint text field and enabled switch, rather than requiring the Form container itself to appear in the accessibility tree. No production app behavior changed.
+- Re-run the full affected GitHub-hosted validation on the new exact PR head. Merge remains blocked until every required check passes on that head; do not skip tests or merge on the previous failing result.
+
+## PR #4 follow-up diagnosis — dashboard Web Search transition — 2026-12-30
+
+- PR #4 head `d9b7839aad5b79b489da1bc5c683371d30801d84` completed all workflows. Linux iOS Compatibility and Supply Chain Security passed; iOS Static Analysis and unsigned Release arm64 IPA passed. The full Simulator suite failed only in `DashboardNavigationUITests.testDashboardOpensWebSearch`.
+- Exported XCTest summary: 285 passed, 2 skipped, 1 failed (288 total). All 270 unit tests passed (2 skipped); 17 of 18 UI tests passed. The failing assertion was line 169: `webSearch.endpointURL` did not appear after XCTest tapped `dashboard.webSearch`. The Web Search Dynamic Type settings test passed on the same run.
+- The test trace confirms the dashboard button was found and tapped, but the endpoint field never appeared within 10 seconds. This is not the earlier Form-container-only failure; the dashboard-to-Web-Search transition itself remains unverified. Do not claim the failure is merely an accessibility-query issue or that production navigation is correct.
+- The next bounded test revision centers the dashboard row before tapping (to avoid a partially visible List row receiving an ineffective tap), explicitly waits for the Web Search navigation destination, and includes the accessibility hierarchy in any destination-transition failure. This is a test-diagnostic/stability change; it does not alter production navigation behavior.
+- Re-run all required GitHub-hosted workflows on the exact new PR head. Merge remains blocked until every required check, including the full Simulator XCTest and smoke-launch steps, passes on that head.
+
+## PR #4 Simulator boot watchdog correction — 2026-12-30
+
+- Exact PR head `3d61c0f80756b7c13ac31530af8e2006533d93ee`: Linux iOS Compatibility CI passed; Supply Chain Security passed; iOS Static Analysis and unsigned arm64 Release/IPA passed.
+- iOS CI run `52634511901` failed only in the Simulator job's `Select and boot iPhone simulator` step. The log records exit code 124 after `xcrun simctl boot` ran under the watchdog's default 180-second inactivity threshold. Simulator test-product build, XCTest execution, and smoke launch were skipped; no UI test result can be inferred from this run.
+- Root cause: the workflow wrapped Simulator boot and bootstatus commands with `idle_watchdog.py` defaults (180 seconds), even though legitimate simulator initialization can remain quiet longer. The step's existing GitHub timeout is 10 minutes.
+- Corrected both `xcrun simctl boot` and `xcrun simctl bootstatus` invocations to use a 600-second watchdog, matching the existing 10-minute step boundary. No application code, tests, or required validation was removed or skipped.
+- Re-run the complete required workflow set on the new exact PR head. Merge remains blocked until Simulator XCTest and smoke launch, as well as all other required checks, succeed on that same head.
+
+
+## CI test-efficiency correction — 2026-12-30
+
+- Exact PR head `9a14750f8ca81300915482c051e12954cb62dfbf`, iOS CI run `52635442703`: Simulator XCTest wall time was 699.6 seconds (11m 39.6s), with 269 passed, 17 failed, and 2 skipped across 288 cases.
+- Breakdown: 270 unit tests (268 passed, 2 skipped, zero failures) and 18 UI tests (1 passed, 17 failed). UI failures clustered around compact `NavigationSplitView` navigation-bar assertions and a shared tap helper that moved already-visible controls while attempting to center them. This failure pattern does not establish 17 independent application defects.
+- Keep the complete unit suite mandatory. Consolidate four overlapping UI launches into their existing route/behavior tests, reducing UI cases from 18 to 14 while retaining their distinct assertions: Chat entry screenshot, provider/diagnostics summaries, and configuration expand/collapse remain covered.
+- Replace navigation-bar title assertions with unique destination accessibility controls. The tap helper now taps immediately when a control is hittable and scrolls only when the target is outside the viewport.
+- Keep simulator test parallelism disabled for stability; do not skip unit tests or required workflows. Export XCTest wall time in the job summary and use artifact compression level 1 to reduce failure-diagnostic upload CPU overhead.
+- This correction awaits exact-head macOS Simulator validation. Do not describe the UI routes or complete architecture as validated until all 14 UI tests, all unit tests, simulator smoke launch, and every other required check pass.
+
+
+## PR #4 Simulator XCTest diagnosis and scroll/expectation correction — 2026-12-30
+
+- Exact PR head `e10ccd2018a3bb760fee9770d558cd6992208991`, iOS CI run `52641309017`: Release unsigned arm64 device build and IPA packaging passed; static analysis passed. Linux iOS Compatibility CI run `52641309071` and Supply Chain Security run `52641309026` passed.
+- Simulator suite completed 270 unit tests (2 skipped, 0 failures) and 14 UI tests (10 passed, 4 failed). The Simulator boot and test-product build succeeded; smoke launch was not run because XCTest failed. Failure artifact `ios-test-results`, artifact `18195604505`.
+- One UI failure is an XCTest test defect: `testEmptyChatOffersDirectAccessToConnectionConfiguration` waited on the same `XCTNSPredicateExpectation` instance twice, triggering XCTest's “expectations can only be waited on once” API violation. The initial collapsed-state label assertion was also absent after consolidation.
+- Two privacy-route failures and the Dynamic Type Web Search failure share a scroll-discovery defect in the UI-test helper, not a demonstrated production navigation failure. Failure hierarchies show the destination screens loaded, while their long SwiftUI List/Form content was exposed as a `CollectionView`; the helper only recognized tables and scroll views and did not scroll that collection view to reveal controls below the viewport.
+- Bounded correction: recognize `app.collectionViews` as a scroll container in both existence and hittability helpers; require destination controls to become reachable before asserting route success; use the same scrolling contract for the Web Search endpoint reached from privacy; recreate predicate expectations for each wait; restore the initial collapsed-state assertion. No production runtime code or mandatory unit tests are changed or removed.
+- Re-run all required GitHub-hosted checks on the exact new PR head. The Simulator smoke launch and all 14 UI tests must pass before the app's UI navigation is considered validated. Do not merge on this failed head.

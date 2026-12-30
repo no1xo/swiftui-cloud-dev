@@ -63,16 +63,12 @@ jobs:
     env:
       UI_TESTS: |
         SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardShowsWorkspaceSummary
-        SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensChat
         SwiftUICloudDevUITests/DashboardNavigationUITests/testChatHistoryDrawerOpensAndShowsSearch
         SwiftUICloudDevUITests/DashboardNavigationUITests/testChatComposerExposesAccessibleNativeControls
         SwiftUICloudDevUITests/DashboardNavigationUITests/testStartingNewConversationClearsUnsentDraft
         SwiftUICloudDevUITests/DashboardNavigationUITests/testEmptyChatOffersDirectAccessToConnectionConfiguration
-        SwiftUICloudDevUITests/DashboardNavigationUITests/testChatConfigurationPanelExpandsAndCollapses
         SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensDiagnostics
         SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensProviderConnections
-        SwiftUICloudDevUITests/DashboardNavigationUITests/testProviderScreenShowsConnectionSummary
-        SwiftUICloudDevUITests/DashboardNavigationUITests/testDiagnosticsScreenShowsSummary
         SwiftUICloudDevUITests/DashboardNavigationUITests/testDashboardOpensWebSearch
         SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensProviderManagement
         SwiftUICloudDevUITests/DashboardNavigationUITests/testPrivacyScreenOpensWebSearchManagement
@@ -100,11 +96,11 @@ jobs:
             exit 1
           fi
           echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$SIMULATOR_UDID" || {
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcrun simctl boot "$SIMULATOR_UDID" || {
             CURRENT="$(python3 .github/scripts/idle_watchdog.py -- xcrun simctl list devices)"
-            printf '%s\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
+            printf '%s\\n' "$CURRENT" | grep -F "$SIMULATOR_UDID" | grep -q '(Booted)'
           }
-          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcrun simctl bootstatus "$SIMULATOR_UDID" -b
       - name: Build unit and UI test products
         timeout-minutes: 25
         run: |
@@ -133,8 +129,8 @@ jobs:
               UI_TEST_COUNT=$((UI_TEST_COUNT + 1))
             fi
           done <<< "$UI_TESTS"
-          if [[ "$UI_TEST_COUNT" -ne 18 ]]; then
-            echo "Expected 18 UI test identifiers; found $UI_TEST_COUNT."
+          if [[ "$UI_TEST_COUNT" -ne 14 ]]; then
+            echo "Expected 14 UI test identifiers; found $UI_TEST_COUNT."
             exit 1
           fi
           python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild test-without-building \
@@ -167,6 +163,8 @@ jobs:
           for key in ("title", "result", "totalTestCount", "passedTests", "failedTests", "skippedTests"):
               if key in data:
                   print(f"- {key}: {data[key]}")
+          if isinstance(data.get("startTime"), (int, float)) and isinstance(data.get("finishTime"), (int, float)):
+              print(f"- XCTest wall time: {data['finishTime'] - data['startTime']:.1f}s")
           for failure in data.get("testFailures", []):
               print(f"- Failure: {failure}")
           PY
@@ -210,6 +208,7 @@ jobs:
             ${{ runner.temp }}/ios-test-products-build.log
           if-no-files-found: ignore
           retention-days: 3
+          compression-level: 1
   device-build:
     name: Release device build and IPA
     runs-on: macos-26-intel

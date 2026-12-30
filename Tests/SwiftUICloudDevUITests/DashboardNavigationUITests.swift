@@ -30,25 +30,22 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertTrue(scrollUntilExists(app.switches["dashboard.keepScreenAwake"]))
     }
 
-    func testDashboardOpensChat() {
-        captureDashboardScreenshot()
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
-    }
-
     func testChatHistoryDrawerOpensAndShowsSearch() {
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+        openDashboardRoute("dashboard.chat", label: "Sohbet", destinationIdentifier: "chat.messageComposer")
         let history = app.buttons["chat.history"]
         XCTAssertTrue(history.waitForExistence(timeout: 5))
         history.tap()
-        XCTAssertTrue(app.navigationBars["Konuşma geçmişi"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.searchFields.firstMatch.exists)
         XCTAssertTrue(app.buttons["chat.history.newConversation"].exists)
     }
 
     func testChatComposerExposesAccessibleNativeControls() {
-        // Assert the destination by its primary control rather than depending
-        // on NavigationSplitView's compact navigation-bar accessibility node.
-        tapIdentifier("dashboard.chat", label: "Sohbet")
+        captureDashboardScreenshot()
+        openDashboardRoute(
+            "dashboard.chat",
+            label: "Sohbet",
+            destinationIdentifier: "chat.messageComposer"
+        )
 
         let composer = app.descendants(matching: .any)
             .matching(identifier: "chat.messageComposer")
@@ -60,7 +57,7 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testStartingNewConversationClearsUnsentDraft() {
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+        openDashboardRoute("dashboard.chat", label: "Sohbet", destinationIdentifier: "chat.messageComposer")
 
         let composer = app.textFields["chat.messageComposer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
@@ -93,109 +90,87 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     func testEmptyChatOffersDirectAccessToConnectionConfiguration() {
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+        openDashboardRoute("dashboard.chat", label: "Sohbet", destinationIdentifier: "chat.messageComposer")
+
+        let expandedToggle = app.buttons["chat.configurationToggle"]
+        XCTAssertTrue(expandedToggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(expandedToggle.label, "Bağlantı ve model ayarlarını göster")
 
         let configure = app.buttons["chat.emptyState.configure"]
         XCTAssertTrue(configure.waitForExistence(timeout: 5))
         configure.tap()
 
-        let expandedToggle = app.buttons["chat.configurationToggle"]
         let expandedLabel = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını gizle"),
             object: expandedToggle
         )
         XCTAssertEqual(XCTWaiter.wait(for: [expandedLabel], timeout: 5), .completed)
-    }
 
-    func testChatConfigurationPanelExpandsAndCollapses() {
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
-
-        let toggle = app.buttons["chat.configurationToggle"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(toggle.label, "Bağlantı ve model ayarlarını göster")
-
-        toggle.tap()
-        let expandedLabel = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını gizle"),
-            object: toggle
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [expandedLabel], timeout: 5), .completed)
-
-        toggle.tap()
+        expandedToggle.tap()
         let collapsedLabel = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını göster"),
-            object: toggle
+            object: expandedToggle
         )
         XCTAssertEqual(XCTWaiter.wait(for: [collapsedLabel], timeout: 5), .completed)
+
+        expandedToggle.tap()
+        let expandedAgain = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını gizle"),
+            object: expandedToggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [expandedAgain], timeout: 5), .completed)
     }
 
     func testDashboardOpensDiagnostics() {
-        openDashboardRoute("dashboard.diagnostics", label: "Hata kayıtları", expectedTitle: "Hata kayıtları")
+        openDashboardRoute("dashboard.diagnostics", label: "Hata kayıtları", destinationIdentifier: "diagnostics.summary")
     }
 
     func testDashboardOpensProviderConnections() {
         openDashboardRoute(
             "dashboard.providerConnections",
             label: "Sağlayıcı bağlantıları",
-            expectedTitle: "Sağlayıcılar"
+            destinationIdentifier: "providers.summary"
         )
-    }
-
-    func testProviderScreenShowsConnectionSummary() {
-        openDashboardRoute(
-            "dashboard.providerConnections",
-            label: "Sağlayıcı bağlantıları",
-            expectedTitle: "Sağlayıcılar"
-        )
-        XCTAssertTrue(app.descendants(matching: .any)
-            .matching(identifier: "providers.summary")
-            .firstMatch.waitForExistence(timeout: 5))
-    }
-
-    func testDiagnosticsScreenShowsSummary() {
-        openDashboardRoute("dashboard.diagnostics", label: "Hata kayıtları", expectedTitle: "Hata kayıtları")
-        XCTAssertTrue(app.descendants(matching: .any)
-            .matching(identifier: "diagnostics.summary")
-            .firstMatch.waitForExistence(timeout: 5))
     }
 
     func testDashboardOpensWebSearch() {
-        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
-
-        let form = app.descendants(matching: .any)
-            .matching(identifier: "webSearch.settingsForm")
-            .firstMatch
-        XCTAssertTrue(form.waitForExistence(timeout: 5), "The Web Search settings form must be present.")
-
-        let endpoint = app.textFields["webSearch.endpointURL"]
-        XCTAssertTrue(endpoint.waitForExistence(timeout: 5), "The Web Search form must expose its endpoint field.")
-        XCTAssertTrue(
-            scrollUntilHittable(endpoint, in: form),
-            "The Web Search endpoint field must be reachable within its settings form."
+        openDashboardRoute(
+            "dashboard.webSearch",
+            label: "Web araması",
+            destinationIdentifier: "webSearch.endpointURL"
         )
 
-        let enabled = app.descendants(matching: .any)
-            .matching(identifier: "webSearch.enabled")
-            .firstMatch
-        XCTAssertTrue(scrollUntilHittable(enabled, in: form))
+        let endpoint = app.textFields["webSearch.endpointURL"]
+        XCTAssertTrue(
+            endpoint.waitForExistence(timeout: 10),
+            "The Web Search destination must expose its endpoint field."
+        )
+        XCTAssertTrue(
+            scrollUntilHittable(endpoint),
+            "The Web Search endpoint field must be reachable."
+        )
+
+        let enabled = app.switches["webSearch.enabled"]
+        XCTAssertTrue(enabled.waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilHittable(enabled))
     }
 
     func testPrivacyScreenOpensProviderManagement() {
-        openDashboardRoute("dashboard.privacyDataFlow", label: "Veri ve gizlilik", expectedTitle: "Veri ve gizlilik")
+        openDashboardRoute("dashboard.privacyDataFlow", label: "Veri ve gizlilik", destinationIdentifier: "privacy.manageProviders")
         tapIdentifier("privacy.manageProviders", label: "Sağlayıcı bağlantılarını yönet")
-        XCTAssertTrue(app.navigationBars["Sağlayıcılar"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "providers.summary").firstMatch.waitForExistence(timeout: 5))
     }
 
     func testPrivacyScreenOpensWebSearchManagement() {
-        openDashboardRoute("dashboard.privacyDataFlow", label: "Veri ve gizlilik", expectedTitle: "Veri ve gizlilik")
+        openDashboardRoute("dashboard.privacyDataFlow", label: "Veri ve gizlilik", destinationIdentifier: "privacy.manageWebSearch")
         tapIdentifier("privacy.manageWebSearch", label: "Web araması ayarlarını yönet")
-        XCTAssertTrue(app.navigationBars["Web araması"].waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilHittable(app.textFields["webSearch.endpointURL"]))
     }
 
     func testChatComposerRemainsAccessibleAtAccessibilityDynamicType() {
         app.terminate()
         launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+        openDashboardRoute("dashboard.chat", label: "Sohbet", destinationIdentifier: "chat.messageComposer")
 
         let composer = app.descendants(matching: .any)
             .matching(identifier: "chat.messageComposer")
@@ -215,7 +190,7 @@ final class DashboardNavigationUITests: XCTestCase {
     func testChatConfigurationRemainsAccessibleAtAccessibilityDynamicType() {
         app.terminate()
         launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
-        openDashboardRoute("dashboard.chat", label: "Sohbet", expectedTitle: "Sohbet")
+        openDashboardRoute("dashboard.chat", label: "Sohbet", destinationIdentifier: "chat.messageComposer")
 
         let configurationToggle = app.buttons["chat.configurationToggle"]
         XCTAssertTrue(configurationToggle.waitForExistence(timeout: 5))
@@ -239,10 +214,9 @@ final class DashboardNavigationUITests: XCTestCase {
         openDashboardRoute(
             "dashboard.providerConnections",
             label: "Sağlayıcı bağlantıları",
-            expectedTitle: "Sağlayıcılar"
+            destinationIdentifier: "providers.summary"
         )
         tapIdentifier("providers.addConnection", label: "Bağlantı ekle")
-        XCTAssertTrue(app.navigationBars["Yeni bağlantı"].waitForExistence(timeout: 5))
 
         let providerPicker = app.descendants(matching: .any)
             .matching(identifier: "providers.providerPicker").firstMatch
@@ -258,7 +232,7 @@ final class DashboardNavigationUITests: XCTestCase {
     func testWebSearchSettingsRemainAccessibleAtAccessibilityDynamicType() {
         app.terminate()
         launchApp(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXXXL")
-        openDashboardRoute("dashboard.webSearch", label: "Web araması", expectedTitle: "Web araması")
+        openDashboardRoute("dashboard.webSearch", label: "Web araması", destinationIdentifier: "webSearch.endpointURL")
 
         let enabled = app.switches["webSearch.enabled"]
         let endpoint = app.textFields["webSearch.endpointURL"]
@@ -293,7 +267,10 @@ final class DashboardNavigationUITests: XCTestCase {
             // SwiftUI Form is exposed as a table on some iOS/Xcode versions
             // and as a scroll view on others. Swipe the actual form container
             // instead of relying on a gesture routed from the application root.
-            if table.exists {
+            let collectionView = app.collectionViews.firstMatch
+            if collectionView.exists {
+                collectionView.swipeUp()
+            } else if table.exists {
                 table.swipeUp()
             } else if scrollView.exists {
                 scrollView.swipeUp()
@@ -305,11 +282,23 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     private func scrollUntilExists(_ element: XCUIElement) -> Bool {
-        for _ in 0..<5 {
+        let collectionView = app.collectionViews.firstMatch
+        let table = app.tables.firstMatch
+        let scrollView = app.scrollViews.firstMatch
+
+        for _ in 0..<12 {
             if element.exists {
                 return true
             }
-            app.swipeUp()
+            if collectionView.exists {
+                collectionView.swipeUp()
+            } else if table.exists {
+                table.swipeUp()
+            } else if scrollView.exists {
+                scrollView.swipeUp()
+            } else {
+                app.swipeUp()
+            }
         }
         return element.exists
     }
@@ -317,38 +306,48 @@ final class DashboardNavigationUITests: XCTestCase {
     private func openDashboardRoute(
         _ identifier: String,
         label: String,
-        expectedTitle: String
+        destinationIdentifier: String
     ) {
         tapIdentifier(identifier, label: label)
-        XCTAssertTrue(app.navigationBars[expectedTitle].waitForExistence(timeout: 5))
+        let destination = app.descendants(matching: .any)
+            .matching(identifier: destinationIdentifier)
+            .firstMatch
+        XCTAssertTrue(
+            scrollUntilHittable(destination),
+            "Route \(identifier) did not expose a reachable destination control \(destinationIdentifier).\n\(app.debugDescription)"
+        )
     }
 
     private func tapIdentifier(_ identifier: String, label: String) {
-        // The dashboard is a vertically scrolling List. Its AI navigation
-        // links are below the app-level screen-lock section and are not
-        // present in the accessibility tree until the list is scrolled.
-        for _ in 0..<5 {
-            let identifiedElement = app.descendants(matching: .any)
-                .matching(identifier: identifier)
-                .firstMatch
-            if identifiedElement.exists && identifiedElement.isHittable {
-                identifiedElement.tap()
-                return
-            }
+        let identifiedElement = app.descendants(matching: .any)
+            .matching(identifier: identifier)
+            .firstMatch
 
-            let visibleElement = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS %@", label))
-                .firstMatch
-            if visibleElement.exists && visibleElement.isHittable {
-                visibleElement.tap()
-                return
-            }
+        // Dashboard List rows may not enter the accessibility tree until the
+        // collection view is scrolled. Once present and hittable, tap directly.
+        for _ in 0..<6 {
+            if identifiedElement.exists {
+                if identifiedElement.isHittable {
+                    identifiedElement.tap()
+                    return
+                }
 
-            app.swipeUp()
+                let viewport = app.frame
+                let targetFrame = identifiedElement.frame
+                if targetFrame.maxY < viewport.minY {
+                    app.swipeDown()
+                } else if targetFrame.minY > viewport.maxY {
+                    app.swipeUp()
+                } else {
+                    break
+                }
+            } else {
+                app.swipeUp()
+            }
         }
 
         XCTFail(
-            "Could not find a hittable control with accessibility identifier \\(identifier) or visible label \\(label) after scrolling.\\n\\(app.debugDescription)"
+            "Control \(identifier) (\(label)) is missing or not hittable.\n\(app.debugDescription)"
         )
     }
 
