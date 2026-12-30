@@ -287,3 +287,11 @@ The next CI revision reduces the Simulator test job timeout from 75 to 60 minute
 - The next PR #5 run on head `969dc38837bb2003a720b0cdb094a6193eb0d888` did not reach XCTest: the `Select and boot iPhone simulator` step exited 124 while waiting in `xcrun simctl bootstatus "$SIMULATOR_UDID" -b`. No test result bundle was produced; this is an infrastructure/boot-stage failure, not evidence about the revised UI assertions.
 - The workflow now retries the bootstatus wait up to three times, records each attempt and simulator state in `simulator-bootstatus.log`, and includes that log in failure artifacts. This is bounded recovery/diagnostics; test coverage and required jobs are unchanged.
 - The Web Search UI test assertion refinement is also present on this branch but remains unvalidated because this run did not execute tests. Require a complete successful CI run on the latest exact PR head before merge.
+
+
+## PR #5 scroll-aware Web Search assertion — 2026-12-30
+
+- Exact PR #5 head `3f81cda77c6a34cc0445a3b92a7242a92e4da920` completed XCTest: 285 passed, 2 skipped, 1 failed (288 total). The only failure was `DashboardNavigationUITests/testDashboardOpensWebSearch()`: the endpoint TextField was not present in the initial accessibility query after the destination opened.
+- The test log confirms the dashboard route was tapped and the Web Search navigation title and enable switch were found. The endpoint field became discoverable in the existing Dynamic Type test only after `scrollUntilHittable` scrolled the SwiftUI Form. This is a test-query/viewport issue; no production defect is established.
+- The next narrow test-only correction reuses the existing Form-aware `scrollUntilHittable` helper for both the enable switch and endpoint field in the regular-size navigation test. No production code or test coverage is removed; no test is skipped.
+- Validation is pending on the next exact PR head. Keep PR #5 unmerged until all required GitHub-hosted workflows pass on that head.

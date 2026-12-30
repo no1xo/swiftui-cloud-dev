@@ -166,18 +166,16 @@ final class DashboardNavigationUITests: XCTestCase {
         // destination-specific controls instead.
         tapIdentifier("dashboard.webSearch", label: "Web araması")
 
+        let enabled = app.switches["webSearch.enabled"]
         let endpoint = app.textFields["webSearch.endpointURL"]
-        XCTAssertTrue(
-            endpoint.waitForExistence(timeout: 10),
-            "The Web Search destination must expose its endpoint field."
-        )
 
-        let enabled = app.descendants(matching: .any)
-            .matching(identifier: "webSearch.enabled")
-            .firstMatch
         XCTAssertTrue(
-            enabled.waitForExistence(timeout: 5),
-            "The Web Search destination must expose its enable control."
+            scrollUntilHittable(enabled),
+            "The Web Search destination must expose a reachable enable control."
+        )
+        XCTAssertTrue(
+            scrollUntilHittable(endpoint),
+            "The Web Search destination must expose a reachable endpoint field."
         )
     }
 
