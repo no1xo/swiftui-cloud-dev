@@ -92,11 +92,14 @@ final class DashboardNavigationUITests: XCTestCase {
     func testEmptyChatOffersDirectAccessToConnectionConfiguration() {
         openDashboardRoute("dashboard.chat", label: "Sohbet", destinationIdentifier: "chat.messageComposer")
 
+        let expandedToggle = app.buttons["chat.configurationToggle"]
+        XCTAssertTrue(expandedToggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(expandedToggle.label, "Bağlantı ve model ayarlarını göster")
+
         let configure = app.buttons["chat.emptyState.configure"]
         XCTAssertTrue(configure.waitForExistence(timeout: 5))
         configure.tap()
 
-        let expandedToggle = app.buttons["chat.configurationToggle"]
         let expandedLabel = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını gizle"),
             object: expandedToggle
@@ -111,7 +114,11 @@ final class DashboardNavigationUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [collapsedLabel], timeout: 5), .completed)
 
         expandedToggle.tap()
-        XCTAssertEqual(XCTWaiter.wait(for: [expandedLabel], timeout: 5), .completed)
+        let expandedAgain = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Bağlantı ve model ayarlarını gizle"),
+            object: expandedToggle
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [expandedAgain], timeout: 5), .completed)
     }
 
     func testDashboardOpensDiagnostics() {
@@ -157,7 +164,7 @@ final class DashboardNavigationUITests: XCTestCase {
     func testPrivacyScreenOpensWebSearchManagement() {
         openDashboardRoute("dashboard.privacyDataFlow", label: "Veri ve gizlilik", destinationIdentifier: "privacy.manageWebSearch")
         tapIdentifier("privacy.manageWebSearch", label: "Web araması ayarlarını yönet")
-        XCTAssertTrue(app.textFields["webSearch.endpointURL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollUntilHittable(app.textFields["webSearch.endpointURL"]))
     }
 
     func testChatComposerRemainsAccessibleAtAccessibilityDynamicType() {
@@ -260,7 +267,10 @@ final class DashboardNavigationUITests: XCTestCase {
             // SwiftUI Form is exposed as a table on some iOS/Xcode versions
             // and as a scroll view on others. Swipe the actual form container
             // instead of relying on a gesture routed from the application root.
-            if table.exists {
+            let collectionView = app.collectionViews.firstMatch
+            if collectionView.exists {
+                collectionView.swipeUp()
+            } else if table.exists {
                 table.swipeUp()
             } else if scrollView.exists {
                 scrollView.swipeUp()
@@ -272,11 +282,23 @@ final class DashboardNavigationUITests: XCTestCase {
     }
 
     private func scrollUntilExists(_ element: XCUIElement) -> Bool {
-        for _ in 0..<5 {
+        let collectionView = app.collectionViews.firstMatch
+        let table = app.tables.firstMatch
+        let scrollView = app.scrollViews.firstMatch
+
+        for _ in 0..<12 {
             if element.exists {
                 return true
             }
-            app.swipeUp()
+            if collectionView.exists {
+                collectionView.swipeUp()
+            } else if table.exists {
+                table.swipeUp()
+            } else if scrollView.exists {
+                scrollView.swipeUp()
+            } else {
+                app.swipeUp()
+            }
         }
         return element.exists
     }
@@ -291,8 +313,8 @@ final class DashboardNavigationUITests: XCTestCase {
             .matching(identifier: destinationIdentifier)
             .firstMatch
         XCTAssertTrue(
-            destination.waitForExistence(timeout: 5),
-            "Route \(identifier) did not expose destination control \(destinationIdentifier).\n\(app.debugDescription)"
+            scrollUntilHittable(destination),
+            "Route \(identifier) did not expose a reachable destination control \(destinationIdentifier).\n\(app.debugDescription)"
         )
     }
 
