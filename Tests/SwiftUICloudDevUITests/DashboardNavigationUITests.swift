@@ -301,26 +301,28 @@ final class DashboardNavigationUITests: XCTestCase {
 
     private func scrollUntilHittable(
         _ element: XCUIElement,
-        matchingLabel label: String,
+        matchingLabel label: String? = nil,
         in container: XCUIElement
     ) -> Bool {
         // SwiftUI may expose a NavigationLink's localized label even when its
         // explicit identifier is not propagated to the accessibility element.
-        let labeledElement = container.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", label))
-            .firstMatch
+        let labeledElement = label.map { value in
+            container.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", value))
+                .firstMatch
+        }
 
         // Accessibility-sized text can make the privacy List substantially
         // taller than its default layout. Keep scrolling bounded while checking
-        // both the stable identifier and the user-facing accessible label.
+        // both the stable identifier and, when supplied, the user-facing label.
         for _ in 0..<20 {
             if element.exists && element.isHittable { return true }
-            if labeledElement.exists && labeledElement.isHittable { return true }
+            if let labeledElement, labeledElement.exists && labeledElement.isHittable { return true }
             guard container.exists else { return false }
             container.swipeUp()
         }
         return (element.exists && element.isHittable)
-            || (labeledElement.exists && labeledElement.isHittable)
+            || (labeledElement?.exists == true && labeledElement?.isHittable == true)
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
