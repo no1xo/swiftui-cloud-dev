@@ -108,8 +108,11 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
       - name: Build unit and UI test products
         timeout-minutes: 25
+        shell: bash
         run: |
           set -euo pipefail
+          BUILD_LOG="$RUNNER_TEMP/ios-simulator-build-for-testing.log"
+          BUILD_RESULT="$RUNNER_TEMP/SwiftUICloudDev-BuildForTesting.xcresult"
           python3 .github/scripts/idle_watchdog.py --idle-seconds 600 -- xcodebuild build-for-testing \
             -project "$XCODE_PROJECT" \
             -scheme "$UI_TEST_SCHEME" \
@@ -118,8 +121,10 @@ jobs:
             -parallel-testing-enabled NO \
             -only-testing:SwiftUICloudDevTests \
             -only-testing:SwiftUICloudDevUITests \
+            -resultBundlePath "$BUILD_RESULT" \
+            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=YES \
-            CODE_SIGN_IDENTITY=-
+            CODE_SIGN_IDENTITY=- 2>&1 | tee "$BUILD_LOG"
       - name: Run complete unit and UI test suites
         timeout-minutes: 25
         shell: bash
@@ -204,6 +209,8 @@ jobs:
         with:
           name: ios-test-results
           path: |
+            ${{ runner.temp }}/SwiftUICloudDev-BuildForTesting.xcresult
+            ${{ runner.temp }}/ios-simulator-build-for-testing.log
             ${{ runner.temp }}/SwiftUICloudDev-AllTests.xcresult
             ${{ runner.temp }}/SwiftUICloudDev-TestSummary.json
             ${{ runner.temp }}/SwiftUICloudDev-TestCases.json
